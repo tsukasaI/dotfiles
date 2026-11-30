@@ -14,6 +14,13 @@ Patterns that the sandbox or shguard denies by mechanism, not by policy:
   `git switch`, `merge`, `rebase` or `cherry-pick` that has to rewrite one of
   them fails partway; give the user the command, or use the unsandboxed
   `git pull --rebase origin main` for that case.
+- A repository initialized during the session stays read-only to sandboxed
+  git: `git add` fails creating `.git/index.lock` (Operation not permitted)
+  for the rest of the session. After `git init`, hand the first commit to the
+  user or restart the session.
+- `lefthook install` with no config file creates an all-comments
+  `lefthook.yml` and reports "All good" with no hooks registered. Put the
+  config (`lefthook.yaml`) in place first, then install.
 - shguard refuses `git commit -F`, which its row doesn't list. Pass a multi-part
   message with repeated `-m`, one per paragraph.
 - shguard refuses a `gh` body file outside `/private/tmp` and the repository
