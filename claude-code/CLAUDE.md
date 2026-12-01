@@ -45,8 +45,8 @@
 - Fan out in parallel only for independent paths that each pass the test above (e.g. several unrelated issues). Once delegated, do NOT duplicate the same reads in the main loop — wait, then verify the conclusions.
 - Verify one load-bearing claim from every subagent report before acting on it — this habit has caught real false positives; keep it.
 - cc-memory holds memory about me only: facts, my own learnings, projects I'm working on, and discussion outcomes. Claude Code's own learnings (gotchas, tool quirks) never go there. Decision record: `ops/memory/cc-memory-curation-decisions.md`.
-  - Autonomous runs (`/goal`, `/loop`, subagents, Workflow `agent()`) never write to cc-memory. The one exception is `/dream` (in the `ops` repo) posting capped candidates to inbox, which `/retro` approves or discards.
-  - Interactive sessions: when something about me surfaces, ask "記憶しますか？" and write only after I approve. Same for updating a fact you notice is stale. Ask only for findings about me, so the question doesn't become noise.
+  - Autonomous runs (`/goal`, `/loop`, subagents, Workflow `agent()`) never write to cc-memory.
+  - Interactive sessions: never ask "記憶しますか？" mid-conversation. At the end of the conversation, show me one list of candidates (findings about me, plus updates to facts you noticed are stale) and write only the ones I approve. List only findings about me, so the list doesn't become noise.
   - A pitfall found mid-task is never recorded silently anywhere. Propose it on the spot as a rules change: repo-specific → `<repo>/.claude/rules/`, cross-repo → `dotfiles/claude-code/rules/` (not CLAUDE.md itself).
   - For work involving me (職務経歴書, project consultations) you may read cc-memory without asking. Personal info read this way never goes into files, commits, or PRs in any repo other than `ops`.
 

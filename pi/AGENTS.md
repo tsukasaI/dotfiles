@@ -1,6 +1,6 @@
 # Global instructions (pi)
 
-<!-- distilled-from: claude-code/CLAUDE.md sha256:6b35b63b3552cff4269d2953eec7b1328ce81370773bcd17a4e6fe65649fb3a3 -->
+<!-- distilled-from: claude-code/CLAUDE.md sha256:5f7c8bedf3e23de5f07ef0245a45eb0e2260dbf141b273581123514e1efb87be -->
 
 Source: `~/dotfiles/pi/AGENTS.md`, symlinked to `~/.pi/agent/AGENTS.md`.
 Distilled from `~/dotfiles/claude-code/CLAUDE.md`, keeping only the parts
