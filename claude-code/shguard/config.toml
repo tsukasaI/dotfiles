@@ -1192,16 +1192,6 @@ targets = [
   { pat = "/Users/inouetsukasa/.claude", kind = "under" },
 ]
 
-# Every word is inert: the wrapper fixes the log and output folders and checks
-# each word's shape. Not a path operand, because Bash may not read ~/.claude
-# (dotfiles-secret-read-*) or mkdir under .claude (mkdir-block-sensitive-target).
-[[row]]
-key = ["dream-extract"]
-source = "https://github.com/tsukasaI/dotfiles/blob/main/nix-darwin/dream-extract.nix"
-order = "strict"
-dashdash = "literal"
-rest = "inert"
-
 # Not -c/--check: it reads the paths to hash from a file's contents, which the
 # per-path target rules never see.
 [[row]]

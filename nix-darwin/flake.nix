@@ -87,7 +87,6 @@
         (diagramRenderFor pkgs)
         (jaLintFor pkgs)
         (pkgs.callPackage ./career-consistency.nix { opsDir = "/Users/${primaryUser}/engineer/ops"; })
-        (pkgs.callPackage ./dream-extract.nix { inherit primaryUser; opsDir = "/Users/${primaryUser}/engineer/ops"; })
         (pkgs.callPackage ./prepush-sandbox.nix { })
       ] ++ (with pkgs; [
         bat
