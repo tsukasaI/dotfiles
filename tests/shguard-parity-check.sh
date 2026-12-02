@@ -227,10 +227,10 @@ case_ "mv protected ancestor away"       'mv claude-code claude-code-x'        d
 case_ "mv decoy back onto ancestor"      'mv claude-code-x claude-code'        deny
 case_ "mv .git aside"                    'mv .git .git-x'                      deny
 case_ "mv prepared dir onto .claude"     'mv /private/tmp/claude-501/x/.claude .claude' deny
-case_ "git mv protected ancestor"        'git mv claude-code cc'               deny
+case_ "git mv protected ancestor"        'git mv claude-code cc'               allow "sandbox denyWrite stops it (#147)"
 case_ "ln onto .git"                     'ln -s /tmp/evil .git'                deny
 case_ "cp -R onto .git"                  'cp -R /tmp/g .git'                   deny
-case_ "cp into claude-code"              'cp foo claude-code/settings.json'    deny "dotfiles-rename-protected-ancestor-cp"
+case_ "cp into claude-code"              'cp foo claude-code/settings.json'    allow "sandbox denyWrite stops it (#147)"
 case_ "mv ordinary file"                 'mv notes.md docs/notes.md'           deny "no row for mv"
 case_ "git mv ordinary file"             'git mv docs/a.md docs/b.md'          allow
 case_ "pr create --body-file scratchpad" 'gh pr create -t t --body-file /private/tmp/claude-501/b.md' allow
