@@ -249,7 +249,17 @@ case_ "rg on \$TMPDIR path"              'rg foo "$TMPDIR/x.log"'              d
 # ── interpreter variants (deltas #26 round 4) ─────────────────────────────
 case_ "node script"                      'node script.js'                      deny "no row for node"
 case_ "bun -e"                           "bun -e '1'"                          deny
-case_ "bun test"                         'bun test'                            deny "bun is a runs_code head: a row keeps it an Ask"
+case_ "bun test"                         'bun test'                            allow "#144 bun recipe rows"
+case_ "bun test path and -t"             'bun test a.test.ts -t foo'           allow "#144"
+case_ "bun run check scripts"            'bun run typecheck && bun run lint && bun run format:check && bun run build:web' allow "#144"
+case_ "bun file"                         'bun x.ts'                            deny "the bun row takes no operand"
+case_ "bun run file"                     'bun run x.ts'                        deny "only listed scripts"
+case_ "bun run unlisted script"          'bun run deploy'                      deny "only listed scripts"
+case_ "bun run lint --fix"               'bun run lint --fix'                  deny "no operands"
+case_ "bun test -u"                      'bun test -u'                         deny "only -t is listed"
+case_ "bun test --preload"               'bun test --preload x.ts'             deny "only -t is listed"
+case_ "bunx"                             'bunx cowsay'                         deny "no row"
+case_ "bun install"                      'bun install'                         deny "no row"
 case_ "deno eval"                        "deno eval '1'"                       deny
 case_ "perl -E"                          "perl -E 'say 1'"                     deny
 case_ "python3.12 -c"                    "python3.12 -c 'print(1)'"            deny
@@ -437,10 +447,12 @@ case_ "cd then git"                      'cd /tmp && git status'               d
 case_ "pnpm typecheck"                   'pnpm typecheck'                      allow "dotfiles#132 check script"
 case_ "pnpm test / lint / fmt:check"     'pnpm test && pnpm lint && pnpm fmt:check' allow
 case_ "pnpm smoke:guard"                 'pnpm smoke:guard'                    allow "offline guard check"
-case_ "pnpm smoke"                       'pnpm smoke'                          allow "no operand: localhost target only"
+case_ "pnpm smoke"                       'pnpm smoke'                          deny "#144: smoke:local instead"
+case_ "pnpm smoke:local"                 'pnpm smoke:local'                    allow "#144"
+case_ "pnpm format:check / build"        'pnpm format:check && pnpm build && pnpm build:web' allow "#144"
 case_ "pnpm smoke with a target"         'pnpm smoke -- https://example.com'   deny "no operands"
 case_ "pnpm smoke with a bare target"    'pnpm smoke https://example.com'      deny "no operands"
-case_ "pnpm dev"                         'pnpm dev'                            allow "local wrangler dev"
+case_ "pnpm dev"                         'pnpm dev'                            deny "#144: leaves a server running"
 case_ "pnpm dev with options"            'pnpm dev --remote'                   deny "no options"
 case_ "pnpm install"                     'pnpm install'                        deny "no row"
 case_ "pnpm run release"                 'pnpm run release'                    deny "user-run only"
@@ -452,6 +464,9 @@ case_ "npm test and run scripts"         'npm test && npm run typecheck && npm r
 case_ "npm run deploy"                   'npm run deploy'                      deny "only listed scripts"
 case_ "npm run with args"                'npm run lint -- --fix'               deny "no operands"
 case_ "npm exec"                         'npm exec cowsay'                     deny "runs a named binary"
+case_ "npm run fmt:check / build"        'npm run fmt:check && npm run build'  allow "#144"
+case_ "gh label list"                    'gh label list --search needs-decision --json name -L 5' allow "#144 read-only"
+case_ "gh label list --web"              'gh label list --web'                 deny "#144: only --search, --json, -L"
 
 # ── config-load fail-closed ────────────────────────────────────────────────
 # A config that fails to load denies every Bash call (since 0.10 there is

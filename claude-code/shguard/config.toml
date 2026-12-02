@@ -527,6 +527,18 @@ order = "permute"
 dashdash = "ends"
 
 [[row]]
+key = ["gh", "label", "list"]
+source = "https://cli.github.com/manual/gh_label_list"
+cwd_sensitive = true
+order = "permute"
+dashdash = "ends"
+opt = [
+  { short = "S", long = "search", value = { takes = "inert" } },
+  { long = "json", value = { takes = "inert" } },
+  { short = "L", long = "limit", value = { takes = "inert" } },
+]
+
+[[row]]
 key = ["gh", "label", "create"]
 source = "https://cli.github.com/manual/gh_label_create"
 cwd_sensitive = true
@@ -1309,26 +1321,36 @@ cwd_sensitive = true
 order = "strict"
 dashdash = "literal"
 
-# Not a row that takes a URL: cc-memory's and staygreen's oauth-smoke.mjs aim
-# at a remote Worker only when given a target operand, so the bare form can
-# only hit http://localhost:8787.
+# Not `pnpm smoke` or `pnpm dev` (dotfiles#132, #144): smoke aims at a remote
+# Worker when given a target, and dev leaves a server running.
 [[row]]
-key = ["pnpm", "smoke"]
+key = ["pnpm", "smoke:local"]
 source = "https://pnpm.io/cli/run"
 cwd_sensitive = true
 order = "strict"
 dashdash = "literal"
 
 [[row]]
-key = ["pnpm", "dev"]
+key = ["pnpm", "format:check"]
 source = "https://pnpm.io/cli/run"
 cwd_sensitive = true
 order = "strict"
 dashdash = "literal"
 
-# bun is an INEXPRESSIBLE_HEADS entry (`bun <file>` runs whatever the command
-# line names), so slotfinder's checks run through npm, which only runs scripts
-# package.json defines (tsukasaI/shguard#1277 tracks a bun opt-in).
+[[row]]
+key = ["pnpm", "build"]
+source = "https://pnpm.io/cli/run"
+cwd_sensitive = true
+order = "strict"
+dashdash = "literal"
+
+[[row]]
+key = ["pnpm", "build:web"]
+source = "https://pnpm.io/cli/run"
+cwd_sensitive = true
+order = "strict"
+dashdash = "literal"
+
 [[row]]
 key = ["npm"]
 source = "https://docs.npmjs.com/cli/commands/npm-run"
@@ -1377,6 +1399,95 @@ source = "https://docs.npmjs.com/cli/commands/npm-run"
 cwd_sensitive = true
 order = "strict"
 dashdash = "literal"
+
+[[row]]
+key = ["npm", "run", "fmt:check"]
+source = "https://docs.npmjs.com/cli/commands/npm-run"
+cwd_sensitive = true
+order = "strict"
+dashdash = "literal"
+
+[[row]]
+key = ["npm", "run", "build"]
+source = "https://docs.npmjs.com/cli/commands/npm-run"
+cwd_sensitive = true
+order = "strict"
+dashdash = "literal"
+# Loads with an allow_user_code_row warning (shguard README bun recipe). The
+# script set matches pnpm and npm above; leave out runs_code, or every bun
+# command stays an Ask (#144).
+[[row]]
+key = ["bun"]
+source = "https://bun.sh/docs/cli/run"
+cwd_sensitive = true
+order = "strict"
+dashdash = "ends"
+positionals = []
+
+[[row]]
+key = ["bun", "run"]
+source = "https://bun.sh/docs/cli/run"
+cwd_sensitive = true
+order = "strict"
+dashdash = "ends"
+positionals = []
+
+[[row]]
+key = ["bun", "test"]
+source = "https://bun.sh/docs/cli/test"
+cwd_sensitive = true
+order = "permute"
+dashdash = "ends"
+rest = "path"
+opt = [{ short = "t", long = "test-name-pattern", value = { takes = "inert" } }]
+
+[[row]]
+key = ["bun", "run", "typecheck"]
+source = "https://bun.sh/docs/cli/run"
+cwd_sensitive = true
+order = "strict"
+dashdash = "ends"
+positionals = []
+
+[[row]]
+key = ["bun", "run", "lint"]
+source = "https://bun.sh/docs/cli/run"
+cwd_sensitive = true
+order = "strict"
+dashdash = "ends"
+positionals = []
+
+[[row]]
+key = ["bun", "run", "fmt:check"]
+source = "https://bun.sh/docs/cli/run"
+cwd_sensitive = true
+order = "strict"
+dashdash = "ends"
+positionals = []
+
+[[row]]
+key = ["bun", "run", "format:check"]
+source = "https://bun.sh/docs/cli/run"
+cwd_sensitive = true
+order = "strict"
+dashdash = "ends"
+positionals = []
+
+[[row]]
+key = ["bun", "run", "build"]
+source = "https://bun.sh/docs/cli/run"
+cwd_sensitive = true
+order = "strict"
+dashdash = "ends"
+positionals = []
+
+[[row]]
+key = ["bun", "run", "build:web"]
+source = "https://bun.sh/docs/cli/run"
+cwd_sensitive = true
+order = "strict"
+dashdash = "ends"
+positionals = []
 # A second layer behind the sandbox's ~/**/.gitleaks* denyWrite: cp and git mv
 # onto these names were allowed (mv, ln and tee already deny). Not exact: it
 # matches only the whole word, so `cp a sub/.gitleaksignore` passed.
