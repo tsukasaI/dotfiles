@@ -17,6 +17,11 @@ writeShellApplication {
     # Not $TMPDIR as given: it can be /var/... or /tmp/..., and the kernel
     # checks the resolved /private/... path.
     tmp=$(realpath "''${TMPDIR:-/tmp}")
+    # srt sets the child's TMPDIR to this, or to /tmp/claude, which exists only
+    # while a Claude Code session runs; a push from a plain terminal then fails.
+    mkdir "$dir/tmp"
+    export CLAUDE_CODE_TMPDIR
+    CLAUDE_CODE_TMPDIR=$(realpath "$dir/tmp")
     jq -n --arg tmp "$tmp" --arg common "$common" --arg uid "$(id -u)" \
       -f ${./prepush-sandbox/srt-settings.jq} >"$dir/srt.json"
     # Not srt's own argv: it dropped operands in a test (sh -c '...' _ 'a b'
