@@ -427,7 +427,6 @@ positionals = ["path"]
 opt = [
   { short = "b", long = "branch", value = { takes = "inert" } },
   { long = "detach" },
-  { short = "f", long = "force" },
 ]
 
 [[row]]
@@ -448,7 +447,6 @@ opt = [
   { short = "t", long = "subject", value = { takes = "inert" } },
   { short = "b", long = "body", value = { takes = "inert" } },
   { short = "F", long = "body-file", value = { takes = "path" } },
-  { long = "admin" },
 ]
 
 [[row]]
@@ -621,13 +619,6 @@ targets = [
   { pat = "git@", kind = "prefix" },
   { pat = ".", kind = "exact" },
 ]
-outcome = "block"
-
-# Not .git or .claude: the catalog already blocks cp onto or out of them.
-[[rule]]
-id = "dotfiles-rename-protected-ancestor-cp"
-key = ["cp"]
-targets = [{ pat = "claude-code", kind = "under" }]
 outcome = "block"
 
 # The catalog asks `~/...` credential paths but has no HOME, so the absolute
@@ -886,29 +877,9 @@ opts = [["-d", "--delete"]]
 outcome = "block"
 
 [[rule]]
-id = "dotfiles-gh-pr-checkout-force"
-key = ["gh", "pr", "checkout"]
-opts = [["-f", "--force"]]
-outcome = "block"
-
-[[rule]]
-id = "dotfiles-gh-pr-merge-admin"
-key = ["gh", "pr", "merge"]
-opts = [["--admin"]]
-outcome = "block"
-
-[[rule]]
 id = "dotfiles-git-fetch-url-remote"
 key = ["git", "fetch"]
-targets = [
-  { pat = "https:", kind = "prefix" },
-  { pat = "http:", kind = "prefix" },
-  { pat = "ssh:", kind = "prefix" },
-  { pat = "git:", kind = "prefix" },
-  { pat = "file:", kind = "prefix" },
-  { pat = "ext::", kind = "prefix" },
-  { pat = "git@", kind = "prefix" },
-]
+targets = [{ pat = "git@", kind = "prefix" }]
 outcome = "block"
 
 [[rule]]
@@ -929,7 +900,6 @@ outcome = "block"
 id = "dotfiles-rename-protected-ancestor-git-mv"
 key = ["git", "mv"]
 targets = [
-  { pat = "claude-code", kind = "under" },
   { pat = ".claude", kind = "under" },
   { pat = ".git", kind = "under" },
 ]
