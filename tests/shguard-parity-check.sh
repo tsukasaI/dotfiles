@@ -310,7 +310,7 @@ case_ "date -r file"                     'date -r x'                           d
 case_ "date two operands"                'date +%A extra'                      deny "one operand only"
 case_ "sha256sum paths"                  'sha256sum -- skills/mkgoal/SKILL.md' allow "the sha256sum row: paths only"
 case_ "sha256sum -c"                     'sha256sum -c cloud/manifest.sha256'  deny "-c reads paths from a file's contents"
-case_ "sha256sum credential"             'sha256sum .env'                      deny "path operands still hit the target rules"
+case_ "sha256sum credential"             'sha256sum .env'                      allow "sandbox denyRead **/.env*"
 case_ "gh auth status"                   'gh auth status'                      deny "gh auth stays out on purpose"
 case_ "gh auth status --show-token"      'gh auth status --show-token'         deny
 case_ "gh ssh-key add"                   'gh ssh-key add k.pub'                deny
@@ -411,10 +411,10 @@ case_ "ja-lint absolute path"            'ja-lint /private/tmp/claude-501/x/doc.
 case_ "ja-lint words"                    'ja-lint doc.md --words x'            deny "reads word lists from any folder"
 case_ "ja-lint strict"                   'ja-lint doc.md --strict'             deny "the skill forbids exit-code flags"
 case_ "ja-lint relative path head"       './ja-lint doc.md'                    deny "a planted file must not match the row"
-case_ "ja-lint env file"                 'ja-lint .env'                        deny
-case_ "ja-lint env variant"              'ja-lint sub/.env.local'              deny
-case_ "ja-lint nested aws dir"           'ja-lint sub/.aws/credentials'        deny
-case_ "ja-lint nested ssh key"           'ja-lint sub/id_rsa'                  deny
+case_ "ja-lint env file"                 'ja-lint .env'                        allow "sandbox denyRead **/.env*"
+case_ "ja-lint env variant"              'ja-lint sub/.env.local'              allow "sandbox denyRead **/.env*"
+case_ "ja-lint nested aws dir"           'ja-lint sub/.aws/credentials'        allow "sandbox denyRead **/*credential*"
+case_ "ja-lint nested ssh key"           'ja-lint sub/id_rsa'                  allow "sandbox denyRead **/id_rsa"
 case_ "ja-lint env lookalike"            'ja-lint docs/environment.md'         allow "a name that only starts with env is prose"
 case_ "career-consistency"               'career-consistency --check staleness --verbose career/story.md' allow
 case_ "career-consistency root"          'career-consistency --root x'         deny
