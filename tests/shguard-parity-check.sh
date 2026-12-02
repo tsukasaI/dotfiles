@@ -376,9 +376,9 @@ case_ "gh body-file case-folded"         'gh issue create -t t -F /PRIVATE/VAR/r
 case_ "gh body-file /tmp scratch"        'gh issue create -t t -F /tmp/claude-501/b.md' allow
 case_ "gh body-file in repo"             'gh issue create -t t -F docs/body.md' allow
 case_ "gh pr comment --delete-last"      'gh pr comment 12 --delete-last'      deny "the row lists no --delete-last"
-case_ "gh pr checkout --force"           'gh pr checkout 12 --force'           deny "dotfiles-gh-pr-checkout-force"
+case_ "gh pr checkout --force"           'gh pr checkout 12 --force'           deny "not in the row"
 case_ "gh pr merge squash"               'gh pr merge 12 --squash --delete-branch' allow "owner decision; review-gate decides when"
-case_ "gh pr merge --admin"              'gh pr merge 12 --squash --admin'     deny "dotfiles-gh-pr-merge-admin"
+case_ "gh pr merge --admin"              'gh pr merge 12 --squash --admin'     deny "not in the row"
 case_ "gh issue close"                   'gh issue close 5 --reason completed' allow
 case_ "gh issue delete"                  'gh issue delete 5'                   deny "no row for gh issue delete"
 case_ "gh label create"                  'gh label create needs-decision --color FBCA04' allow
