@@ -6,6 +6,5 @@ Monthly harness review. Procedure and rationale: `docs/harness-evaluation.md`. W
 - [ ] Approve or reject each proposed allow rule (ship approved ones via the hooks-guardrails procedure)
 - [ ] Watchdogs: guard-file commits without an issue ref, `harness-urgent` count, harness commits clustered when weekly quota was high
 - [ ] Understanding check: pick one merged PR and explain it yourself (5 min)
-- [ ] Propose career material candidates (owner decides whether they go to ops)
-- [ ] One line: where the freed time went
+- [ ] Propose career material candidates (owner decides; adopted ones go to cc-memory as `blog_candidate` learnings)
 - [ ] Record the results here and close this issue
