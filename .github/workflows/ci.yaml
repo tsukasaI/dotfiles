@@ -79,15 +79,6 @@ jobs:
       - name: contract markers sync check
         run: bash tests/contract-markers-sync.sh
 
-  pi-agents-sync:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: pi AGENTS.md sync check
-        run: bash tests/pi-agents-sync.sh
-
   coding-guidelines-pin:
     runs-on: ubuntu-latest
     steps:

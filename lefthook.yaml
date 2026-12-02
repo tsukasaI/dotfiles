@@ -20,8 +20,6 @@ pre-commit:
       run: bash tests/cloud-manifest-sync.sh
     contract-markers-sync:
       run: bash tests/contract-markers-sync.sh
-    pi-agents-sync:
-      run: bash tests/pi-agents-sync.sh
     coding-guidelines-pin:
       # Reads the pinned files over the network when no local checkout has
       # the commit, so it runs only when the pin itself changes; CI runs it

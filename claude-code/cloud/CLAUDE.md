@@ -2,7 +2,7 @@
 
 Verification log: `docs/cloud-sessions.md`.
 
-- `claude-code/cloud/setup.sh` fetches `CLAUDE.md`, `rules/`, `skills/` and
+- `claude-code/cloud/setup.sh` fetches `AGENTS.md` (imported by `CLAUDE.md`), `CLAUDE.md`, `rules/`, `skills/` and
   `agents/` from raw.githubusercontent.com at a pinned commit, verifies each
   file against `cloud/manifest.sha256`, appends `cloud/CLAUDE.cloud.md` (the
   cloud-only deltas) to `~/.claude/CLAUDE.md`, installs `gitleaks/gitleaks.toml`

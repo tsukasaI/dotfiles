@@ -66,6 +66,7 @@ link_with_backup "$DOTFILES/claude-code/agents" ~/.claude/agents
 link_with_backup "$DOTFILES/claude-code/themes" ~/.claude/themes
 link_with_backup "$DOTFILES/claude-code/settings.json" ~/.claude/settings.json
 link_with_backup "$DOTFILES/claude-code/CLAUDE.md" ~/.claude/CLAUDE.md
+link_with_backup "$DOTFILES/claude-code/AGENTS.md" ~/.claude/AGENTS.md
 chmod +x "$DOTFILES/claude-code/hooks/"*.sh 2>/dev/null || true
 
 # coding-guidelines (a separate repo) as user-level rules: principles.md loads
@@ -95,9 +96,10 @@ fi
 mkdir -p ~/.local/bin ~/.pi/agent
 link_with_backup "$DOTFILES/pi/pi-factory" ~/.local/bin/pi-factory
 link_with_backup "$DOTFILES/pi/settings.json" ~/.pi/agent/settings.json
-# Context files have no settings.json path option, so AGENTS.md needs a link;
+# Context files have no settings.json path option, so they need links;
 # extensions/prompts/skills are referenced from settings.json instead.
-link_with_backup "$DOTFILES/pi/AGENTS.md" ~/.pi/agent/AGENTS.md
+link_with_backup "$DOTFILES/claude-code/AGENTS.md" ~/.pi/agent/AGENTS.md
+link_with_backup "$DOTFILES/pi/APPEND_SYSTEM.md" ~/.pi/agent/APPEND_SYSTEM.md
 
 # Per-repo git hooks (lefthook): this repo's own pre-commit gitleaks check.
 # On a fresh machine setup.sh runs before darwin-rebuild switch, so lefthook

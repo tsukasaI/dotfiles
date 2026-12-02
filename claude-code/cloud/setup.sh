@@ -1,5 +1,5 @@
 #!/bin/bash
-# Installs the shared Claude Code config (CLAUDE.md + the cloud overlay,
+# Installs the shared Claude Code config (AGENTS.md, CLAUDE.md + the cloud overlay,
 # rules/, skills/, agents/) into ~/.claude of a Claude Code cloud container,
 # whatever repo the session is for, installs the central gitleaks config and a
 # pass-through prepush-sandbox, and turns git commit/tag signing off.
@@ -84,7 +84,7 @@ while read -r digest path; do
   [[ $path =~ ^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$ && /$path/ != */../* ]] ||
     die "unsafe path in manifest: $path"
   case $path in
-    CLAUDE.md | cloud/CLAUDE.cloud.md | cloud/coding-guidelines.ref) ;;
+    AGENTS.md | CLAUDE.md | cloud/CLAUDE.cloud.md | cloud/coding-guidelines.ref) ;;
     cloud/coding-guidelines.sha256 | rules/* | skills/* | agents/* | gitleaks/gitleaks.toml) ;;
     *) die "path outside the installed set: $path" ;;
   esac

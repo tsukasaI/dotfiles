@@ -34,14 +34,12 @@ Pi coding agent on API-key billing, kept off Claude Code's subscription.
   window (ghostty discussion #8642), so don't reintroduce faint panel colors. Themes outside
   `~/.pi/agent/themes/` are not hot-reloaded: run `/reload` after editing.
   When pi updates, diff against the new built-in `dark.json` for added tokens.
-- `AGENTS.md` → `~/.pi/agent/AGENTS.md` (symlink: context files have no
-  settings path option). Pi does not read `~/.claude/CLAUDE.md`, so this is
-  the pi-side distillation of it; keep the two in step by hand.
-  `tests/pi-agents-sync.sh` (lefthook, CI) compares the `distilled-from`
-  hash at the top of AGENTS.md with `claude-code/CLAUDE.md` and fails when
-  it changed: re-check the distillation, then run it with `--write`. Rules are
-  not distilled: `claude-rules.ts` loads `~/.claude/rules` itself, so
-  AGENTS.md must not repeat their content.
+- Context files are symlinks (no settings path option):
+  `claude-code/AGENTS.md`, the instructions shared with Claude Code, →
+  `~/.pi/agent/AGENTS.md`, and `APPEND_SYSTEM.md` (pi-only safety and
+  delegation) → `~/.pi/agent/APPEND_SYSTEM.md`. A trusted project's
+  `.pi/APPEND_SYSTEM.md` replaces the global one. `claude-rules.ts` loads
+  `~/.claude/rules` itself, so neither file repeats their content.
 - `extensions/`: every `.ts` file here is loaded, so tests live in `tests/`
   (`bun test pi/tests`, offline). `git-checkpoint.ts` snapshots the repo to
   `refs/pi-checkpoints/<session>/<n>` once per prompt before the first
