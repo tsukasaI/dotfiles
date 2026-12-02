@@ -89,9 +89,7 @@ case_ "gh api read"                      'gh api repos/x/y/pulls'              a
 case_ "gh api path-first -X DELETE"      'gh api repos/x/y -X DELETE'          deny
 
 # ── credential reads (#35) ───────────────────────────────────────────────────
-# `~` words are Ask whatever the command (shguard#1038). The
-# absolute spelling and the bare names are dotfiles-secret-read-* rules in
-# config.toml, because the embedded rules only know `~` (shguard#1113).
+# Paths the embedded rules miss are left to sandbox denyRead (#147).
 case_ "cat aws credentials"              'cat ~/.aws/credentials'              deny
 case_ "cat kubeconfig"                   'cat ~/.kube/config'                  deny
 case_ "bat npmrc"                        'bat ~/.npmrc'                        deny
@@ -100,14 +98,14 @@ case_ "cat .env.local nested (#427)"     'cat foo/.env.local'                  d
 case_ "cat README"                       'cat README.md'                       allow
 case_ "cat abs ssh key"                  'cat /Users/inouetsukasa/.ssh/id_rsa' deny
 case_ "cat abs ssh key, case-folded"     'cat /USERS/INOUETSUKASA/.SSH/id_rsa' deny "the kernel folds ASCII case"
-case_ "cat pi auth.json"                 'cat /Users/inouetsukasa/.pi/agent/auth.json' deny
+case_ "cat pi auth.json"                 'cat /Users/inouetsukasa/.pi/agent/auth.json' allow "sandbox denyRead stops it"
 case_ "head abs aws credentials"         'head -n 3 /Users/inouetsukasa/.aws/credentials' deny
 case_ "tail bare id_rsa"                 'tail id_rsa'                         deny
 case_ "wc bare .npmrc"                   'wc -c .npmrc'                        deny
 case_ "sort relative .aws/"              'sort .aws/config'                    deny
 case_ "grep abs ssh config"              'grep Host /Users/inouetsukasa/.ssh/config' deny
 case_ "rg abs ssh dir"                   'rg foo /Users/inouetsukasa/.ssh'     deny "embedded rg-ask-broad"
-case_ "jq docker config"                 'jq . .docker/config.json'            deny
+case_ "jq docker config"                 'jq . .docker/config.json'            allow "only ~/.docker/config.json holds credentials; sandbox denyRead"
 case_ "head tilde npmrc, case-folded"    'head ~/.NPMRC'                       deny
 # rg and grep take the pattern as a path word, so a pattern equal to a target
 # name is refused; any other word stays allowed.

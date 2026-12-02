@@ -12,8 +12,7 @@ writeShellApplication {
   name = "ja-lint";
   # Not the file operand as-is: yomiyasu 3.x refuses files outside the cwd or
   # under a dot directory (scratchpad drafts, .claude/rules/*.md), so the file
-  # goes in on stdin. shguard's dotfiles-secret-read-ja-lint rule is the
-  # boundary on the Mac instead.
+  # goes in on stdin. Sandbox denyRead is the boundary on the Mac instead.
   text = ''
     lint=(${python3}/bin/python3 -I ${scripts}/yomiyasu_lint.py)
     args=()
