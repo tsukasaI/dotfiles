@@ -16,6 +16,7 @@ import {
   renderLocal,
   renderPublic,
   topDenied,
+  topHandoffs,
   type ReportInput,
 } from "./metrics";
 
@@ -113,6 +114,58 @@ describe("hook denials", () => {
     expect(t.denials).toBe(1);
     expect(t.denialSessions).toBe(1);
     expect(topDenied([{ sessionId: "s", metrics: m }], 10)).toEqual([{ command: "rm -rf x", count: 1 }]);
+  });
+});
+
+describe("hook denial detection", () => {
+  test("a non-error result that merely quotes the message is not a denial", () => {
+    const m = analyzeSession([
+      toolUse("t1", "Read", { file_path: "/x/metrics.ts" }),
+      toolResult("t1", "PreToolUse:Bash hook error: quoted in a file; hook error"),
+    ]);
+    expect(m.deniedCommands).toEqual([]);
+  });
+
+  test("an error that does not start with the hook prefix is not a denial", () => {
+    const m = analyzeSession([
+      toolUse("t1", "Read", { file_path: "/x" }),
+      toolResult("t1", "File not found (PreToolUse: hook error)", true),
+    ]);
+    expect(m.deniedCommands).toEqual([]);
+  });
+
+  test("Bash and Edit denials with is_error are counted", () => {
+    const m = analyzeSession([
+      toolUse("t1", "Bash", { command: "rm -rf x" }),
+      toolResult("t1", "PreToolUse:Bash hook error: rule `r` hit", true),
+      toolUse("t2", "Edit", { file_path: "/x" }),
+      toolResult("t2", "PreToolUse:Edit hook error: blocked", true),
+    ]);
+    expect(m.deniedCommands).toEqual(["rm -rf x", "[Edit]"]);
+  });
+});
+
+describe("top hand-offs", () => {
+  const handoff = (command: string): string[] => [
+    assistantText(`Run this:\n\`\`\`bash\n${command}\n\`\`\``),
+    user(`<bash-input>${command}</bash-input>`),
+  ];
+  const record = (sessionId: string, lines: string[]) => ({ sessionId, metrics: analyzeSession(lines) });
+
+  test("orders by count across sessions and caps at N", () => {
+    const records = [
+      record("a", [...handoff("git push"), ...handoff("ls"), ...handoff("git  push")]),
+      record("b", [...handoff("git push"), ...handoff("pwd"), user("<bash-input>self-run</bash-input>")]),
+    ];
+    expect(topHandoffs(records, 10)).toEqual([
+      { command: "git push", count: 3 },
+      { command: "ls", count: 1 },
+      { command: "pwd", count: 1 },
+    ]);
+    expect(topHandoffs(records, 2)).toEqual([
+      { command: "git push", count: 3 },
+      { command: "ls", count: 1 },
+    ]);
   });
 });
 
@@ -399,6 +452,7 @@ describe("rate limits", () => {
       overdueHypotheses: null,
       warnings: [],
       topDenied: [],
+      topHandoffs: [],
       sample: [],
     };
     const some = renderPublic({ ...base, quota: { judged: 4, highRemaining: 3, highTimeShare: 0.25 } });
@@ -413,7 +467,13 @@ describe("rate limits", () => {
 describe("rendering", () => {
   const w = monthWindow("2026-11", new Date());
   if (!w.ok) throw new Error("window");
-  const metrics = analyzeSession([user("secret-prompt-text"), toolUse("t", "Bash", { command: "secret-cmd" }), toolResult("t", "PreToolUse: hook error")]);
+  const metrics = analyzeSession([
+    user("secret-prompt-text"),
+    toolUse("t", "Bash", { command: "secret-cmd" }),
+    toolResult("t", "PreToolUse:Bash hook error: blocked", true),
+    assistantText("Run this:\n```bash\nsecret-handoff\n```"),
+    user("<bash-input>secret-handoff</bash-input>"),
+  ]);
   const records = [{ sessionId: "sid1", metrics }];
   const input: ReportInput = {
     window: w.value,
@@ -425,6 +485,7 @@ describe("rendering", () => {
     overdueHypotheses: 0,
     warnings: ["gh failed in secret-repo"],
     topDenied: topDenied(records, 10),
+    topHandoffs: topHandoffs(records, 10),
     sample: [{ sessionId: "sid1", project: "secret-repo", firstPrompt: "secret-prompt-text" }],
   };
 
@@ -454,6 +515,11 @@ describe("rendering", () => {
       expect(local).toContain(s);
     }
     expect(local).toContain("### Issue 参照のないガードファイルのコミット\n- shguard: fix: secret-subject");
+    expect(local).toContain("### 手渡されたコマンド上位\n- 1x secret-handoff");
+  });
+
+  test("hand-off commands stay out of the public section", () => {
+    expect(renderPublic(input)).not.toContain("secret-handoff");
   });
 
   test("local guard section handles empty and unavailable data", () => {

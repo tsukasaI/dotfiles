@@ -20,6 +20,7 @@ import {
   renderPublic,
   sampleSessions,
   topDenied,
+  topHandoffs,
   type GuardStats,
   type MonthWindow,
   type RateSnapshot,
@@ -321,6 +322,7 @@ async function main(): Promise<void> {
     overdueHypotheses: Array.isArray(hypotheses) ? countOverdue(hypotheses, jstDate(new Date())) : null,
     warnings,
     topDenied: topDenied(records, 10),
+    topHandoffs: topHandoffs(records, 10),
     sample,
   };
   console.log(renderPublic(input));

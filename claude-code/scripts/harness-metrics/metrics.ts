@@ -8,6 +8,7 @@ export interface SessionMetrics {
   humanPrompts: number;
   firstPrompt: string;
   handoffs: number;
+  handoffCommands: string[];
   selfRuns: number;
   deniedCommands: string[];
   abnormalStops: number;
@@ -80,6 +81,7 @@ export interface ReportInput {
   overdueHypotheses: number | null;
   warnings: string[];
   topDenied: { command: string; count: number }[];
+  topHandoffs: { command: string; count: number }[];
   sample: { sessionId: string; project: string; firstPrompt: string }[];
 }
 
@@ -146,8 +148,11 @@ export function isHandoff(command: string, precedingAssistantText: string): bool
   });
 }
 
-export function isHookDenial(resultText: string): boolean {
-  return resultText.includes("PreToolUse:") && resultText.includes("hook error");
+// Not a substring match: a Read of a file that quotes the message (this one) is not a denial.
+const HOOK_DENIAL_PREFIX = /^PreToolUse:\S+ hook error/;
+
+export function isHookDenial(resultText: string, isError: boolean): boolean {
+  return isError && HOOK_DENIAL_PREFIX.test(resultText.trimStart());
 }
 
 interface ToolUse {
@@ -172,6 +177,7 @@ export function analyzeSession(lines: string[]): SessionMetrics {
     humanPrompts: 0,
     firstPrompt: "",
     handoffs: 0,
+    handoffCommands: [],
     selfRuns: 0,
     deniedCommands: [],
     abnormalStops: 0,
@@ -228,7 +234,7 @@ export function analyzeSession(lines: string[]): SessionMetrics {
         const id = typeof b.tool_use_id === "string" ? b.tool_use_id : "";
         const use = toolUses.get(id);
         const text = textOf(b.content);
-        const denied = isHookDenial(text);
+        const denied = isHookDenial(text, b.is_error === true);
         if (denied) m.deniedCommands.push(use?.command || `[${use?.name ?? "unknown"}]`);
         const failed = b.is_error === true || denied;
         if (use?.name === "ExitPlanMode" && !failed) {
@@ -252,6 +258,7 @@ export function analyzeSession(lines: string[]): SessionMetrics {
     if (command !== undefined) {
       if (isHandoff(command, assistantText)) {
         m.handoffs++;
+        m.handoffCommands.push(command);
         planLive = false;
       } else m.selfRuns++;
       continue;
@@ -297,10 +304,10 @@ export function aggregate(records: SessionRecord[]): Totals {
   return t;
 }
 
-export function topDenied(records: SessionRecord[], n: number): { command: string; count: number }[] {
+function topCommands(lists: string[][], n: number): { command: string; count: number }[] {
   const counts = new Map<string, number>();
-  for (const { metrics } of records) {
-    for (const c of metrics.deniedCommands) {
+  for (const list of lists) {
+    for (const c of list) {
       const key = normalizeWs(c);
       counts.set(key, (counts.get(key) ?? 0) + 1);
     }
@@ -309,6 +316,14 @@ export function topDenied(records: SessionRecord[], n: number): { command: strin
     .map(([command, count]) => ({ command, count }))
     .sort((a, b) => b.count - a.count || a.command.localeCompare(b.command))
     .slice(0, n);
+}
+
+export function topDenied(records: SessionRecord[], n: number): { command: string; count: number }[] {
+  return topCommands(records.map((r) => r.metrics.deniedCommands), n);
+}
+
+export function topHandoffs(records: SessionRecord[], n: number): { command: string; count: number }[] {
+  return topCommands(records.map((r) => r.metrics.handoffCommands), n);
 }
 
 export function sampleSessions<T>(items: T[], n: number, rand: () => number): T[] {
@@ -535,6 +550,9 @@ export function renderLocal(r: ReportInput): string {
   out.push("", "### 拒否されたコマンド上位");
   if (r.topDenied.length === 0) out.push("- なし");
   for (const d of r.topDenied) out.push(`- ${d.count}x ${d.command}`);
+  out.push("", "### 手渡されたコマンド上位");
+  if (r.topHandoffs.length === 0) out.push("- なし");
+  for (const d of r.topHandoffs) out.push(`- ${d.count}x ${d.command}`);
   out.push("", "### 分類用サンプル");
   if (r.sample.length === 0) out.push("- なし");
   for (const s of r.sample) {
