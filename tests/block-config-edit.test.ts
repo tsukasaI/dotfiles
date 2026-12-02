@@ -78,6 +78,7 @@ describe("guardrail files", () => {
     "/x/claude-code/shguard/config.toml",
     "/x/proj/lefthook.yml",
     "/x/proj/.lefthook-local.yml",
+    "/x/proj/.githooks/pre-push",
   ])("%s", (path) => {
     expectBlocked(run("Edit", path), "GUARDRAIL_PROTECTION");
   });

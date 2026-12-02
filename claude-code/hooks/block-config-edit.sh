@@ -68,8 +68,8 @@ check_path() {
   # user's choice (#70). They also register tool.call hooks, so this is an
   # accepted risk, not a safe split.
   # Exception to full-path matching: lefthook config in any project (every
-  # name/extension lefthook reads, plus its .lefthook*/ dirs), because git push
-  # runs its pre-push hooks outside the Bash sandbox.
+  # name/extension lefthook reads, plus its .lefthook*/ dirs) and .githooks/
+  # dirs, because git push runs its pre-push hooks outside the Bash sandbox.
   case "$path" in
     */.claude/hooks/block-config-edit.sh | \
     */claude-code/hooks/* | \
@@ -95,7 +95,8 @@ check_path() {
     */dotfiles/pi/extensions/file-guard.ts | \
     */dotfiles/pi/extensions/shguard.ts | \
     */dotfiles/pi/extensions/style-guards.ts | \
-    */lefthook.* | */lefthook-local.* | */.lefthook*)
+    */lefthook.* | */lefthook-local.* | */.lefthook* | \
+    */.githooks/*)
       printf '[BLOCKED: GUARDRAIL_PROTECTION] "%s" defines the PreToolUse guardrails and must not be edited by Claude.\nAsk the user to apply the change manually (for shguard config.toml and this hook, the hooks-guardrails skill has the procedure).\n' "$basename" >&2
       exit 2
       ;;

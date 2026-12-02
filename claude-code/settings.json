@@ -258,7 +258,8 @@
         "~/**/.lefthook*",
         "~/**/.gitleaks.toml",
         "~/**/.gitleaksignore",
-        "~/**/.git/hooks"
+        "~/**/.git/hooks",
+        "~/**/.githooks"
       ],
       "denyRead": [
         "~/Library/Application Support/turso",
