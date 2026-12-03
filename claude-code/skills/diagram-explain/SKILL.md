@@ -1,6 +1,6 @@
 ---
 name: diagram-explain
-description: Explains a complex system or mechanism as a self-contained, phone-readable HTML diagram (several views of the same components, optional file:line excerpts verified against a repo). Use when the user asks to 図解して / 構造を説明して / "diagram this" / "explain how X fits together", including system design practice (designing a URL shortener, a chat service, a rate limiter) and walkthroughs of existing code. Not for a single chart of data (use dataviz), and not for walking through a plan before approving it (that is /explain-plan, which builds on this skill).
+description: Explains a complex system or mechanism as a self-contained, phone-readable HTML diagram (several views of the same components, optional file:line excerpts verified against a repo). Use when the user asks to 図解して / 構造を説明して / "diagram this" / "explain how X fits together", including system design practice (designing a URL shortener, a chat service, a rate limiter) and walkthroughs of existing code. Not for a single chart of data (use dataviz).
 argument-hint: [図解したい対象 (省略時は会話中の直近の話題)]
 allowed-tools: Read, Grep, Glob, Write, Bash, Artifact, Skill
 ---
@@ -84,8 +84,7 @@ The types and limits are in `render.ts`.
   | How does a design grow as requirements are added (system design)? | `steps` |
   | How does existing code run, where does it branch or fail, how do two options compare? | `scenarios` |
 
-  `steps` and `scenarios` are exclusive, and `scenarios` is not available in
-  explain-plan. A `scenarios[]` entry is one fixed-structure walk: a `trace`
+  `steps` and `scenarios` are exclusive. A `scenarios[]` entry is one fixed-structure walk: a `trace`
   of 1-20 steps, each with `text` (one log line) and `active` (the nodes and
   edges lit at that step, 1-2 per step; everything else dims). Put each
   failure path or each option in its own scenario; mark failure steps
@@ -150,8 +149,8 @@ The types and limits are in `render.ts`.
 
     diagram-render <diagram.json> [--root <repo root>] [--out <html path>]
 
-- `diagram-render` (and explain-plan's `explain-plan-render`) are compiled
-  by `nix-darwin/diagram-render.nix`: an edit to their sources takes effect
+- `diagram-render` is compiled by `nix-darwin/diagram-render.nix`: an edit
+  to its sources takes effect
   only after `darwin-rebuild switch`.
 - `--root` matters only when the diagram has refs.
 - `--out`: when publishing as an Artifact, write into the scratchpad

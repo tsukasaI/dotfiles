@@ -28,7 +28,6 @@ Verified on 2026-11-03 in a Claude Code on the web session attached only to
 |---|---|---|
 | skills/browser-test | excluded | needs the agent-browser MCP server (Mac only) |
 | skills/diagram-explain | excluded | runs `diagram-render`, built by nix-darwin |
-| skills/explain-plan | excluded | runs `explain-plan-render` (nix-darwin), builds on diagram-explain |
 | skills/grill, handover, ja-lint | installed | no Mac-only dependency (ja-lint needs `python3`, present) |
 | skills/triage, mkgoal, maintain-sweep | installed | their `gh issue ...` steps hit the GraphQL block; the overlay redirects to the GitHub tools / REST. Not exercised end to end |
 | skills/review-gate | installed | its `gh pr merge` step is cancelled by the overlay |

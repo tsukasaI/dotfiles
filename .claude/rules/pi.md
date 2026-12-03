@@ -16,7 +16,7 @@ Pi coding agent on API-key billing, kept off Claude Code's subscription.
 - `settings.json` → `~/.pi/agent/settings.json`. It points pi at
   `extensions/` and `prompts/` here and at skills read directly from
   `~/.claude/skills/` (`ja-lint`, `handover`, `grill`, `review-gate`,
-  `explain-plan`, `diagram-explain`;
+  `diagram-explain`;
   read-only reuse, no copies). Pi ignores `allowed-tools`/`argument-hint`
   and, for skills, does not substitute `$ARGUMENTS` (it appends args after
   the body; prompt templates do substitute), so shared skills must work

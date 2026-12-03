@@ -13,7 +13,6 @@
     "~/.claude/skills/handover",
     "~/.claude/skills/grill",
     "~/.claude/skills/review-gate",
-    "~/.claude/skills/explain-plan",
     "~/.claude/skills/diagram-explain"
   ],
   "prompts": [

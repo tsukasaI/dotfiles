@@ -403,8 +403,6 @@ case_ "shguard init"                     'shguard init'                        d
 case_ "shguard check"                    'shguard check x.toml'                deny "the shguard row takes no operand"
 case_ "diagram-render"                   'diagram-render d.json --root . --out /private/tmp/claude-501/x/index.html' allow
 case_ "diagram-render unknown option"    'diagram-render d.json --watch'       deny
-case_ "explain-plan-render"              'explain-plan-render d.json --root .' allow
-case_ "explain-plan-render unknown opt"  'explain-plan-render d.json --watch'  deny
 case_ "ja-lint"                          'ja-lint doc.md'                      allow
 case_ "ja-lint doc type and json"        'ja-lint doc.md --doc-type pr --json' allow
 case_ "ja-lint absolute path"            'ja-lint /private/tmp/claude-501/x/doc.md' allow
