@@ -20,6 +20,9 @@ paths:
   - "**/*.sql"
   - "**/*.vue"
   - "**/*.svelte"
+  - "**/*.toml"
+  - "**/*.yaml"
+  - "**/*.yml"
 ---
 
 # Code review mindset

@@ -19,6 +19,9 @@ paths:
   - "**/*.sql"
   - "**/*.vue"
   - "**/*.svelte"
+  - "**/*.toml"
+  - "**/*.yaml"
+  - "**/*.yml"
 ---
 
 # Comments
@@ -46,6 +49,17 @@ Write it right above the line a future editor would "simplify" or "fix" back int
 - A deliberately ignored error or skipped check: why not handling it is safe.
 
 If the comment would read as "why" with no rejected alternative, it belongs in the commit body.
+
+## Deletion test
+For every comment you write or keep, imagine it deleted: would a future editor then make a
+worse change? If not, delete it. A comment that only helps a reader understand faster, but
+changes no decision, fails the test.
+
+## Config files (toml, yaml)
+The same test, with no exception for "documenting" a config. Delete: what a key does when its
+name says it, the default value, a link to the tool's docs, commented-out settings, section
+banners. Keep: why a value is not the obvious one, and why an entry that looks removable must
+stay.
 
 ## Doc comments
 Only on public API, and only when the signature (name + types) doesn't already tell the caller
