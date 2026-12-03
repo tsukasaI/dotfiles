@@ -206,7 +206,7 @@ included:
   `/goal` never switches the model, so naming the model only in prose would
   bind nothing; the Agent tool's `model` argument does.
 - Fixups for the reviewer's findings go back to that same implementer via
-  `SendMessage` (global CLAUDE.md, Model behavior). The main loop never
+  `SendMessage` (global CLAUDE.md). The main loop never
   runs Edit/Write on code itself; it keeps branch, commit, PR, verification
   runs, and the merge.
 - Review with a `code-reviewer` subagent before completion counts. The
@@ -365,7 +365,7 @@ Rules:
   tightened, its content never dropped. The one
   exception is a `dotfiles` or `ops` target: those repos commit straight
   to main with no review gate, and their config/doc edits stay in the main
-  loop (global CLAUDE.md, Workflow and Model behavior), so replace the
+  loop (global AGENTS.md and CLAUDE.md), so replace the
   sonnet/reviewer/squash-merge and review-gate reference clauses with
   "edit in the main loop, commit to main and push after each issue"; keep
   the standard-constraint, needs-decision cap, stuck-rule, final re-run,

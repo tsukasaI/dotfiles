@@ -69,9 +69,8 @@ link_with_backup "$DOTFILES/claude-code/CLAUDE.md" ~/.claude/CLAUDE.md
 link_with_backup "$DOTFILES/claude-code/AGENTS.md" ~/.claude/AGENTS.md
 chmod +x "$DOTFILES/claude-code/hooks/"*.sh 2>/dev/null || true
 
-# coding-guidelines (a separate repo) as user-level rules: principles.md loads
-# in every session, the language/frontend files carry paths: frontmatter and
-# load only for matching files. Linked into a gitignored subdirectory of
+# coding-guidelines (a separate repo) as user-level rules: each file carries
+# paths: frontmatter and loads only for matching files. Linked into a gitignored subdirectory of
 # claude-code/rules, which ~/.claude/rules points at. react.md and solid.md
 # are left out: both use .tsx, so a project imports the one it uses.
 # Mac links track the checkout's HEAD; only the cloud copy is pinned.

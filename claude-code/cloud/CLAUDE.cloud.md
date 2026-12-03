@@ -1,4 +1,3 @@
-
 # Cloud sessions (Claude Code on the web)
 
 This session runs in a managed cloud container, not on my Mac. Where the
@@ -26,4 +25,5 @@ sections above conflict with this one, this one wins.
   into a goal) doesn't run: once the review is settled, stop and report the
   PR URL.
 - A `dotfiles`/`ops` PR opened here still gets no `code-reviewer` pass,
-  matching the review gate in CLAUDE.md; leave merging to me as above.
+  matching the `review-gate` skill (never for `dotfiles`/`ops`); leave
+  merging to me as above.

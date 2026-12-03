@@ -18,7 +18,7 @@ There is no staging or deploy step (hooks apply on the next tool call,
 | Path | What it is |
 |---|---|
 | `nix-darwin/flake.nix` | Source of truth for packages, Homebrew, and macOS defaults. Single host config; `system.primaryUser` must equal `whoami`. |
-| `claude-code/` | The user's **global** Claude Code config. Symlinked by `setup.sh`: `CLAUDE.md`, `settings.json`, `rules/`, `skills/`, `agents/`, `themes/` into `~/.claude/`, and `shguard/config.toml` into `~/.config/shguard/` (the path shguard reads). Referenced from `settings.json` by `$HOME/dotfiles/...` (`~/dotfiles/...` for `mod/`) path instead: `hooks/`, `statusline.ts` (`~/.claude/hooks` is herdr's own directory), and `mod/` (the `dotfiles-mod` plugin, via `env.CLAUDE_CODE_PLUGIN_DIRS`; see `hooks/README.md`). |
+| `claude-code/` | The user's **global** Claude Code config. Symlinked by `setup.sh`: `AGENTS.md` (also into `~/.pi/agent/`), `CLAUDE.md`, `settings.json`, `rules/`, `skills/`, `agents/`, `themes/` into `~/.claude/`, and `shguard/config.toml` into `~/.config/shguard/` (the path shguard reads). Referenced from `settings.json` by `$HOME/dotfiles/...` (`~/dotfiles/...` for `mod/`) path instead: `hooks/`, `statusline.ts` (`~/.claude/hooks` is herdr's own directory), and `mod/` (the `dotfiles-mod` plugin, via `env.CLAUDE_CODE_PLUGIN_DIRS`; see `hooks/README.md`). |
 | `claude-code/rules/coding-guidelines/` | Gitignored. `setup.sh` links files from `~/engineer/coding-guidelines` (separate repo `tsukasaI/coding-guidelines`, the owner of code conventions) here, so they load as user-level rules. |
 | `.claude/` | Project-scoped Claude state for *this repo only* (plans, memory, local settings, skills, rules, worktrees). Not the same thing as `claude-code/`. |
 | `nvim/` | lazy.nvim: a plugin's keymaps live inside its own spec in `lua/plugins/`, not in `init.lua`. |
@@ -83,8 +83,7 @@ environment's setup script installs the shared config instead. Details are in
 - **Personal knowledge store**: cc-memory (MCP) is the sole store for
   memory about the owner, including article-idea candidates
   (`blog_candidate: true`); what it holds and where Claude Code's own
-  pitfalls go is owned by the global CLAUDE.md (Context & Session
-  Management). A repo's own `docs/` holds investigations specific to that
+  pitfalls go is owned by the global CLAUDE.md and AGENTS.md. A repo's own `docs/` holds investigations specific to that
   repo's own subject matter (e.g. `docs/turso-investigation.md` here). One
   store per finding — don't duplicate across them.
 

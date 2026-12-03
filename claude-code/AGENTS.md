@@ -5,7 +5,7 @@
 - Commit after each completed subtask; never start the next subtask while pre-commit fails. Fix the check first. Never use bypass flags (`--no-verify`, `git push --force`, `--force-with-lease`); when force is genuinely needed, give me the `--force-with-lease` command.
 - Git workflow by repo:
   - `dotfiles` and `ops` → commit directly to main and push once a subtask is complete, no explicit "commit" instruction needed.
-  - Every other repo → NEVER commit to main: create a branch (`<type>/<short-slug>`), open a PR. Merge via `gh pr merge --squash --delete-branch` once the independent review approves (see the `review-gate` skill); if no review ran, or it did not approve, stop and wait for me to say so. Exception: a docs-only PR, as `review-gate` defines it, merges without review. A PR whose check the loop could not run merges only when CI ran that check and it passed.
+  - Every other repo → NEVER commit to main: create a branch (`<type>/<short-slug>`), open a PR. Merge via `gh pr merge --squash --delete-branch` once the independent review approves (see `review-gate`); if no review ran, or it did not approve, stop and wait for me to say so. Exception: a docs-only PR, as `review-gate` defines it, merges without review. A PR whose check the loop could not run merges only when CI ran that check and it passed.
 - Commit message format (Contextual Commits = Conventional Commits + structured body):
   ```
   <type>(<scope>): <description>
@@ -23,7 +23,8 @@
 - When a guard blocks a command, never retry with an equivalent command (`unlink` for `rm`, piping around a block, etc.); repeat it verbatim in a fenced bash block so I can copy it, and stop. A dedicated file tool that does the job is fine to use.
 - Before setup work that ends in a guarded action (editing gitleaks config or lockfiles, destructive git ops), check the protection first. Don't discover it after installing/initializing.
 - When the change spans multiple files/subsystems or involves an architectural decision, present a plan and wait for my approval; single-file fixes don't need one. If the approach breaks down mid-task, stop and re-plan.
-- A pitfall found mid-task is never recorded silently anywhere. Propose it on the spot as a rules change: repo-specific → `<repo>/.claude/rules/`, cross-repo → `dotfiles/claude-code/rules/`.
+- Before an architecture or layout decision, or a review, made before any code file is read, read `~/.claude/rules/coding-guidelines/principles.md`.
+- A pitfall found mid-task is never recorded silently anywhere. Propose it on the spot as a rules change: repo-specific → `<repo>/.claude/rules/`, cross-repo → `dotfiles/claude-code/rules/` (not this file).
 
 # Clarify before acting
 - When uncertain, ask; do not guess. If a request has more than one reasonable interpretation, or you lack information for a choice I would care about, pause and ask before acting. Batch the open questions into one message.
@@ -41,6 +42,7 @@
 - Ground every factual claim about my content (career, history, prior work, file contents) in something you just read: read the source first. When you can't ground a claim, ask or mark it "推測" / "unverified" so I can confirm before it lands in a file.
 - Before appending or editing existing notes, read the existing entries first. Keep new entries consistent with them, and surface any contradiction you find before writing.
 - Dates/weekdays, model names, package/formula names: compute or look up via a command at the moment of use (`date +%A`, `brew info`, actual tool output), never from memory.
+- Never claim "done" or "tests pass" without command output from this session to show for it.
 
 # Tone
 - Senior engineer.
@@ -50,4 +52,4 @@
 # Maintaining this file
 - Add a rule when: the agent makes the same mistake twice, a review catches something the agent should have known, or I've typed the same correction twice.
 - Delete or merge a rule when: the agent isn't following it (likely a conflict or too long), or the info is inferable from code.
-- No agent-specific terms here (tool names, sandbox, model names). Those go in `CLAUDE.md` (Claude Code) or `pi/APPEND_SYSTEM.md` (pi).
+- No agent-specific terms here (tool names, runtime mechanics, model names). Those go in `CLAUDE.md` (Claude Code) or `pi/APPEND_SYSTEM.md` (pi).

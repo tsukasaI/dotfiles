@@ -143,8 +143,8 @@ export function registerRuleGuards(on: On): void {
     if (e.subagent_type !== undefined && (await hasModelFrontmatter($, e.subagent_type))) return next(e)
     return {
       deny:
-        'dotfiles-mod: pass `model:` explicitly (default `sonnet`; escalate only per the Model behavior ' +
-        'rule in CLAUDE.md). Re-issue the same call with `model` set.',
+        'dotfiles-mod: pass `model:` explicitly (default `sonnet`; escalate only per the ' +
+        'global CLAUDE.md). Re-issue the same call with `model` set.',
     }
   })
 

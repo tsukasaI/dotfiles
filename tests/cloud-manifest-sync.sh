@@ -8,7 +8,7 @@
 #   bash tests/cloud-manifest-sync.sh           check (exit 1 on drift)
 #   bash tests/cloud-manifest-sync.sh --write   regenerate the manifest
 #
-# Scope: claude-code/CLAUDE.md, the cloud overlay, the coding-guidelines pin
+# Scope: claude-code/AGENTS.md and CLAUDE.md, the cloud overlay, the coding-guidelines pin
 # (cloud/coding-guidelines.{ref,sha256}), rules/, skills/, agents/, the
 # central gitleaks config, minus the path prefixes in claude-code/cloud/exclude.txt.
 
@@ -30,7 +30,7 @@ excluded() {
 
 expected() {
   local path
-  git ls-files -- CLAUDE.md cloud/CLAUDE.cloud.md cloud/coding-guidelines.ref \
+  git ls-files -- AGENTS.md CLAUDE.md cloud/CLAUDE.cloud.md cloud/coding-guidelines.ref \
     cloud/coding-guidelines.sha256 rules skills agents gitleaks/gitleaks.toml |
     LC_ALL=C sort |
     while IFS= read -r path; do
@@ -50,7 +50,7 @@ want=$(expected)
 # untracked or deleted pin file here instead of in a cloud session.
 # Not grep on a here-string: bash backs <<< with a temp file, which the
 # sandbox refuses inside a commit hook, so the check would misreport the pin.
-for f in cloud/coding-guidelines.ref cloud/coding-guidelines.sha256; do
+for f in AGENTS.md cloud/coding-guidelines.ref cloud/coding-guidelines.sha256; do
   [[ $'\n'$want$'\n' == *"  $f"$'\n'* ]] || {
     echo "FAIL claude-code/$f is not tracked; git add it, then run --write" >&2
     exit 1

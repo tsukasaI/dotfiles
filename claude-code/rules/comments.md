@@ -29,7 +29,7 @@ Each kind of information has one home (t_wada):
 |---|---|
 | Code | **How**: names, types, and structure make the mechanics readable |
 | Test code | **What**: the behavior the code promises, as executable examples |
-| Commit log | **Why**: motivation, chosen approach, discarded alternatives (Contextual Commits body in the global CLAUDE.md) |
+| Commit log | **Why**: motivation, chosen approach, discarded alternatives (Contextual Commits body in the global AGENTS.md) |
 | Code comment | **Why not**: the obvious alternative a future editor will reach for, and why it's wrong here |
 
 Write no other comments. Default is no comment at all; a comment has to earn its place by

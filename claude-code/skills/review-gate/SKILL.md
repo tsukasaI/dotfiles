@@ -15,7 +15,7 @@ description: The code-reviewer gate between `gh pr create` and `gh pr merge` in 
   pass from a fallback model other than the one requested, is not an
   approval.
 - A critical/high finding: fix it in the same PR, sending it back to the
-  implementer (global CLAUDE.md, Model behavior), and re-review (below);
+  implementer (global CLAUDE.md), and re-review (below);
   once the re-review reports no critical/high left, it counts as approved.
   If the fix fails or the re-review still flags critical/high, stop and
   wait for the user.
@@ -122,5 +122,3 @@ only the mechanics differ.
 - Re-review: pi cannot resume a subagent, so every re-review is a fresh
   `reviewer`. Give it the original findings and the incremental diff
   (`git diff <reviewed-sha>..HEAD`) and ask only whether they are resolved.
-- pi's AGENTS.md has no merge exception: confirm with the user before
-  `gh pr merge` and before filing `needs-decision` issues.

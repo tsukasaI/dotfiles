@@ -91,6 +91,7 @@ while read -r digest path; do
   paths+=("$path")
 done <"$stage/manifest"
 ((${#paths[@]} > 0)) || die "empty manifest"
+printf '%s\n' "${paths[@]}" | grep -Fxq AGENTS.md || die "the manifest lacks AGENTS.md, which CLAUDE.md imports"
 
 for path in "${paths[@]}"; do
   fetch "$path" "$stage/files/$path" || die "could not fetch $path at $REF"
@@ -144,7 +145,7 @@ for path in "${cg_paths[@]}"; do
   install -D -m 644 "$stage/cg/$path" "$CLAUDE_DIR/$dest" || die "install $dest"
   installed+=("$dest")
 done
-{ cat "$stage/files/CLAUDE.md" "$stage/files/cloud/CLAUDE.cloud.md"; } >"$CLAUDE_DIR/CLAUDE.md.tmp" &&
+{ cat "$stage/files/CLAUDE.md" && echo && cat "$stage/files/cloud/CLAUDE.cloud.md"; } >"$CLAUDE_DIR/CLAUDE.md.tmp" &&
   mv "$CLAUDE_DIR/CLAUDE.md.tmp" "$CLAUDE_DIR/CLAUDE.md" || die "install CLAUDE.md"
 
 # Remove what an earlier run installed and this manifest dropped. Only paths
