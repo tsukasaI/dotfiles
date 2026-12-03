@@ -1,5 +1,3 @@
-# Central gitleaks config for every repo on this machine and in cloud sessions,
-# passed with --config so a repo's own .gitleaks.toml cannot weaken the scan.
 # Paths are repo-relative and apply to every repo; add an entry only for a
 # real false positive, never for a leaked credential (rotate it instead).
 

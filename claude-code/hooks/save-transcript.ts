@@ -7,8 +7,6 @@ import { abbreviateHome } from "../lib/home-path";
 import { redactTranscript } from "../lib/redact";
 import { parseTranscript, validateHookInput, type SessionMeta } from "../lib/transcript-parse";
 
-// --- Database ---
-
 // Computed lazily (not at module scope) so a missing HOME throws inside the
 // top-level try/catch below instead of crashing the process before the
 // fail-safe is installed (both callers below only run inside that try).
@@ -51,17 +49,10 @@ const SCHEMA = `
   CREATE INDEX IF NOT EXISTS idx_sessions_started_at ON sessions(started_at);
 `;
 
-// --- Size warning (#40) ---
-// transcript_raw stores the full JSONL text per session and is the dominant
-// contributor to logs.db's unbounded growth (239MB + 42MB WAL observed). We
-// deliberately do NOT auto-prune it here: push-to-turso.sh only deletes a
-// local row after its upload is confirmed against Turso, so every row still
-// present in logs.db is by definition not yet archived — an age-based
-// auto-prune in this hook would silently destroy transcripts whose only copy
-// was local (e.g. the user hasn't run the manual push in >30 days). Per the
-// issue's own recommendation, the sanctioned floor is a size warning; the
-// only way rows leave logs.db is the user running push-to-turso.sh by hand.
-const DB_SIZE_WARN_BYTES = 150 * 1024 * 1024; // 150MB soft warning threshold
+// Warn only, never auto-prune: every row still in logs.db is by definition not
+// yet pushed to Turso, so age-based pruning would destroy the only copy. Rows
+// leave only via the manual push-to-turso.sh.
+const DB_SIZE_WARN_BYTES = 150 * 1024 * 1024;
 
 function warnIfDbTooLarge(): void {
   try {
@@ -84,13 +75,9 @@ function openDb(): Database {
   const DB_DIR = dbDir();
   const DB_PATH = dbPath();
   mkdirSync(DB_DIR, { recursive: true, mode: 0o700 });
-  // Pre-create the file ourselves at 0o600 before Database's own create-if-
-  // missing open(), which follows the process umask (commonly 0o644) — that
-  // left a window where logs.db briefly existed world/group-readable until
-  // the chmodSync below ran. O_CREAT|O_EXCL ("wx") makes this race-free: it
-  // no-ops if the file already exists, and fails only on a genuine create
-  // race with another process (benign here — the file it created is also
-  // 0o600 by the time either process gets to chmodSync).
+  // Pre-create at 0o600 with "wx": Database's own create follows the umask
+  // (commonly 0o644), leaving logs.db readable until the chmodSync below. "wx"
+  // is race-free; EEXIST from a concurrent create is benign.
   if (!existsSync(DB_PATH)) {
     try {
       writeFileSync(DB_PATH, "", { mode: 0o600, flag: "wx" });
@@ -106,20 +93,12 @@ function openDb(): Database {
   return db;
 }
 
-// project_dir may end up pushed to a shared store (see push-to-turso.sh) — an
-// absolute path embeds the OS username, so redact the HOME prefix at this
-// logging boundary rather than trusting every downstream consumer to do it.
-// Scope, decided explicitly: this masks only a path that IS the HOME prefix
-// (e.g. /Users/inouetsukasa/x -> ~/x). A sibling path that merely shares
-// HOME's parent directory (e.g. /Users/inouetsukasa-old/x) is stored
-// verbatim, not masked — this machine has a single user account, so that
-// case does not carry this user's own username, and widening the match
-// risks over-redacting a genuinely different project path.
+// Redact the HOME prefix here: project_dir may be pushed to a shared store
+// (push-to-turso.sh). Prefix only, not a /Users/<name>-old sibling: this is a
+// single-user machine, and a wider match over-redacts other project paths.
 function redactHome(path: string): string {
   return abbreviateHome(path, Bun.env.HOME ?? "");
 }
-
-// --- Persistence ---
 
 function saveSession(
   db: Database,
@@ -175,8 +154,6 @@ function saveSessionDays(
     insert.run(sessionId, day, count);
   }
 }
-
-// --- Main ---
 
 try {
   const checked = validateHookInput(await Bun.stdin.json());

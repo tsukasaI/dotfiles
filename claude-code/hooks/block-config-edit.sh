@@ -1,7 +1,4 @@
 #!/usr/bin/env bash
-# PreToolUse hook: blocks Edit/Write to the guardrail files, secret-scan
-# config, and package-manager lockfiles.
-# exit 0 -> allow, exit 2 -> block (stderr is fed back to the model as the reason)
 
 # -E: without it the ERR trap below does not fire inside functions, and a
 # crash in check_path would exit with a non-2 status (= allow).
@@ -12,8 +9,7 @@ deny() {
   exit 2
 }
 
-# Fail closed (#32-class): unhandled failures must exit 2 (block), not the
-# non-2 status `set -e` produces, which the harness treats as allow.
+# Fail closed: the non-2 status `set -e` exits with would read as allow.
 trap 'deny "INTERNAL_ERROR" "guardrail hook crashed unexpectedly — failing closed"' ERR
 
 INPUT=$(cat) || deny "INTERNAL_ERROR" "failed to read hook input — failing closed"
@@ -21,7 +17,7 @@ PATH_TYPE=$(printf '%s' "$INPUT" | jq -r '.tool_input.file_path | type' 2>/dev/n
   || deny "INTERNAL_ERROR" "hook input is not valid JSON — failing closed"
 case "$PATH_TYPE" in
   string) FILE_PATH=$(printf '%s' "$INPUT" | jq -r '.tool_input.file_path') ;;
-  null)   exit 0 ;;  # payload has no file_path field — nothing to check
+  null)   exit 0 ;;
   *)      deny "INTERNAL_ERROR" "tool_input.file_path is not a string — failing closed" ;;
 esac
 [[ -z "$FILE_PATH" ]] && exit 0
@@ -41,9 +37,6 @@ esac
 # file as `.gitleaks.toml`.
 shopt -s nocasematch
 
-# Package-manager lockfiles: tool-generated, hand-edits drift from what the
-# tool would produce and get silently clobbered on the next install —
-# regenerate via the tool that owns the file instead.
 LOCKFILES=(
   'package-lock.json'
   'pnpm-lock.yaml'
@@ -58,18 +51,12 @@ check_path() {
   local path=$1 basename pattern
   basename=$(basename "$path")
 
-  # Guardrail self-protection (#34, #70): the files that define these guardrails
-  # must not be editable by the agent they police — otherwise a single Edit
-  # can disarm every rule. Matched on the full path (not basename) so
-  # same-named files in other projects stay editable. Both path forms are
-  # covered: the repo path (claude-code/hooks/) and the deployed symlink path
-  # (.claude/hooks/). Changing these files is a manual, human action.
+  # Full path, not basename: same-named files in other projects stay editable.
   # Not all of claude-code/mod/: the band/pane modules stay editable by the
   # user's choice (#70). They also register tool.call hooks, so this is an
   # accepted risk, not a safe split.
-  # Exception to full-path matching: lefthook config in any project (every
-  # name/extension lefthook reads, plus its .lefthook*/ dirs) and .githooks/
-  # dirs, because git push runs its pre-push hooks outside the Bash sandbox.
+  # lefthook config and .githooks/ match in any project: git push runs its
+  # pre-push hooks outside the Bash sandbox.
   case "$path" in
     */.claude/hooks/block-config-edit.sh | \
     */claude-code/hooks/* | \
@@ -102,8 +89,6 @@ check_path() {
       ;;
   esac
 
-  # Secret scanning in any project, plus the central config every lefthook
-  # passes with --config: an allowlist entry here hides a leaked credential.
   case "$path" in
     */.gitleaks.toml | */.gitleaksignore | \
     */claude-code/gitleaks/* | */.config/gitleaks/*)

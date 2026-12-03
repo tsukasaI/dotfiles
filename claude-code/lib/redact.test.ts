@@ -1,8 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { REDACTIONS, redactSecrets, redactTranscript } from "./redact";
 
-// One sample per REDACTIONS rule, keyed by the label the rule emits. The
-// coverage test below fails if a rule is added without a sample here.
 const a = (n: number) => "a".repeat(n);
 // Fixtures are assembled from fragments so the repo's own secret scanner does
 // not flag these fake credentials as literals.
@@ -47,8 +45,6 @@ const SAMPLES: Record<string, { token: string; stays?: string }> = {
   },
 };
 
-// The secret part that must not survive. For most rules that is the whole
-// token; for the assignment/URL forms only the value is secret.
 function secretOf(label: string): string {
   switch (label) {
     case "[REDACTED:aws-secret-key]":
@@ -77,7 +73,6 @@ const PREFIXES: Array<[string, string]> = [
   ["colon", "x: "],
 ];
 
-// Replacements may carry a `$1` capture prefix and a trailing `@`.
 const labelsOf = () =>
   REDACTIONS.map(([, repl]) => repl.replace(/^\$1/, "").replace(/@$/, ""));
 
@@ -85,8 +80,6 @@ describe("redaction samples", () => {
   test("every REDACTIONS label has a sample (and vice versa, modulo shared labels)", () => {
     const labels = new Set(labelsOf());
     for (const l of labels) {
-      // github_pat_ shares the github-token label with ghp_, so one sample
-      // covers the label; the pat rule is exercised in its own test below.
       expect(Object.keys(SAMPLES)).toContain(l);
     }
     for (const l of Object.keys(SAMPLES)) expect(labels.has(l)).toBe(true);

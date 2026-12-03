@@ -4,22 +4,17 @@ import { appendFileSync, mkdirSync, statSync, readFileSync, writeFileSync } from
 import { dirname, resolve } from "path";
 import { abbreviateHome } from "./lib/home-path";
 
-// ANSI helpers
 const RST = "\x1b[0m";
 const fgc = (code: number) => `\x1b[38;5;${code}m`;
 const bgc = (code: number) => `\x1b[48;5;${code}m`;
 
-// Powerline triangle separator (U+E0B0)
 const ARROW = "\uE0B0";
 
-// Build a powerline row from segments: [fgColor, bgColor, text][]
 function powerline(segments: [number, number, string][]): string {
   let out = "";
   for (let i = 0; i < segments.length; i++) {
     const [fgCode, bgCode, text] = segments[i];
-    // Segment body
     out += `${fgc(fgCode)}${bgc(bgCode)} ${text} `;
-    // Triangle: fg = current bg, bg = next bg (or reset)
     if (i < segments.length - 1) {
       out += `${fgc(bgCode)}${bgc(segments[i + 1][1])}${ARROW}`;
     } else {
@@ -35,9 +30,7 @@ const fmt = (n: number) =>
 const rlColor = (pct: number): [number, number] =>
   pct >= 90 ? [168, 53] : pct >= 70 ? [176, 54] : pct >= 50 ? [153, 61] : [117, 24];
 
-// Read git HEAD without forking. Walks up from `start` to find `.git`
-// (directory or worktree file), then parses HEAD. Returns null if not in a repo
-// or HEAD points to a detached commit.
+// Not `git rev-parse`: reads .git/HEAD directly, so no fork per render.
 function readGitBranch(start: string): { branch: string; isWorktree: boolean } | null {
   let dir = start;
   while (true) {
@@ -64,16 +57,11 @@ function readGitBranch(start: string): { branch: string; isWorktree: boolean } |
   }
 }
 
-// A finite number, or null for anything else (missing, NaN, wrong type) so
-// callers can skip just that segment instead of throwing mid-render.
 const num = (v: unknown): number | null =>
   typeof v === "number" && Number.isFinite(v) ? v : null;
 
-// Runs one row's construction in isolation: a fault building row N (bad
-// field type, out-of-range value) must not discard rows that don't depend
-// on it. Returns [] on failure so the caller's `.length > 0` check still
-// works — fail silent per-row (no statusline row for that one) is the safe
-// default for a purely cosmetic tool.
+// One row's fault must not discard the others. Returns [] so the caller's
+// `.length > 0` check still works.
 function safeRow(build: () => [number, number, string][]): [number, number, string][] {
   try {
     return build();
@@ -83,13 +71,8 @@ function safeRow(build: () => [number, number, string][]): [number, number, stri
   }
 }
 
-// Everything below reads/derives from stdin JSON whose shape is not under our
-// control (the harness's own schema evolves). This outer catch only guards
-// the stdin read/parse itself; per-row faults are handled by safeRow above.
 try {
   const input = await Bun.stdin.json();
-
-  // --- Row 1: dir | git | model ---
 
   const row1 = safeRow(() => {
     const segs: [number, number, string][] = [];
@@ -110,9 +93,6 @@ try {
       segs.push([159, 30, `◇ ${short}`]);
     }
 
-    // model-mode badges: reasoning effort, extended thinking, output style.
-    // Each field is only present when the corresponding mode is active, so a
-    // missing field simply omits its badge.
     const effort = input.effort?.level;
     if (effort) {
       segs.push([223, 94, `↯ ${effort}`]);
@@ -127,10 +107,6 @@ try {
     return segs;
   });
 
-  // --- Row 2: context bar | rate limits ---
-
-  // resets_at is Unix epoch seconds. 5H resets within the day (HH:mm); 7D spans
-  // days, so prefix a weekday.
   const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   function resetLabel(epochSec: number, withWeekday: boolean): string {
     const d = new Date(epochSec * 1000);
@@ -164,8 +140,6 @@ try {
     return segs;
   });
 
-  // --- Row 3: tokens | lines changed ---
-
   const row3 = safeRow(() => {
     const segs: [number, number, string][] = [];
     const inTok = num(input.context_window?.total_input_tokens) ?? 0;
@@ -187,8 +161,6 @@ try {
     }
     return segs;
   });
-
-  // --- Output ---
 
   if (row1.length > 0) console.log(powerline(row1));
   if (row2.length > 0) console.log(powerline(row2));

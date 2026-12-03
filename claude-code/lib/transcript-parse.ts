@@ -1,11 +1,5 @@
-// Defensive transcript parsing and hook-input validation (#69). Extracted
-// from hooks/save-transcript.ts so it is importable without running that
-// hook's top-level main.
-//
-// save-transcript is the only writer of logs.db, so one malformed line or a
-// wrongly typed field must degrade to "skip that value", never to losing the
-// whole session. Everything read from the transcript is therefore treated as
-// untrusted `unknown` and type-checked at the point of use.
+// One malformed line or wrongly typed field must skip that value, never lose
+// the session: everything read from the transcript is treated as `unknown`.
 
 export interface SessionMeta {
   model: string;
@@ -40,9 +34,8 @@ function asCount(v: unknown): number {
   return typeof v === "number" && Number.isFinite(v) ? v : 0;
 }
 
-// ts is an ISO 8601 UTC timestamp; bucket by local calendar day so late-night/
-// early-morning sessions attribute to the day the user experienced, not the
-// UTC day. Returns "" for an unparseable timestamp; callers must skip it.
+// Local day, not UTC: a late-night session belongs to the day the user lived.
+// Returns "" for an unparseable timestamp; callers must skip it.
 export function localDay(ts: string): string {
   const d = new Date(ts);
   if (Number.isNaN(d.getTime())) return "";
@@ -94,7 +87,6 @@ export function parseTranscript(lines: string[]): SessionMeta {
     } catch {
       continue;
     }
-    // null, numbers, strings and arrays are valid JSON but not records.
     if (!isPlainObject(parsed)) continue;
     const entry = parsed;
 
@@ -108,8 +100,6 @@ export function parseTranscript(lines: string[]): SessionMeta {
 
     const message = isPlainObject(entry.message) ? entry.message : undefined;
 
-    // A message is a user prompt or a distinct assistant response; the day
-    // bucket follows the same decision as numUser / numAssistant.
     let counted = false;
 
     switch (entry.type) {
@@ -145,8 +135,6 @@ export function parseTranscript(lines: string[]): SessionMeta {
   return meta;
 }
 
-// Validate the SessionEnd payload. Returns the problem as a string so the
-// caller can log it to stderr and exit 0 (a hook must never fail the session).
 export function validateHookInput(
   input: unknown,
 ): { ok: true; value: ValidHookInput } | { ok: false; error: string } {

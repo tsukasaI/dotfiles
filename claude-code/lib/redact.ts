@@ -1,32 +1,19 @@
-// Credential redaction for saved transcripts (#4, #68). Extracted from
-// hooks/save-transcript.ts so it is importable without running that hook's
-// top-level main.
-//
-// The transcript is stored locally and may later be pushed verbatim to
-// Turso (push-to-turso.sh), so mask well-known credential formats before
-// they ever reach the DB. Regex-based on purpose: running gitleaks at
-// SessionEnd would add process-spawn latency to every session close.
-// Patterns are prefix-identifiable formats only — generic entropy
-// heuristics would mangle ordinary code discussion in the transcript.
+// Regex, not gitleaks: spawning it at SessionEnd would add latency to every
+// session close. Prefix-identifiable formats only: entropy heuristics would
+// mangle ordinary code discussion in the transcript.
 
-// Token-start boundary. Plain `\b` fails after a JSON escape: in `\nghp_...`
-// the `n` and `g` are both word characters, so no boundary exists. This
-// accepts either "previous char is not a word char" or "previous two chars are
-// a JSON whitespace escape". Redacting parsed strings (redactTranscript)
-// removes the need for the second branch there; it stays so that a line that
-// fails to parse, and any direct redactSecrets() call on JSON text, are
-// covered too. On parsed text it can only over-redact a literal backslash-n.
+// Token start. Plain `\b` fails after a JSON escape: in `\nghp_...` the `n`
+// and `g` are both word characters. So a preceding JSON escape (\n \r \t \b \f)
+// also counts. Parsed strings don't need that branch; it stays for lines that
+// fail to parse and direct redactSecrets() calls, and can over-redact a literal backslash-n.
 const B = String.raw`(?:(?<![A-Za-z0-9_])|(?<=\\[nrtbf]))`;
 
 export const REDACTIONS: Array<[RegExp, string]> = [
   [
-    // Spans real newlines (parsed strings) as well as escaped ones (raw JSON
-    // text). redactTranscript applies it per string and per malformed line,
-    // never across records, so a lazily expanding match cannot splice
-    // unrelated records together. The `{0,16384}` cap bounds worst-case work
-    // per start position; it is comfortably larger than an RSA-8192 PEM body
-    // (~13KB escaped) but a fail-open bound in principle — re-measure if key
-    // sizes grow.
+    // Spans real and escaped newlines. Applied per string and per malformed
+    // line, never across records, so a lazy match cannot splice records
+    // together. {0,16384} bounds the work per start position (an RSA-8192 PEM
+    // body is ~13KB escaped); a fail-open bound, re-measure if key sizes grow.
     /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]{0,16384}?-----END [A-Z ]*PRIVATE KEY-----/g,
     "[REDACTED:private-key]",
   ],
@@ -61,8 +48,6 @@ export const REDACTIONS: Array<[RegExp, string]> = [
     "[REDACTED:pgp-private-key]",
   ],
   [
-    // Only the credential is masked; the header name stays so the transcript
-    // still shows that a Basic header was sent.
     new RegExp(`${B}(Authorization:\\s*Basic\\s+)[A-Za-z0-9+/]{8,}={0,2}`, "gi"),
     "$1[REDACTED:basic-auth]",
   ],
@@ -94,9 +79,7 @@ export function redactSecrets(text: string): string {
 const MAX_DEPTH = 1000;
 class TooDeep extends Error {}
 
-// Redact string values (and keys) of a parsed JSON value. Returns the input
-// object itself when nothing changed so callers can keep the original line.
-// Throws TooDeep past MAX_DEPTH levels, well before the native stack limit.
+// Throws TooDeep past MAX_DEPTH, well before the native stack limit.
 function redactValue(v: unknown, hit: { changed: boolean }, depth = 0): unknown {
   if (depth > MAX_DEPTH) throw new TooDeep();
   if (typeof v === "string") {
@@ -117,12 +100,10 @@ function redactValue(v: unknown, hit: { changed: boolean }, depth = 0): unknown 
   return v;
 }
 
-// Redact a JSONL transcript. Each record is parsed and its strings are
-// redacted before re-serialising, so a token that starts a line, tab or
-// string sees the text exactly as the user wrote it instead of behind a
-// `\n` / `\t` escape. Records with no hit are kept byte-for-byte; records
-// that fail to parse, or nest deeper than redactValue allows, fall back to
-// redacting the raw line.
+// Not redactSecrets() on the raw JSONL: each record's strings are redacted
+// after parsing, so a token after a newline or tab is seen as written, not
+// behind a `\n` / `\t` escape. Records with no hit stay byte-for-byte; ones
+// that fail to parse or nest too deep fall back to raw-line redaction.
 export function redactTranscript(jsonl: string): string {
   return jsonl
     .split("\n")

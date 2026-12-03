@@ -4,7 +4,6 @@ import { canonicalize } from "../../claude-code/mod/hooks/shell-canon.ts";
 
 export type Verdict = { allow: true } | { allow: false; reason: string };
 
-/** The Claude Code PreToolUse input shguard reads on stdin (hook mode). */
 export function hookPayload(command: string): string {
 	return JSON.stringify({ tool_name: "Bash", tool_input: { command }, hook_event_name: "PreToolUse" });
 }

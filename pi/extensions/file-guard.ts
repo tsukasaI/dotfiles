@@ -45,7 +45,6 @@ export function canonicalPath(abs: string): string | undefined {
 	return tail ? join(real, tail) : real;
 }
 
-/** gitignore-style glob (`**`, `*`, leading `~/`) to an anchored, case-insensitive regex. */
 export function globToRegex(glob: string, home = homedir()): RegExp {
 	let g = glob;
 	let anchored = true;

@@ -1,9 +1,6 @@
 import type { EngineInterface, On } from 'claude-code'
 
-// Repos where committing straight to main is the workflow (global CLAUDE.md).
 const DIRECT_TO_MAIN = /[:/]tsukasaI\/(dotfiles|ops)(\.git)?$/
-// Global options between `git` and the subcommand: `-c k=v`, `-C path`, `--no-pager`, `-P`,
-// `--git-dir <path>`. Values may be quoted or space-separated.
 const VALUE = String.raw`(?:"[^"]*"|'[^']*'|[^\s"']\S*)`
 // Not `\S+` alone, and no leading `-`: overlapping branches (a quoted value is also `\S+`, a value
 // can also be the next option) split a run of options exponentially many ways (backtracking).
@@ -19,13 +16,10 @@ const JAPANESE = /[぀-ヿ㐀-鿿ｦ-ﾟ]/
 // inside the Claude Code process, and an indented `  EOF note` line would end the heredoc early.
 // bash ends it only on the tag's own line (leading tabs for `<<-`); `)` closes `$(cat <<EOF ... EOF)`.
 const HEREDOC_BODY = /(<<-?\s*['"]?(\w+)['"]?\n)([\s\S]*?)(\n\t*\2(?=[\n)]|$))/g
-// A heredoc only counts as the message when its consumer is `-m "$(cat <<EOF`, or `-F - <<EOF`
-// (`-` or `/dev/stdin`, optionally followed by other flags such as `--signoff`).
 const HEREDOC_M =
   /(?:^|\s)(?:-[a-zA-Z]*m\s*|--m[a-z]*(?:=|\s+))"?\$\(\s*cat\s+<<-?\s*['"]?(?<tag>\w+)['"]?\n(?<body>[\s\S]*?)\n\t*\k<tag>(?=[\n)]|$)(?:\s*\)"?)?/g
 const HEREDOC_F =
   /(?:^|\s)(?:-F\s*(?:-|\/dev\/stdin)|--file(?:=|\s+)(?:-|\/dev\/stdin))(?:\s+-[\w=-]+)*\s*<<-?\s*['"]?(?<tag>\w+)['"]?\n(?<body>[\s\S]*?)\n\t*\k<tag>(?=[\n)]|$)/g
-// `-m`, a combined short flag ending in `m` (`-am`), or `--message` / an abbreviation of it.
 const MESSAGE_FLAG = /(?:^|\s)(?:-[a-zA-Z]*m|--m(?:e(?:s(?:s(?:a(?:g(?:e)?)?)?)?)?)?(?=[=\s]|$))/g
 const FILE_STDIN = /(?:^|\s)(?:-F\s*(?:-|\/dev\/stdin)|--file(?:=|\s+)(?:-|\/dev\/stdin))(?=\s|$)/g
 const MESSAGE_VALUE =
@@ -34,7 +28,7 @@ const MESSAGE_VALUE =
 // body after the closing `---`, so an unpinned agent passed.
 const FRONTMATTER = /^---\n([\s\S]*?)\n---(?:\n|$)/
 
-/** Blanks heredoc bodies (same length) so text inside them can't look like commands or flags. */
+// Same length, not removed: parseCommit slices the original command at offsets found in the blanked text.
 function blankHeredocBodies(text: string): string {
   return text.replace(HEREDOC_BODY, (_m, head: string, _tag: string, body: string, end: string) =>
     head + body.replace(/[^\n]/g, ' ') + end,
@@ -42,13 +36,9 @@ function blankHeredocBodies(text: string): string {
 }
 
 interface CommitCommand {
-  /** The command with heredoc bodies blanked. */
   stripped: string
-  /** The original text from the `git commit` match onward. */
   tail: string
-  /** The command text before the `git` token. */
   prefix: string
-  /** The global options between `git` and `commit`. */
   globalOptions: string
 }
 
@@ -70,7 +60,6 @@ function count(text: string, pattern: RegExp): number {
 
 interface ReadMessage {
   message: string | undefined
-  /** A message flag is present but its text can't be read statically. */
   unreadable: boolean
 }
 
@@ -98,7 +87,6 @@ function readMessage(tail: string): ReadMessage {
   return { message: unreadable || parts.length === 0 ? undefined : parts.join('\n\n'), unreadable }
 }
 
-/** The commit message a `git commit` command carries, when it can be read reliably. */
 export function commitMessage(command: string): string | undefined {
   const parsed = parseCommit(command)
   return parsed === undefined ? undefined : readMessage(parsed.tail).message

@@ -1,9 +1,4 @@
 #!/bin/bash
-# Runs Pi with the factory-workspace Anthropic API key, exported to this
-# process only. Key lives in the macOS Keychain (service "claude-factory").
-#   pi-factory [pi args...]            host
-#   pi-factory --container [pi args...]   pi-sandbox via apple/container, $PWD at /workspace
-#   pi-factory --build                 build pi-sandbox:<host pi version> (no key needed)
 
 set -euo pipefail
 

@@ -1,5 +1,4 @@
-# Split by speed: pre-commit stays fast, and the CI-equivalent checks run at
-# pre-push rather than in CI alone, where a red check is easy to ignore.
+# pre-push repeats CI's checks on purpose: a red check in CI alone is easy to ignore.
 pre-commit:
   commands:
     gitleaks:

@@ -1,18 +1,8 @@
 #!/usr/bin/env bun
-// PreToolUse(Edit|Write) hook: mechanically detects AI-slop artifacts.
-// stdin -> JSON: {"hook_event_name":"PreToolUse","tool_name":"Edit"|"Write","tool_input":{...}}
-// Always exits 0 — this is a style guard, not a security guardrail, so every
-// failure mode (bad JSON, missing fields, unreadable files) fails OPEN.
-// Kill switch: SLOP_GUARD_DISABLE=1 skips all checks unconditionally.
-//
-// PreToolUse: counts em-dash / cliché-phrase occurrences in old vs. new text
-// and only flags a NET INCREASE — old_string/on-disk content is the baseline,
-// so pre-existing text (e.g. context lines Edit copies into new_string for
-// uniqueness) is never flagged, only what this specific call newly writes.
-// Violations are reported via permissionDecision:"deny" (no updatedInput —
-// there's no single correct mechanical replacement for a banned phrase, and
-// updatedInput is known to be ignored when multiple PreToolUse hooks share a
-// matcher: https://github.com/anthropics/claude-code/issues/15897).
+// Flags only a net increase over old_string / the on-disk text: context lines
+// Edit copies into new_string must not count.
+// Deny without updatedInput: no mechanical replacement exists, and updatedInput
+// is ignored when several PreToolUse hooks share a matcher (anthropics/claude-code#15897).
 
 import { existsSync, readFileSync } from "fs";
 import { extname } from "path";
@@ -125,7 +115,7 @@ async function main(): Promise<void> {
 
 main()
   .catch(() => {
-    // Fail open: any unexpected error must never block an edit.
+    // Fail open: a style guard, not a security control, must never block an edit.
   })
   .finally(() => {
     process.exit(0);

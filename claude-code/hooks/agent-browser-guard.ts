@@ -1,7 +1,4 @@
 #!/usr/bin/env bun
-// PreToolUse(mcp__agent-browser__.*) hook: allowlists agent-browser MCP tools
-// and constrains their arguments.
-// stdin -> JSON: {"hook_event_name":"PreToolUse","tool_name":"mcp__agent-browser__agent_browser_*","tool_input":{...}}
 // Fail CLOSED: bad JSON, unexpected shapes, and any exception all deny. Exit 2
 // only if the deny verdict itself cannot be printed.
 
@@ -27,7 +24,6 @@ const FORBIDDEN_KEYS = new Set([
 ]);
 const PATH_KEYS = new Set(["path", "output", "baseline"]);
 const URL_KEYS = new Set(["url", "url1", "url2"]);
-// namespace is in FORBIDDEN_KEYS and never reaches this check.
 const NAME_KEYS = new Set(["session"]);
 const SAFE_NAME = /^[\w-]+$/;
 // Not a closed key allowlist per tool: agent-browser is pre-1.0 and churns its
