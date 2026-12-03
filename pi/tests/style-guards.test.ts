@@ -1,5 +1,3 @@
-// Tests for pi/extensions/style-guards.ts. Run: bun test pi/tests
-// The slop tests run the real claude-code/hooks/slop-guard.ts through bun.
 import { describe, expect, test } from "bun:test";
 import styleGuards, { checkCommit, checkSlop, slopPayload } from "../extensions/style-guards.ts";
 

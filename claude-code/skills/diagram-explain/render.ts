@@ -207,7 +207,6 @@ function checkStateValues(x: unknown, where: string, keys: Set<string>, errors: 
   }
 }
 
-// Returns the proposed ids some scenario shows, so checkSteps does not report them as never added.
 function checkScenarios(
   raw: unknown,
   kinds: Map<string, Kind>,
@@ -740,7 +739,6 @@ export type MainOptions = {
 
 const USAGE = "usage: render.ts <diagram.json> [--root <dir>] [--out <path>]";
 
-// null: the flag is present without a usable value.
 function takeFlag(args: string[], name: string): string | undefined | null {
   const at = args.indexOf(name);
   if (at < 0) return undefined;

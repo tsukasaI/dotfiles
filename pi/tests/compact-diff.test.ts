@@ -1,4 +1,3 @@
-// Offline tests for pi/extensions/compact-diff.ts. Run: bun test pi/tests
 import { describe, expect, mock, test } from "bun:test";
 
 import { FakeBox, FakeContainer, piTuiFake } from "./pi-tui-fake.ts";

@@ -6,7 +6,6 @@ import { isLivePath, resolveRepoPath } from './session-edits'
 const HOME = '/Users/me'
 const SURFACES = ['terminal', 'desktop'] as const
 
-// The engine nouns the module calls that the test kit leaves unanswered.
 function stubEngine(on: On): void {
   mock.env(on, { HOME })
   on('session.cwd', () => ({ value: `${HOME}/dotfiles` }))
@@ -69,9 +68,6 @@ test('shows ~ only at a HOME path boundary', async ($, on) => {
   await ui.unmount()
 })
 
-// An edit through a symlink must run git against the resolved repo path: the
-// link itself is outside any repository (file links) or rejected as outside
-// the repository (directory links).
 for (const [edited, repoDir, repoPath] of [
   [`${HOME}/.claude/rules/x.md`, `${HOME}/dotfiles/claude-code/rules`, `${HOME}/dotfiles/claude-code/rules/x.md`],
   [`${HOME}/.claude/settings.json`, `${HOME}/dotfiles/claude-code`, `${HOME}/dotfiles/claude-code/settings.json`],

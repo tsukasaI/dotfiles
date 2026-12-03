@@ -1,15 +1,4 @@
 #!/usr/bin/env bash
-# Prints the text for the cloud environment's setup-script box, pinned to one
-# commit: the commit SHA, the digest of cloud/setup.sh, and the digest of
-# cloud/manifest.sha256, all read from that commit's git objects. Renew the
-# pin by running this on a newer main commit and pasting the output over the
-# old box text.
-#
-#   bash claude-code/cloud/pin.sh [<commit>]    (default: origin/main)
-#
-# Refuses a commit whose manifest doesn't match its own files, so a pin can't
-# point at a state the setup script would reject.
-
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 

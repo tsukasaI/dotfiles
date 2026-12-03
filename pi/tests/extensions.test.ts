@@ -1,4 +1,3 @@
-// Offline tests for pi/extensions (no model calls). Run: bun test pi/tests
 // Lives outside pi/extensions/ because pi loads every .ts file there.
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
@@ -10,7 +9,6 @@ import usageLog, { costTotals, readMonth, summarize, toRecord } from "../extensi
 
 const sh = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
 
-/** Minimal ExtensionAPI stand-in: records handlers and commands. */
 function fakePi() {
 	const handlers = new Map<string, Function[]>();
 	const commands = new Map<string, any>();
@@ -107,11 +105,9 @@ describe("git-checkpoint", () => {
 			emit("tool_call", { toolName: "bash" }, ctx),
 		]);
 		writeFileSync(join(repo, "a.txt"), "during-run\n");
-		await emit("tool_call", { toolName: "write" }, ctx); // same prompt: no new checkpoint
-		expect(sh(repo, "for-each-ref", "--format=%(refname)", "refs/pi-checkpoints/s2/")).toBe("refs/pi-checkpoints/s2/0001");
+		await emit("tool_call", { toolName: "write" }, ctx);		expect(sh(repo, "for-each-ref", "--format=%(refname)", "refs/pi-checkpoints/s2/")).toBe("refs/pi-checkpoints/s2/0001");
 
-		await emit("agent_start", {}, ctx); // next prompt
-		await emit("tool_call", { toolName: "edit" }, ctx);
+		await emit("agent_start", {}, ctx);		await emit("tool_call", { toolName: "edit" }, ctx);
 		expect(sh(repo, "for-each-ref", "--format=%(refname)", "refs/pi-checkpoints/s2/").split("\n")).toHaveLength(2);
 		expect(sh(repo, "log", "-1", "--format=%s", "refs/pi-checkpoints/s2/0001")).toBe("pi checkpoint 1: do things");
 
@@ -119,8 +115,7 @@ describe("git-checkpoint", () => {
 		expect(notes.at(-1)).toContain("s2/0002");
 		await commands.get("checkpoints").handler("restore 1", ctx);
 		expect(notes.at(-1)).toContain("git restore --source=");
-		expect(sh(repo, "status", "--porcelain")).toContain("a.txt"); // restore did not run
-		await commands.get("checkpoints").handler("prune", ctx);
+		expect(sh(repo, "status", "--porcelain")).toContain("a.txt");		await commands.get("checkpoints").handler("prune", ctx);
 		expect(sh(repo, "for-each-ref", "--format=%(refname)", "refs/pi-checkpoints/")).not.toContain("/s1/");
 		expect(sh(repo, "for-each-ref", "--format=%(refname)", "refs/pi-checkpoints/")).toContain("/s2/");
 	});

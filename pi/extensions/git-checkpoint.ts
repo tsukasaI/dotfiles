@@ -45,7 +45,7 @@ export interface Checkpoint {
 	n: number;
 }
 
-/** Create a checkpoint for the repo containing cwd. Returns undefined outside a git repo or when nothing changed since the last checkpoint of this session. */
+/** Undefined outside a git repo or when nothing changed since this session's last checkpoint. */
 export async function createCheckpoint(cwd: string, sessionId: string, label: string): Promise<Checkpoint | undefined> {
 	const top = await git(cwd, ["rev-parse", "--show-toplevel"]);
 	if (top.code !== 0) return undefined;

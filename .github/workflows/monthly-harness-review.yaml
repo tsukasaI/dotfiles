@@ -2,8 +2,7 @@ name: Monthly Harness Review
 
 on:
   schedule:
-    # 1st of every month, morning JST (00:23 UTC; off the top of the hour to
-    # avoid GitHub's scheduler congestion)
+    # 00:23 UTC, not :00: off the top of the hour to avoid GitHub's scheduler congestion.
     - cron: '23 0 1 * *'
   workflow_dispatch:
 

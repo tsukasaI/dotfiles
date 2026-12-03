@@ -4,7 +4,6 @@ import { basename, dirname, join, relative } from "node:path";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
 export interface Rule {
-	/** How the model should refer to the file with the read tool. */
 	file: string;
 	paths: string[];
 	body: string;

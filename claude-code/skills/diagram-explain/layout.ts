@@ -23,7 +23,6 @@ const HEADER_H = 26;
 // Not an ID the schema accepts, so it cannot collide with a node or edge id.
 const BOUNDARY = "boundary#";
 
-// Phones lay out top to bottom with narrower boxes, replacing the old transposed grid.
 const PROFILES = {
   desktop: { direction: "RIGHT", maxW: 200, labelW: 160 },
   phone: { direction: "DOWN", maxW: 150, labelW: 120 },

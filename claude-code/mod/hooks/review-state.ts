@@ -10,11 +10,6 @@ const PR_MERGE = /\bgh\s+pr\s+merge\b/
 const PR_URL = /https:\/\/github\.com\/[^\s/]+\/[^\s/]+\/pull\/(\d+)/
 const PR_REPO = /^https:\/\/github\.com\/([^/]+\/[^/]+)\/pull\/\d+/
 const AGENT_ID = /agentId:\s*([A-Za-z0-9_-]+)/
-// A critical/high that names a finding's severity: at the start of a line
-// (after a list marker or heading), in brackets, bold or parens, after
-// "severity", or as a dash-separated field. A rating that qualifies a
-// confidence ("high confidence", "confidence: **high**"), "high-level",
-// "critical path", or a zero count ("Critical: 0") is not a severity.
 const SEVERITY_NOTATION = new RegExp(
   '(?:^\\s*(?:[-*>]\\s+|\\d+[.)]\\s+)*|[[(]|\\*\\*|#+\\s+|\\s[—–]\\s*|\\s-\\s+|severity[\\s*_:=|/—–-]*)' +
     '(?<!confidence[\\s*_:=—–-]*)' +
@@ -37,12 +32,7 @@ function lineHasCriticalOrHigh(line: string): boolean {
   return SEVERITY_NOTATION.test(line.slice(0, MAX_SEVERITY_LINE))
 }
 
-/**
- * Whether a code-reviewer report has a critical/high finding, judged from
- * severity notation only (the reviewer also rates confidence high/medium/low,
- * and prose says "no critical or high findings"). A guess from wording:
- * display only, never a gate.
- */
+/** A guess from wording: display only, never a gate. */
 export function hasCriticalOrHigh(report: string): boolean {
   return report.split('\n').some(lineHasCriticalOrHigh)
 }
@@ -54,7 +44,6 @@ export function mergedNumber(command: string): number | undefined {
 
 const prRepo = (p: PrReview) => PR_REPO.exec(p.url)?.[1]
 
-// undefined on any failure: the caller keeps that repo's entries.
 async function openPrUrls($: EngineInterface, repo: string): Promise<Set<string> | undefined> {
   try {
     const listed = await $.process.run(
@@ -108,7 +97,6 @@ export function registerReviewState(on: On): void {
     if (e.subagent_type !== 'code-reviewer' || ran.deny !== undefined || ran.isError === true) return ran
 
     const text = ran.text ?? ''
-    // A background launch reports only its id; the verdict comes later.
     const isLaunchOnly = /launched successfully/i.test(text)
     const review: PrReview['review'] = isLaunchOnly ? 'running' : hasCriticalOrHigh(text) ? 'blocking' : 'clear'
     const reviewer = AGENT_ID.exec(text)?.[1] ?? ''
@@ -118,7 +106,6 @@ export function registerReviewState(on: On): void {
     return ran
   })
 
-  // A background reviewer's verdict: its own turn ending, read from its transcript.
   on('turn.complete', async ($, e, next) => {
     const id = e.agentId
     if (id === undefined) return next(e)

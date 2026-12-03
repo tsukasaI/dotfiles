@@ -6,7 +6,6 @@ export const EVAL_PROVIDER = "anthropic";
 export const EVAL_MODEL = "claude-haiku-5-5";
 export const DEFAULT_MAX_TURNS = 20;
 const EVAL_TIMEOUT_MS = 120_000;
-// Haiku sees the tail of the transcript; the latest turns decide the verdict.
 const TRANSCRIPT_CHARS = 60_000;
 const TOOL_RESULT_HEAD = 400;
 const TOOL_RESULT_TAIL = 1_600;
@@ -16,7 +15,6 @@ export type GoalResult = "met" | "limit" | "stopped" | "aborted" | "eval-failed"
 export interface GoalState {
 	condition: string;
 	maxTurns: number;
-	/** Agent runs judged so far, the one started by /goal included. */
 	turns: number;
 	active: boolean;
 	result?: GoalResult;
@@ -30,7 +28,6 @@ Rules:
 - If the condition says to stop after N turns, the turn count given to you is the number of turns used so far.
 - Reply with exactly one line of JSON and nothing else: {"met": true or false, "reason": "<one short sentence: what evidence decided it, or what is still missing>"}`;
 
-/** `/goal` arguments: `stop`, `[--max N] <condition>`, or empty for status. */
 export function parseArgs(raw: string): { kind: "status" } | { kind: "stop" } | { kind: "start"; condition: string; maxTurns: number } | { kind: "error"; message: string } {
 	let s = raw.trim();
 	if (!s) return { kind: "status" };
@@ -93,7 +90,6 @@ export function parseVerdict(text: string): { met: boolean; reason: string } | u
 	}
 }
 
-/** Latest goal state on the active branch. */
 export function restoreState(branch: readonly any[]): GoalState | undefined {
 	for (let i = branch.length - 1; i >= 0; i--) {
 		const e = branch[i];

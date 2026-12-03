@@ -1,6 +1,4 @@
-# srt settings for a repo's pre-push commands, rendered per run because
-# $TMPDIR and a worktree's git common dir differ per invocation.
-# Inputs: $tmp ($TMPDIR), $common (absolute git common dir), $uid.
+# Rendered per run: $TMPDIR and a worktree's git common dir differ per invocation.
 {
   # Loopback bind only: workerd/miniflare test runtimes listen on 127.0.0.1.
   network: { allowedDomains: [], deniedDomains: [], allowLocalBinding: true },

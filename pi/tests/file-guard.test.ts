@@ -1,5 +1,3 @@
-// Offline tests for pi/extensions/file-guard.ts. Run: bun test pi/tests
-// The last block runs the real claude-code/hooks/block-config-edit.sh.
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

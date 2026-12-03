@@ -1,34 +1,12 @@
 #!/bin/bash
-# Installs the shared Claude Code config (AGENTS.md, CLAUDE.md + the cloud overlay,
-# rules/, skills/, agents/) into ~/.claude of a Claude Code cloud container,
-# whatever repo the session is for, installs the central gitleaks config and a
-# pass-through prepush-sandbox, and turns git commit/tag signing off.
-#
-#   setup.sh <commit-sha> <manifest-sha256>
-#
-# Run by the bootstrap in the environment's setup-script box (as root, before
-# Claude Code starts); claude-code/cloud/pin.sh prints that bootstrap. Files
-# come from raw.githubusercontent.com at the pinned commit and must match
-# cloud/manifest.sha256, whose own digest is the second argument. Re-running
-# with the same arguments gives the same ~/.claude.
-#
-# Exit status:
-#   1  Anything wrong with the config itself: a bad argument, a fetch that
-#      failed, a digest mismatch, a malformed manifest, an install error.
-#      Fail closed: nothing is installed when a check fails. Not exit 0,
-#      because the environment snapshot is kept for about 7 days and a
-#      session without its config should not be cached as "set up"; the
-#      platform's SessionStart hook tells the model the setup script failed,
-#      and the session still starts.
-#   0  Everything installed, or only the signing step or a tool install failed
-#      (logged as WARN): a session with the config is still usable, and a
-#      missing tool makes the hooks that need it fail closed.
-#
-# Not user.name/user.email here: the platform rewrites both in ~/.gitconfig
-# after this script runs. The identity comes from GIT_AUTHOR_*/GIT_COMMITTER_*
-# in the environment's variables, which git ranks above any config file.
-# Signing stays off because the platform's key isn't mine, so it would sign
-# commits made under my identity.
+# Exit 1 on anything wrong with the config itself (fail closed: nothing is
+# installed when a check fails), not 0: the environment snapshot is kept for
+# about 7 days, and a session without its config must not be cached as "set up".
+# Exit 0 when only the signing step or a tool install failed (logged as WARN):
+# the hooks that need a missing tool fail closed.
+# Not user.name/user.email here: the platform rewrites ~/.gitconfig after this
+# runs, and the identity comes from GIT_AUTHOR_*/GIT_COMMITTER_*. Signing is
+# off because the platform's key isn't mine.
 
 set -uo pipefail
 
@@ -99,11 +77,8 @@ done
 (cd "$stage/files" && sha256sum -c --quiet --strict -) <"$stage/manifest" ||
   die "file digest mismatch at $REF"
 
-# coding-guidelines, a separate repo, installed as user-level rules. Its
-# commit and per-file digests come from the two cloud/coding-guidelines.*
-# files just verified above, so the chain of trust stays this pin.
-# Both files are required: a manifest that drops them must not install a
-# session silently missing the guidelines.
+# Both coding-guidelines pin files are required: a manifest that drops them
+# must not install a session silently missing the guidelines.
 cg_paths=()
 [[ -f $stage/files/cloud/coding-guidelines.ref && -f $stage/files/cloud/coding-guidelines.sha256 ]] ||
   die "the manifest lacks cloud/coding-guidelines.ref or cloud/coding-guidelines.sha256"

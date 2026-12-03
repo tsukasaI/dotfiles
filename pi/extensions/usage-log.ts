@@ -49,7 +49,6 @@ function monthFile(d: Date): string {
 
 const num = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) ? v : 0);
 
-/** Undefined for non-assistant messages. */
 export function toRecord(
 	event: { turnIndex: number; message: any; toolResults?: any[] },
 	sessionId: string,
@@ -127,7 +126,6 @@ export function readCurrent(now = new Date()): UsageRecord[] {
 	return monthFile(start) === monthFile(now) ? readMonth(now) : [...readMonth(start), ...readMonth(now)];
 }
 
-/** Cost logged today (local day) and this month (UTC month), main calls plus nested tool usage. */
 export function costTotals(now = new Date()): { today: number; month: number } {
 	const today = localDate(now);
 	const month = utcMonth(now);
@@ -172,7 +170,6 @@ export function summarize(recs: UsageRecord[], sessionId: string, now = new Date
 	].join("\n");
 }
 
-/** Set by subagent.ts for its child pi processes. */
 export const SUBAGENT_ENV = "PI_SUBAGENT";
 
 export default function usageLog(pi: ExtensionAPI) {

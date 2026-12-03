@@ -9,7 +9,7 @@ _cached_eval() {
   local src="$cache_dir/$name.src"
   local bin=$(command -v ${cmd%% *} 2>/dev/null)
   if [[ -z "$bin" ]]; then
-    rm -f "$cache" "$src" # tool gone: drop stale cache, don't source it
+    rm -f "$cache" "$src"
     return
   fi
   # Not `-nt` alone: Nix binaries all carry the 1970 epoch mtime, so only the

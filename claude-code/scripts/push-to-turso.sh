@@ -1,38 +1,7 @@
 #!/usr/bin/env bash
-#
-# Manual store-and-forward: push locally-accumulated Claude Code logs to Turso, then
-# physically delete the rows that were sent. Run BY HAND by the user — never by Claude
-# Code or any hook.
-#
-# Auth: uses the `turso` CLI session (`turso auth login`). No token is read from the
-# environment, a file, or the keychain — so the Turso token never enters Claude's
-# process tree. Claude must not run this script or any `turso` command.
-#
-# Flow (one-shot bulk migration / drain):
-#   1. Take a WAL-consistent snapshot of the local DB (.backup) so we don't race the hook.
-#   2. Create the Turso schema if absent, and confirm the CLI session can reach the DB.
-#   3. Stream the snapshot's changed rows (those not yet recorded in the local push_state
-#      table as pushed with the same ended_at/size_bytes) as INSERTs to Turso, batched by
-#      bytes. `turso db shell` autocommits each statement (not one transaction), so an
-#      UPSERT keeps re-runs idempotent.
-#   4. Gate deletion on BOTH: the push exited 0 AND per-table counts reconcile. On
-#      success, record the snapshot rows in push_state so the next run skips them.
-#   5. Delete from the LIVE local DB only the snapshot sessions whose live row is unchanged
-#      since the snapshot, then VACUUM to reclaim space. Rows the hook added or re-saved
-#      after the snapshot are left intact.
-#
-# On any doubt the script keeps the local data and exits non-zero (fail-safe).
-# Re-runs are idempotent: a row already in Turso is only overwritten by a newer copy
-# (a session resumed after an earlier push is re-saved locally with INSERT OR REPLACE).
-#
-# REDACTION (#4): save-transcript.ts masks well-known credential formats at
-# write time since 2026-07-13, but transcript_raw rows written BEFORE that
-# date were stored raw and may contain unredacted secrets. Review old rows
-# before the first push.
-#
-# Flags:
-#   --keep-local   push + verify, but do NOT delete (recommended for the first run)
-#   --full         ignore push_state and push every snapshot row again
+# Run by hand only. Auth is the `turso` CLI session, not a token from the
+# environment, a file or the keychain: the Turso token must never enter Claude's
+# process tree (README.md).
 
 set -euo pipefail
 
@@ -55,13 +24,11 @@ for arg in "$@"; do
   esac
 done
 
-# --- Preflight ---
 command -v turso   >/dev/null 2>&1 || { echo "turso CLI が見つかりません。README参照。" >&2; exit 1; }
 command -v sqlite3 >/dev/null 2>&1 || { echo "sqlite3 が見つかりません。" >&2; exit 1; }
 [ -f "$DB" ] || { echo "ローカルDBがありません: $DB" >&2; exit 1; }
 sqlite3 "$DB" "CREATE TABLE IF NOT EXISTS push_state (session_id TEXT PRIMARY KEY, ended_at TEXT, size_bytes INTEGER);"
 
-# --- 1. WAL-consistent snapshot ---
 SNAP="$(mktemp -t claude-logs-snap.XXXXXX)"
 PUSH_SQL="$(mktemp -t claude-logs-push.XXXXXX)"
 CANDIDATES="$(mktemp -t claude-logs-cand.XXXXXX)"
@@ -76,7 +43,6 @@ for t in "${TABLES[@]}"; do
   printf '  %-15s %s\n' "$t" "$(sqlite3 "$SNAP" "SELECT count(*) FROM $t;")"
 done
 
-# --- 2. Schema on Turso (idempotent; data columns only, identical to local) ---
 echo "Ensuring Turso schema..."
 # Not the exit status: `turso db shell` exits 0 even when the CLI is logged out, so only
 # a value the server computed proves the session reached the DB.
@@ -119,28 +85,17 @@ case "$schema_out" in
      exit 1 ;;
 esac
 
-# --- 3. Push rows, batched by session ---
-# Notes on `turso db shell` / libSQL constraints discovered in practice:
-#   - no sqlite dot-commands (.bail), and BEGIN/COMMIT are NOT honored as one atomic txn
-#     (each statement autocommits) — so partial pushes persist.
-#   - libSQL lacks unistr(), which modern sqlite `.mode insert` emits for control chars.
-#   - a single `turso db shell < file` piping the whole snapshot in one call rides one
-#     Hrana stream, which expires under a long-running/large input (upstream issues
-#     #839, #925, #671, #985) — so we split the push into one shell call per batch of
-#     sessions instead of one call for the whole dump.
-# We therefore build the INSERTs ourselves with the SQL quote() function (standard literal,
-# control bytes raw, single quotes doubled — libSQL-compatible and safe for multi-line
-# transcripts). Each INSERT is an UPSERT whose update fires only when the incoming row is
-# at least as new, so re-runs after a partial push are idempotent, a resumed session's
-# longer transcript replaces the stale remote copy, and an older local row never
-# overwrites a newer remote one. The count gate in step 4 cannot catch a stale remote
-# row (the count matches either way), so this ordering is what prevents that loss.
+# Not `.mode insert`: libSQL lacks unistr(), which sqlite emits for control chars, so the
+# INSERTs are built with quote(). Not BEGIN/COMMIT or .bail: `turso db shell` honors neither
+# and autocommits each statement, so a partial push persists. Not one call for the whole
+# snapshot: one Hrana stream expires under large input (upstream #839), so one call per
+# batch. Each UPSERT updates only when the incoming row is at least as new: the count gate
+# below cannot catch a stale remote row.
 sessions_sql() { echo "SELECT 'INSERT INTO sessions (session_id,project_dir,git_branch,model,claude_version,started_at,ended_at,end_reason,input_tokens,output_tokens,num_user_messages,num_assistant_messages) VALUES ('||quote(session_id)||','||quote(project_dir)||','||quote(git_branch)||','||quote(model)||','||quote(claude_version)||','||quote(started_at)||','||quote(ended_at)||','||quote(end_reason)||','||quote(input_tokens)||','||quote(output_tokens)||','||quote(num_user_messages)||','||quote(num_assistant_messages)||') ON CONFLICT(session_id) DO UPDATE SET project_dir=excluded.project_dir,git_branch=excluded.git_branch,model=excluded.model,claude_version=excluded.claude_version,started_at=excluded.started_at,ended_at=excluded.ended_at,end_reason=excluded.end_reason,input_tokens=excluded.input_tokens,output_tokens=excluded.output_tokens,num_user_messages=excluded.num_user_messages,num_assistant_messages=excluded.num_assistant_messages WHERE coalesce(excluded.ended_at,'''') >= coalesce(sessions.ended_at,'''');' FROM sessions WHERE session_id IN ($1);"; }
 transcript_sql() { echo "SELECT 'INSERT INTO transcript_raw (session_id,transcript_jsonl,size_bytes) VALUES ('||quote(session_id)||','||quote(transcript_jsonl)||','||quote(size_bytes)||') ON CONFLICT(session_id) DO UPDATE SET transcript_jsonl=excluded.transcript_jsonl,size_bytes=excluded.size_bytes WHERE coalesce(excluded.size_bytes,0) >= coalesce(transcript_raw.size_bytes,0);' FROM transcript_raw WHERE session_id IN ($1);"; }
 days_sql() { echo "SELECT 'INSERT INTO session_days (session_id,day,message_count) VALUES ('||quote(session_id)||','||quote(day)||','||quote(message_count)||') ON CONFLICT(session_id,day) DO UPDATE SET message_count=max(coalesce(excluded.message_count,0),coalesce(session_days.message_count,0));' FROM session_days WHERE session_id IN ($1);"; }
 
 push_batch() {
-  # $1 = comma-separated quoted session_ids.
   # Each producer writes to a shared file rather than feeding a pipe: a brace-group
   # piped into another command only exposes the LAST command's exit status, so an
   # earlier sqlite3 failure would go unnoticed. Chaining with && checks every
@@ -192,13 +147,9 @@ done 3< "$CANDIDATES"
 [ -n "$batch_ids" ] && flush_batch
 echo "送信コマンド成功。"
 
-# --- 4. Snapshot-scoped confirmation gate ---
-# Compare, per table, how many of THIS snapshot's rows are present in Turso (scoped by the
-# snapshot's session_ids), not Turso's total count. Total counts would wrongly pass on
-# incremental drains (Turso keeps all history while local is drained), risking deletion of
-# rows that never made it. Scoping to the snapshot keeps the gate safe on every run.
+# Counts this snapshot's rows in Turso, not Turso's total: a total passes on an incremental
+# drain (Turso keeps all history) and would allow deleting rows that never arrived.
 scoped_count_sql() {
-  # $1 = table. Counts Turso rows whose session_id is in this snapshot's set for that table.
   local ids
   ids="$(sqlite3 "$SNAP" "SELECT group_concat(quote(session_id)) FROM (SELECT DISTINCT session_id FROM $1);")"
   echo "(SELECT count(*) FROM $1 WHERE session_id IN (${ids:-NULL}))"
@@ -242,7 +193,6 @@ if [ "$KEEP_LOCAL" -eq 1 ]; then
   exit 0
 fi
 
-# --- 5. Delete only the snapshot rows from the LIVE DB (children before parent) ---
 echo "Deleting confirmed rows from local..."
 sqlite3 "$DB" <<SQL
 ATTACH '$SNAP' AS snap;

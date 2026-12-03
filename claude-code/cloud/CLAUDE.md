@@ -25,7 +25,8 @@ Verification log: `docs/cloud-sessions.md`.
   `cloud/coding-guidelines.ref`, into `~/.claude/rules/coding-guidelines/`
   (the same list `setup.sh` links on the Mac). Re-pin with
   `bash tests/coding-guidelines-pin.sh --write <coding-guidelines main commit>`,
-  then regenerate the manifest.
+  then regenerate the manifest. To add or drop a file, edit the path column of
+  the `.sha256` file, then run `--write`.
 - The tool pins at the top of `cloud/setup.sh` (gitleaks, atlas, cargo-deny,
   cargo-audit) have no Dependabot coverage, so renew them by hand at least
   quarterly and whenever an upstream security release lands: compare each

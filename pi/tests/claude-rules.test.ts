@@ -1,4 +1,3 @@
-// Offline tests for pi/extensions/claude-rules.ts. Run: bun test pi/tests
 import { afterEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

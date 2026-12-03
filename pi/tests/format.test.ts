@@ -1,5 +1,3 @@
-// Offline tests for pi/extensions/format.ts. Run: bun test pi/tests
-// The last test runs the real fini binary when it is on PATH.
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";

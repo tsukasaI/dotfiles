@@ -22,7 +22,6 @@ const snapshot = (path: string): string | undefined => {
 	}
 };
 
-/** Undefined when fini changed nothing and reported nothing. */
 export async function formatFile(path: string, run: FiniRunner = runFini): Promise<string | undefined> {
 	const before = snapshot(path);
 	if (before === undefined) return undefined;

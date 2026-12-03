@@ -1,8 +1,6 @@
-# shguard's own flake has no `packages.default` yet (tsukasaI/shguard#1114);
-# once it does, use that instead and delete this file. Built like shguard's
-# release job (`cargo build --locked --release -p shguard`), with nixpkgs'
-# stable rustc. No checkPhase: the differential tests need bash, brush and
-# shfmt, and the release job runs `cargo test` before it publishes.
+# Delete this file once shguard's flake has `packages.default` (tsukasaI/shguard#1114).
+# No checkPhase: the differential tests need bash, brush and shfmt, and the
+# release job runs `cargo test` before it publishes.
 { lib, rustPlatform, src }:
 rustPlatform.buildRustPackage {
   pname = "shguard";

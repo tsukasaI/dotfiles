@@ -1,5 +1,3 @@
-// Offline tests for pi/extensions/shguard.ts. Run: bun test pi/tests
-// The last test calls the real shguard binary when it is on PATH.
 import { describe, expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
 import shguard, { checkCommand, parseVerdict } from "../extensions/shguard.ts";

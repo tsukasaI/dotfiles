@@ -40,12 +40,10 @@ export function rekeyRun(state: RunState, id: string, to: string): RunState {
   return { ...state, running: state.running.map(x => (x.id === id ? { ...x, id: to, background: true } : x)) }
 }
 
-// A foreground Bash is hidden until it has run HIDE_BELOW_MS: most finish before anyone looks.
 export function isShown(entry: RunEntry, now: number): boolean {
   return entry.kind === 'agent' || entry.background || now - entry.startedAt >= HIDE_BELOW_MS
 }
 
-// An entry that was never shown leaves without a trace, not as a finished row.
 export function finishRun(state: RunState, id: string, outcome: Outcome, endedAt: number): RunState {
   const entry = state.running.find(x => x.id === id)
   if (entry === undefined) return state
@@ -56,7 +54,6 @@ export function finishRun(state: RunState, id: string, outcome: Outcome, endedAt
 
 export type Row = { entry: RunEntry; prefix: string }
 
-// Children sit under their parent agent; one whose parent is not shown goes to the root.
 export function treeRows(running: readonly RunEntry[], now: number): Row[] {
   const shown = running.filter(x => isShown(x, now))
   const ids = new Set(shown.map(x => x.id))

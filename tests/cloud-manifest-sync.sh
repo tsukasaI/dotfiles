@@ -1,16 +1,4 @@
 #!/usr/bin/env bash
-# claude-code/cloud/manifest.sha256 lists every file the cloud setup script
-# installs, with its sha256 (raw.githubusercontent.com has no directory
-# listing, so setup.sh can't discover files on its own). This rebuilds the
-# expected manifest from the tracked files and fails when the committed one
-# has drifted: a file added, removed, or edited without regenerating it.
-#
-#   bash tests/cloud-manifest-sync.sh           check (exit 1 on drift)
-#   bash tests/cloud-manifest-sync.sh --write   regenerate the manifest
-#
-# Scope: claude-code/AGENTS.md and CLAUDE.md, the cloud overlay, the coding-guidelines pin
-# (cloud/coding-guidelines.{ref,sha256}), rules/, skills/, agents/, the
-# central gitleaks config, minus the path prefixes in claude-code/cloud/exclude.txt.
 
 set -euo pipefail
 cd "$(dirname "$0")/../claude-code"
@@ -46,8 +34,8 @@ fi
 
 want=$(expected)
 
-# setup.sh refuses a manifest without the coding-guidelines pin; catch an
-# untracked or deleted pin file here instead of in a cloud session.
+# Not redundant with the drift check: an untracked pin file is missing from both
+# sides of it, and cloud/setup.sh then refuses the manifest.
 # Not grep on a here-string: bash backs <<< with a temp file, which the
 # sandbox refuses inside a commit hook, so the check would misreport the pin.
 for f in AGENTS.md cloud/coding-guidelines.ref cloud/coding-guidelines.sha256; do

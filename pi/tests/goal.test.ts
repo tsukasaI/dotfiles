@@ -1,5 +1,3 @@
-// Offline tests for pi/extensions/goal.ts (the evaluator is injected; no model calls).
-// Run: bun test pi/tests
 import { afterAll, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";

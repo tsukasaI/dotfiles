@@ -1,9 +1,8 @@
 import { atom, read } from 'claude-code'
 import type { On } from 'claude-code'
 
-// Written by review-state.ts; read here so one hook draws the whole band.
-// Declared again, not imported: the hooks loader rejects a read() whose
-// atom is not made by atom() in this file.
+// Declared again, not imported from review-state.ts: the hooks loader rejects
+// a read() whose atom is not made by atom() in this file.
 const prs = atom({ plugin: 'dotfiles-mod', key: 'prs' } as const, [])
 
 const REVIEW_LABEL = {
@@ -13,13 +12,9 @@ const REVIEW_LABEL = {
   clear: 'no critical/high',
 } as const
 
-// shguard's deny wording (0.10 and later): a Block rule hit, an Ask refused by
-// ask_outcome = "deny", a config that failed to load, a crash.
 const SHGUARD_DENY =
   /rule `[^`]+` hit \(item |\(ask_outcome = deny\)|shguard cannot load its config or catalog|shguard: internal error/
 const RULE = /rule `([^`]+)` hit/
-// find can have no shguard row, so it is refused as unknown; nothing unsafe
-// is being stopped and fd or the Glob tool does the job.
 const FIND = /^\s*find(?:\s|$)/
 
 const NOTE =

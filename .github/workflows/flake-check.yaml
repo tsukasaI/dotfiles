@@ -1,5 +1,4 @@
-# Split from ci.yaml so the macOS runner (slower, more expensive) only
-# runs when nix-darwin config actually changed — not on every hook/skill edit.
+# Not a job in ci.yaml: the macOS runner (slower, costlier) should run only when nix-darwin/ changes.
 name: flake-check
 
 on:

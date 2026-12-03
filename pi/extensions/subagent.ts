@@ -43,7 +43,6 @@ Finish with: files changed (one line each on what and why), verification command
 
 export const CODE_REVIEWER_MD = resolve(dirname(fileURLToPath(import.meta.url)), "../../claude-code/agents/code-reviewer.md");
 
-/** Undefined when the file is unreadable or has no body. */
 export function agentBody(path: string): string | undefined {
 	try {
 		const body = readFileSync(path, "utf8").replace(/^---\n[\s\S]*?\n---\n/, "").trim();
@@ -247,7 +246,6 @@ export function formatResults(results: TaskResult[]): string {
 		.join("\n\n");
 }
 
-/** Returns an error message, or undefined when the tasks are valid. */
 export function checkTasks(tasks: { agent: string; task: string }[]): string | undefined {
 	if (tasks.length === 0 || tasks.length > MAX_TASKS) return `give 1-${MAX_TASKS} tasks`;
 	const unknown = tasks.find((t) => !AGENTS[t.agent]);

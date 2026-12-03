@@ -1,4 +1,3 @@
-// Offline tests for pi/extensions/statusline.ts. Run: bun test pi/tests
 import { describe, expect, mock, test } from "bun:test";
 
 import { piTuiFake } from "./pi-tui-fake.ts";
@@ -6,8 +5,6 @@ import { piTuiFake } from "./pi-tui-fake.ts";
 mock.module("@earendil-works/pi-tui", () => piTuiFake);
 const { renderLines, sessionTotals, abbreviateHome, parseRateLimit, segmentTheme } = await import("../extensions/statusline.ts");
 
-// Tag each span so tests can assert which role was used:
-// [role]text for a segment, >from/to for an arrow (to "-" = terminal background).
 const theme = {
 	paint: (role: string, text: string) => `[${role}]${text}`,
 	arrow: (from: string, to: string | undefined) => `>${from}/${to ?? "-"}`,
@@ -97,13 +94,10 @@ describe("statusline", () => {
 		st.paint("quiet", "x");
 		st.arrow("cwd", "quiet");
 		st.arrow("quiet2", undefined);
-		expect(calls[0]).toMatchObject({ fg: { r: 16, g: 18, b: 22 }, bg: piTheme.colors.mdLink }); // dark text on light blue
-		expect(calls[1]).toMatchObject({ fg: { r: 255, g: 255, b: 255 }, bg: piTheme.colors.error }); // white on dark red
-		expect(calls[2]).toMatchObject({ fg: piTheme.colors.text, bg: piTheme.colors.toolPendingBg });
+		expect(calls[0]).toMatchObject({ fg: { r: 16, g: 18, b: 22 }, bg: piTheme.colors.mdLink });		expect(calls[1]).toMatchObject({ fg: { r: 255, g: 255, b: 255 }, bg: piTheme.colors.error });		expect(calls[2]).toMatchObject({ fg: piTheme.colors.text, bg: piTheme.colors.toolPendingBg });
 		expect(calls[3]).toMatchObject({ fg: piTheme.colors.mdLink, bg: piTheme.colors.toolPendingBg });
 		expect(calls[4].bg).toBeUndefined();
-		expect(calls[4].fg).not.toEqual(piTheme.colors.toolPendingBg); // the second quiet shade differs from the first
-	});
+		expect(calls[4].fg).not.toEqual(piTheme.colors.toolPendingBg);	});
 
 	test("rate limit picks the most-used bucket and colors by threshold", () => {
 		// Shape captured from a real Anthropic response (values changed).

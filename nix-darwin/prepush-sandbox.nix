@@ -2,10 +2,9 @@
 writeShellApplication {
   name = "prepush-sandbox";
   runtimeInputs = [ coreutils git gnused jq ];
-  # git push runs lefthook's pre-push outside Claude Code's Bash sandbox, so a
-  # repo's own code (tests, verify scripts) would run unconfined. lefthook
-  # wraps those commands with this; cloud/setup.sh installs a pass-through
-  # under the same name, where the container is the boundary.
+  # Confines a repo's pre-push commands, which git push runs outside Claude
+  # Code's Bash sandbox. cloud/setup.sh installs a pass-through under this same
+  # name: keep the two names in sync.
   text = ''
     if [ "$#" -eq 0 ]; then
       echo "prepush-sandbox: usage: prepush-sandbox <command> [args...]" >&2

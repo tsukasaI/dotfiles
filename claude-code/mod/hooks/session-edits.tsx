@@ -9,8 +9,6 @@ const COMMAND = 'edits'
 const edits = atom({ plugin: 'dotfiles-mod', key: 'edits' } as const, [])
 const status = atom({ plugin: 'dotfiles-mod', key: 'status' } as const, {})
 
-// Paths under ~/dotfiles that setup.sh or settings.json do NOT wire into the
-// running system, so an uncommitted edit there is not live.
 const NOT_LIVE = ['docs/', '.claude/', 'tests/', '.github/']
 
 // Every link_with_backup pair in setup.sh, as [path under $HOME, path under
@@ -42,8 +40,6 @@ const SYMLINKED: ReadonlyArray<readonly [link: string, target: string]> = [
   ['.pi/agent/APPEND_SYSTEM.md', 'pi/APPEND_SYSTEM.md'],
 ]
 
-// The path inside ~/dotfiles that `path` is, or is symlinked to; undefined
-// when it is neither. A path with a `..` segment is never mapped through a link.
 export function resolveRepoPath(path: string, home: string): string | undefined {
   const root = `${home}/dotfiles/`
   if (path.startsWith(root)) return path

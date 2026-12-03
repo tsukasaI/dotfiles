@@ -1,4 +1,3 @@
-// Offline tests for pi/extensions/copy-code.ts. Run: bun test pi/tests
 import { describe, expect, test } from "bun:test";
 import { assistantText, extractCodeBlocks, latestBlocks, pickBlock } from "../extensions/copy-code.ts";
 

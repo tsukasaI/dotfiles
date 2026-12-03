@@ -1,5 +1,3 @@
-// Offline tests for pi/extensions/subagent.ts and advisor.ts (no model calls,
-// no child processes). Run: bun test pi/tests
 import { afterEach, describe, expect, mock, test } from "bun:test";
 
 // pi-ai is supplied by pi at runtime and is not installed in this repo; the

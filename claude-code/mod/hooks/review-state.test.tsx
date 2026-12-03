@@ -79,7 +79,6 @@ test('create → review → merge drives the band', async ($, on) => {
     return row
   }
 
-  // A hook's own { result } carries no `text`, so give it the way core does.
   on('tool.call', { tool: 'Bash' }, () => ({ result: { stdout: PR }, text: PR }))
   await $.tool.call({ tool: 'Bash', command: 'gh pr create --title t --body-file /private/tmp/claude-501/b.md' })
   expect((await band())?.text).toMatch(/not reviewed/)
@@ -95,7 +94,6 @@ const PR_A ='https://github.com/tsukasaI/app/pull/12'
 const PR_B = 'https://github.com/tsukasaI/app/pull/13'
 const PR_C = 'https://github.com/tsukasaI/lib/pull/4'
 
-// Tracks `urls` via gh pr create; `ghList` answers every `gh pr list` and `calls` records its repos.
 async function track(
   $: Parameters<Parameters<typeof test>[1]>[0],
   on: Parameters<Parameters<typeof test>[1]>[1],
@@ -130,7 +128,6 @@ async function track(
 
 const open = (...urls: string[]) => ({ exitCode: 0, stdout: JSON.stringify(urls.map(url => ({ url }))) })
 
-// PR numbers the band still draws.
 async function listed($: Parameters<Parameters<typeof test>[1]>[0]) {
   const ui = await $.ui.mount({ plugin: 'dotfiles-mod', surface: 'terminal', component: 'AbovePrompt', props: BAND })
   const found: number[] = []

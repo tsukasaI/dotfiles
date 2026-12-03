@@ -1,25 +1,10 @@
 #!/usr/bin/env bash
-# Contract markers are parsed across skills: /mkgoal reads the
-# `<!-- triage:v1 -->` comment /triage writes, and /triage reads the
-# `<!-- decision-note:v1 -->` issue body review-gate defines. Each marker has
-# one owner file; a version bump there that misses a reader would make the
-# reader silently ignore every comment (it matches the marker by prefix).
-#
-# This checks, for each marker:
-#   1. the owner file carries exactly one version of it;
-#   2. no other file under claude-code/skills uses a different version;
-#   3. the owner's field names appear (backticked) in the reader that parses
-#      them, so a renamed or added field is not left behind.
-#
-# Run locally: bash tests/contract-markers-sync.sh
-# Exit: 0 all consistent, 1 a mismatch was found.
 
 set -uo pipefail
 
 cd "$(dirname "$0")/.." || exit 1
 SKILLS=claude-code/skills
 
-# name | owner file | reader file | fields the reader need not mention
 MARKERS=(
   "triage|$SKILLS/triage/SKILL.md|$SKILLS/mkgoal/SKILL.md|Group"
   "decision-note|$SKILLS/review-gate/SKILL.md|$SKILLS/triage/SKILL.md|Not auto-fixed because Source"
@@ -31,8 +16,6 @@ fail() {
   fails=$((fails + 1))
 }
 
-# fields <owner> <name>: field names of the contract block that follows the
-# marker (`- Name:` lines), up to the first blank line or closing fence.
 fields() {
   awk -v m="<!-- $2:v" '
     index($0, m) { f = 1; next }

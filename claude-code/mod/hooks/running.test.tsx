@@ -12,7 +12,6 @@ function entry(over: Partial<RunEntry> & Pick<RunEntry, 'id'>): RunEntry {
   return { kind: 'bash', label: over.id, background: false, startedAt: T0, ...over }
 }
 
-// The engine nouns the module calls that the test kit leaves unanswered.
 function stubEngine(on: On) {
   mock.env(on, { HOME: '/Users/me' })
   on('agent.list', () => ({ value: [] }))
@@ -20,7 +19,6 @@ function stubEngine(on: On) {
   return mock.clock(on, { now: T0 })
 }
 
-// The texts a mounted pane draws, one string per Text.
 async function paneTexts($: Engine, surface: (typeof SURFACES)[number] = 'terminal'): Promise<string[]> {
   const ui = await $.ui.mount({
     plugin: 'dotfiles-mod',

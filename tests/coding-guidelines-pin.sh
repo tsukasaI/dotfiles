@@ -1,20 +1,6 @@
 #!/usr/bin/env bash
-# claude-code/cloud/coding-guidelines.{ref,sha256} pin the tsukasaI/coding-guidelines
-# files that cloud/setup.sh installs as user-level rules (and whose path list
-# setup.sh also uses for the Mac symlinks). This checks that every listed
-# file, read at the pinned commit, matches its digest, so a pin can't point at
-# a state the cloud setup script would reject.
-#
-#   bash tests/coding-guidelines-pin.sh                check
-#   bash tests/coding-guidelines-pin.sh --write <ref>  re-pin the listed paths
-#                                                       to <ref> (a commit on
-#                                                       coding-guidelines main)
-#
-# Files are read with `git show` from a local checkout ($CODING_GUIDELINES,
-# default ~/engineer/coding-guidelines, then ../coding-guidelines) when it has
-# the commit, else from raw.githubusercontent.com. Never skipped: no source
-# for a file is a failure. To add or drop a file, edit the path column of the
-# .sha256 file, then run --write.
+# Never skipped: a file no source can serve (no local checkout has the commit,
+# no network) is a failure.
 
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -31,7 +17,6 @@ for dir in "${CODING_GUIDELINES:-}" "$HOME/engineer/coding-guidelines" ../coding
   fi
 done
 
-# Prints the file's content at the ref; returns non-zero if no source has it.
 read_at() {
   local ref=$1 path=$2
   if [[ -n $checkout ]] && git -C "$checkout" cat-file -e "$ref:$path" 2>/dev/null; then

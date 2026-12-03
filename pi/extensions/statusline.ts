@@ -8,11 +8,9 @@ export type Role = "cwd" | "quiet" | "quiet2" | "warn" | "crit";
 
 export interface SegmentTheme {
 	paint(role: Role, text: string): string;
-	/** ARROW in `from`'s background over `to`'s background (the terminal's when undefined). */
 	arrow(from: Role, to: Role | undefined): string;
 }
 
-/** Powerline separator (Nerd Font U+E0B0); the terminal font must be a Nerd Font. */
 const ARROW = "\ue0b0";
 
 interface Segment {
@@ -76,14 +74,12 @@ export interface StatusData {
 	sessionCost: number;
 	todayCost: number;
 	monthCost: number;
-	/** Top-level tools currently executing, in start order. */
 	runningTools: string[];
 	rateLimit: RateLimit | undefined;
 	statuses: string[];
 }
 
 export interface RateLimit {
-	/** Bucket closest to its limit: requests, tokens, input, or output. */
 	bucket: string;
 	usedPercent: number;
 	reset?: string;
@@ -96,7 +92,6 @@ const BUCKETS: [header: string, label: string][] = [
 	["output-tokens", "out"],
 ];
 
-/** Pick the most-used bucket from anthropic-ratelimit-* headers; undefined when none are present or parseable. */
 export function parseRateLimit(headers: Record<string, string>): RateLimit | undefined {
 	const h: Record<string, string> = {};
 	for (const [key, value] of Object.entries(headers)) h[key.toLowerCase()] = value;
@@ -123,7 +118,6 @@ function levelRole(pct: number): Role | undefined {
 	return pct >= 90 ? "crit" : pct >= 70 ? "warn" : undefined;
 }
 
-/** Fills unset roles with the quiet shade that differs from the previous segment, so neighbors never merge. */
 function alternate(segments: { role?: Role; text: string }[]): Segment[] {
 	const out: Segment[] = [];
 	for (const s of segments) {
@@ -192,8 +186,7 @@ export function sessionTotals(entries: readonly any[]): { input: number; output:
 export default function statusline(pi: ExtensionAPI) {
 	let costs = { today: 0, month: 0 };
 	let rateLimit: RateLimit | undefined;
-	const running = new Map<string, string>(); // toolCallId -> tool name
-	let requestRender: (() => void) | undefined;
+	const running = new Map<string, string>();	let requestRender: (() => void) | undefined;
 
 	const refreshToday = () => {
 		try {
