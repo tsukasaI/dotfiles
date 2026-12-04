@@ -1,3 +1,8 @@
+---
+name: user-handoff
+description: What to do and not do after asking the user to run a command themselves (a push, a pre-push gate, a build, a guarded edit). Load whenever you hand a command to the user, and before running anything in that repository while their run may still be in progress.
+---
+
 # Commands handed to the user
 
 Once you have asked the user to run a command, it is theirs: never issue the

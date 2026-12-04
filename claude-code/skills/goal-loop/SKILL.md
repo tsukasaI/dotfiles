@@ -1,3 +1,8 @@
+---
+name: goal-loop
+description: Pitfalls of /goal loops whose condition covers GitHub issues or work from earlier sessions. Load before building or starting a /goal over issues, and when a running goal's Stop hook keeps rejecting work that was already merged.
+---
+
 # /goal loops
 
 The goal's Stop hook judges only this session's transcript. Work merged in an

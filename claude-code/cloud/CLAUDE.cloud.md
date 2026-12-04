@@ -5,7 +5,7 @@ sections above conflict with this one, this one wins.
 
 - shguard, the Bash sandbox, `sandbox.excludedCommands`, GPG, and
   `/private/tmp` don't exist here. Instructions that only work around them
-  (`rules/shell-tools.md`) don't apply.
+  (the `shell-tools` and `git-sandbox` skills) don't apply.
   Put temp files in the scratchpad directory the system prompt names.
 - `gh` goes through a proxy that rejects every GraphQL call, so `gh pr ...`
   and `gh issue ...` fail. Use the built-in GitHub tools (`mcp__github__*`)

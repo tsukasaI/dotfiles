@@ -1,3 +1,8 @@
+---
+name: shell-tools
+description: What shguard lets a Bash command contain on this Mac (the parsed shell subset, strict heads, find/rg path limits, the $HOME/$TMPDIR rewrite). Load when a Bash command is refused by shguard, before writing a command with $(...), redirects, globs, heredocs, loops or ~ paths, or when a search or count needs shell idioms beyond the Grep and Glob tools.
+---
+
 # Shell tooling
 
 shguard must parse the whole command. A command with a catalog row must match
@@ -11,10 +16,10 @@ paths under `/Users` are refused.
 
 ## Idioms the built-ins can't do
 
-- `rg -l pattern | wc -l`, `rg --count-matches` — counts via pipes (use
+- `rg -l pattern | wc -l`, `rg --count-matches`: counts via pipes (use
   relative paths)
-- `ls` — one-level directory listing (no built-in)
-- `tokei .` — language-wise LOC; prefer over reading many files just to gauge size
+- `ls`: one-level directory listing (no built-in)
+- `tokei .`: language-wise LOC; prefer over reading many files just to gauge size
 - `rg -n -e "日本語" path`: a non-ASCII pattern passed as rg's first positional is checked as a path and refused (`PathNonAscii`); pass it with `-e`. The path itself must still be ASCII
 
 ## Unsupported shell syntax is refused
@@ -29,3 +34,8 @@ quotes; any heredoc/here-string, `$(...)`, backquote, or `HOME=`/`TMPDIR=`
 assignment anywhere in the command disables the rewrite for the whole
 command). A word starting with `~` in option position is also refused, so
 `cat ~/x` fails.
+
+## In pi
+
+pi has no OS sandbox, so shguard relaxes nothing there: a command with no
+catalog row is refused, as are `sed`, `awk`, `curl` and interpreters.
