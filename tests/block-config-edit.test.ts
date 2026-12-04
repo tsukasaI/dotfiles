@@ -73,8 +73,6 @@ describe("guardrail files", () => {
     "/anyprefix/claude-code/hooks/x.ts",
     "/x/claude-code/lib/a.ts",
     "/x/claude-code/statusline.ts",
-    "/x/claude-code/settings.json",
-    "/x/proj/.claude/settings.local.json",
     "/x/claude-code/shguard/config.toml",
     "/x/proj/lefthook.yml",
     "/x/proj/.lefthook-local.yml",
@@ -82,6 +80,15 @@ describe("guardrail files", () => {
   ])("%s", (path) => {
     expectBlocked(run("Edit", path), "GUARDRAIL_PROTECTION");
   });
+});
+
+describe("settings files are left to permission rules", () => {
+  test.each(["/x/claude-code/settings.json", "/x/proj/.claude/settings.json", "/x/proj/.claude/settings.local.json"])(
+    "%s",
+    (path) => {
+      expect(run("Edit", path).code).toBe(0);
+    },
+  );
 });
 
 describe("secret-scan config", () => {

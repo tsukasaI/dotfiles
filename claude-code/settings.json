@@ -98,7 +98,8 @@
     "ask": [
       "Edit(~/dotfiles/nix-darwin/**)",
       "Edit(~/dotfiles/git/**)",
-      "Edit(~/dotfiles/.github/**)"
+      "Edit(~/dotfiles/.github/**)",
+      "Edit(~/dotfiles/claude-code/settings.json)"
     ],
     "defaultMode": "auto"
   },

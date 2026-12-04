@@ -57,6 +57,8 @@ check_path() {
   # accepted risk, not a safe split.
   # lefthook config and .githooks/ match in any project: git push runs its
   # pre-push hooks outside the Bash sandbox.
+  # Not settings.json: an edit to it gets a diff prompt from the
+  # permissions.ask rule and Claude Code's protected-path check instead.
   case "$path" in
     */.claude/hooks/block-config-edit.sh | \
     */claude-code/hooks/* | \
@@ -67,9 +69,6 @@ check_path() {
     */claude-code/mod/.claude-plugin/* | \
     */claude-code/lib/* | \
     */claude-code/statusline.ts | \
-    */claude-code/settings.json | \
-    */.claude/settings.json | \
-    */.claude/settings.local.json | \
     */claude-code/shguard/config.toml | \
     */claude-code/skills/ja-lint/scripts/* | \
     */.claude/skills/ja-lint/scripts/* | \
