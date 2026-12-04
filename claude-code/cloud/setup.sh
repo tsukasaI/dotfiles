@@ -121,6 +121,11 @@ printf '#!/bin/sh\nexec "$@"\n' >"$TOOL_DIR/prepush-sandbox" && chmod 755 "$TOOL
     git config --system hook.agent-pre-commit.event pre-commit &&
     git config --system hook.agent-pre-commit.command "sh $TOOL_DIR/agent-guard pre-commit"
 } || warn "agent-guard was not installed; commit messages and main commits go unchecked"
+# Still installed below 2.54 so the guard starts working once the image's git
+# is upgraded; until then git ignores hook.* without an error.
+git_version=$(git --version | cut -d' ' -f3)
+printf '%s\n' 2.54 "$git_version" | sort -V -C ||
+  warn "git $git_version ignores config-based hooks (needs 2.54+); agent-guard does not run, so commit messages and main commits go unchecked"
 
 { apt-get update -qq && apt-get install -y -qq sqlite3; } || warn "sqlite3 was not installed"
 

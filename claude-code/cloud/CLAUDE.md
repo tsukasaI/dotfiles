@@ -15,6 +15,13 @@ Verification log: `docs/cloud-sessions.md`.
   boundary), turns git signing off, wires `git/agent-guard` into the system
   gitconfig as on the Mac, and installs sqlite3, gitleaks, atlas,
   cargo-deny and cargo-audit at the versions pinned in the script.
+- agent-guard does not run in the cloud yet: the image's git is 2.43, and
+  config-based hooks need 2.54+, so git ignores them without an error
+  (verified 2026-12-04; `setup.sh` logs a WARN for it). Commit messages and
+  commits on `main` there rest on the instructions alone, accepted under
+  harness-evaluation section 11. Not fixed by installing a newer git: that
+  needs a third-party PPA in the allowed domains or a source build on every
+  snapshot (#147).
 - Not pinned to a commit: both repos are first-party and only the owner
   pushes to `main`, and a pin needed a hand-pasted update in the box after
   every change (#147). Third-party downloads stay pinned by version and digest.
