@@ -383,10 +383,10 @@ case_ "gitleaks --report-path"           'gitleaks git --redact --report-path r.
 case_ "gitleaks -r"                      'gitleaks dir . --redact -r r.json'   deny "writes a file"
 case_ "gitleaks --config"                'gitleaks git --redact -c x.toml'     deny "reads another file"
 case_ "gitleaks detect"                  'gitleaks detect --redact'            deny "only git and dir have rows"
-case_ "cp onto gitleaks config"          'cp a .gitleaks.toml'                 deny "dotfiles-gitleaks-config-cp"
-case_ "cp onto nested gitleaksignore"    'cp a sub/.gitleaksignore'            deny "dotfiles-gitleaks-config-cp"
-case_ "git mv onto gitleaks config"      'git mv a .gitleaks.toml'             deny "dotfiles-gitleaks-config-git-mv"
-case_ "cp a toml lookalike"              'cp a gitleaks.toml'                  allow "only the dot-prefixed names are blocked"
+case_ "cp onto gitleaks config"          'cp a .gitleaks.toml'                 allow "sandbox denyWrite ~/**/.gitleaks*, uppercase too (#147)"
+case_ "cp onto nested gitleaksignore"    'cp a sub/.gitleaksignore'            allow "sandbox denyWrite ~/**/.gitleaks*"
+case_ "git mv onto gitleaks config"      'git mv a .gitleaks.toml'             allow "sandbox denyWrite ~/**/.gitleaks*"
+case_ "cp a toml lookalike"              'cp a gitleaks.toml'                  allow
 case_ "git mv an ordinary file"          'git mv a b'                          allow
 case_ "which"                            'which -a sandbox-exec'               allow
 case_ "which unknown option"             'which --skip-alias ls'               allow "[sandbox]: no row; the sandbox bounds it"
