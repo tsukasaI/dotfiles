@@ -20,6 +20,7 @@ paths under `/Users` are refused.
   relative paths)
 - `ls`: one-level directory listing (no built-in)
 - `tokei .`: language-wise LOC; prefer over reading many files just to gauge size
+- `cmd 2>&1 | tail -n 20`: the count takes `-n`; the `tail -20`/`head -80` form is refused as an unlisted option
 - `rg -n -e "日本語" path`: a non-ASCII pattern passed as rg's first positional is checked as a path and refused (`PathNonAscii`); pass it with `-e`. The path itself must still be ASCII
 
 ## Unsupported shell syntax is refused

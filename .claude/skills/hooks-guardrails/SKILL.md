@@ -73,9 +73,10 @@ narrow first, widen only on evidence.
    ```
    - (a) The command you intend to deny -> expect `permissionDecision: "deny"`.
    - (b) At least 2 nearby *legitimate* commands that share a substring or
-     prefix with the denied pattern -> expect `"allow"` only if a catalog or
-     user row covers them; any command with no row is denied ("no catalog
-     row matches the command ... (ask_outcome = deny)").
+     prefix with the denied pattern -> expect `"allow"` when a catalog or
+     user row covers them, or when no row exists for the head and it is not
+     in `[sandbox] strict_heads` ("allowed by [sandbox] mode"). A strict head
+     with no matching row is denied ("(ask_outcome = deny)").
    - (c) A quoted variant of the denied string (e.g. inside a
      `git commit -m "..."`) -> expect `"allow"`, quoted text must not
      false-positive.
