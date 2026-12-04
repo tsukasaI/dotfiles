@@ -10,7 +10,8 @@
     "BUN_INSTALL_CACHE_DIR": "/Users/inouetsukasa/.cache/claude-sandbox/bun",
     "GOCACHE": "/Users/inouetsukasa/.cache/claude-sandbox/go-build",
     "GOMODCACHE": "/Users/inouetsukasa/.cache/claude-sandbox/go-mod",
-    "UV_CACHE_DIR": "/Users/inouetsukasa/.cache/claude-sandbox/uv"
+    "UV_CACHE_DIR": "/Users/inouetsukasa/.cache/claude-sandbox/uv",
+    "pnpm_config_pm_on_fail": "ignore"
   },
   "attribution": {
     "commit": "",

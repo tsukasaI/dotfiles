@@ -383,6 +383,9 @@ case_ "gitleaks --report-path"           'gitleaks git --redact --report-path r.
 case_ "gitleaks -r"                      'gitleaks dir . --redact -r r.json'   deny "writes a file"
 case_ "gitleaks --config"                'gitleaks git --redact -c x.toml'     deny "reads another file"
 case_ "gitleaks detect"                  'gitleaks detect --redact'            deny "only git and dir have rows"
+case_ "cargo deny check"                 'cargo deny check advisories -d'      allow
+case_ "cargo deny init"                  'cargo deny init'                     deny "writes deny.toml; only check has a row"
+case_ "cargo deny fetch"                 'cargo deny fetch'                    deny "writes the advisory DB; only check has a row"
 case_ "cp onto gitleaks config"          'cp a .gitleaks.toml'                 allow "sandbox denyWrite ~/**/.gitleaks*, uppercase too (#147)"
 case_ "cp onto nested gitleaksignore"    'cp a sub/.gitleaksignore'            allow "sandbox denyWrite ~/**/.gitleaks*"
 case_ "git mv onto gitleaks config"      'git mv a .gitleaks.toml'             allow "sandbox denyWrite ~/**/.gitleaks*"

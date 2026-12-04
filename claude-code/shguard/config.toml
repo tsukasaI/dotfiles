@@ -858,3 +858,21 @@ strict_heads = [
   "osascript", "open", "mdutil", "pi", "turso", "mv", "ln", "rsync",
   "sudo", "doas", "xargs", "timeout", "nohup", "nice",
 ]
+# Not a cargo-deny-only head: the built-in cargo row would still refuse
+# `cargo deny`. Only `check`: `init` writes deny.toml and `fetch` writes the
+# advisory DB outside the sandbox's write allowlist.
+[[row]]
+key = ["cargo", "deny"]
+source = "https://embarkstudios.github.io/cargo-deny/cli/index.html"
+cwd_sensitive = true
+order = "strict"
+dashdash = "literal"
+
+[[row]]
+key = ["cargo", "deny", "check"]
+source = "https://embarkstudios.github.io/cargo-deny/cli/check.html"
+cwd_sensitive = true
+order = "permute"
+dashdash = "ends"
+rest = "path"
+opt = [{ short = "d", long = "disable-fetch" }]
