@@ -58,16 +58,8 @@ There is no staging or deploy step (hooks apply on the next tool call,
 Claude Code on the web loads no `~/.claude` from this machine, so the
 environment's setup script installs the shared config instead. Details are in
 `claude-code/cloud/CLAUDE.md`, which loads when working under that directory.
-
-- After editing anything the manifest covers, update
-  `claude-code/cloud/manifest.sha256` before committing; pre-commit and CI
-  fail on drift. Claude can't run `--write` (shguard has no `bash` row, and
-  the sandbox write-protects `claude-code/`), so it runs `sha256sum --
-  claude-code/<path>` per changed file and Edits that line (paths in the
-  manifest are relative to `claude-code/`). A file added or removed changes
-  the line set: have the user run `! bash tests/cloud-manifest-sync.sh
-  --write` instead. Stage a new file (`git add`) before that run: the
-  script lists tracked files only.
+A new cloud session installs whatever is on `main` when it is set up; a change
+needs no further step once it is pushed.
 
 ## Concepts
 

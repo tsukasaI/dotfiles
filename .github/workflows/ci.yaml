@@ -61,15 +61,6 @@ jobs:
       - name: "SYMLINKED table sync check"
         run: bash tests/symlinked-sync.sh
 
-  cloud-manifest-sync:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: cloud manifest sync check
-        run: bash tests/cloud-manifest-sync.sh
-
   contract-markers-sync:
     runs-on: ubuntu-latest
     steps:
@@ -78,15 +69,6 @@ jobs:
           persist-credentials: false
       - name: contract markers sync check
         run: bash tests/contract-markers-sync.sh
-
-  coding-guidelines-pin:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: coding-guidelines pin check
-        run: bash tests/coding-guidelines-pin.sh
 
   # Not `claude plugin test claude-code/mod`: the runner has no Claude Code
   # CLI, so that suite stays on lefthook's pre-push.

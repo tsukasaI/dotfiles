@@ -6,21 +6,20 @@ Verified on 2026-11-03 in a Claude Code on the web session attached only to
 
 ## Design
 
-- The environment's setup-script box holds a bootstrap printed by
-  `claude-code/cloud/pin.sh <commit>`: a commit SHA plus the sha256 of
-  `cloud/setup.sh` and of `cloud/manifest.sha256` at that commit.
-- `setup.sh` fetches the manifest and every file it lists from
-  `raw.githubusercontent.com/tsukasaI/dotfiles/<sha>/claude-code/...`,
-  verifies all digests, then installs into `~/.claude/`: `rules/`, `skills/`,
+Changed on 2026-12-04 (#147): the commit pin, the per-file manifest and
+`pin.sh` are gone. The sections below that mention them record the earlier
+design and are kept as history.
+
+- The environment's setup-script box holds `claude-code/cloud/bootstrap.sh`,
+  which shallow-clones `main` and runs `cloud/setup.sh` on the checkout.
+- `setup.sh` installs from the checkout into `~/.claude/`: `rules/`, `skills/`,
   `agents/`, and `CLAUDE.md` = `claude-code/CLAUDE.md` + `cloud/CLAUDE.cloud.md`.
   It also turns commit/tag signing off. The git identity comes from
   `GIT_AUTHOR_*`/`GIT_COMMITTER_*` in the environment's variables (see
   "Setup-script box, first real run" below for why not `~/.gitconfig`).
-- Any fetch or digest failure installs nothing and exits 1; a failure to turn
-  signing off or to install a tool is a warning with exit 0 (reasons in
+- A failed clone or a missing file installs nothing and exits 1; a failure to
+  turn signing off or to install a tool is a warning with exit 0 (reasons in
   `setup.sh`'s header).
-- `tests/cloud-manifest-sync.sh` (CI job `cloud-manifest-sync`) fails when
-  the manifest drifts from the tracked files; `--write` regenerates it.
 
 ## Skill and agent audit
 

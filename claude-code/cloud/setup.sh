@@ -10,8 +10,7 @@
 
 set -uo pipefail
 
-REPO=tsukasaI/dotfiles
-CG_REPO=tsukasaI/coding-guidelines
+CG_URL=https://github.com/tsukasaI/coding-guidelines
 GITLEAKS_VERSION=8.30.1
 ATLAS_VERSION=1.3.0
 ATLAS_SHA256=cfc773e5b4e845bc01d680390c174648938a7f88bf30e5a2c83ae85217c21587
@@ -21,11 +20,9 @@ CARGO_AUDIT_VERSION=0.22.2
 CARGO_AUDIT_SHA256=7fb9497f8594b389e5fce5ef9b92db08432996895b2e0c5a0167a69ed445c428
 TOOL_DIR=/usr/local/bin
 
-REF=${1-}
-MANIFEST_SHA256=${2-}
+SRC=${1-}
 CLAUDE_DIR=${HOME:-/root}/.claude
 STATE=$CLAUDE_DIR/.dotfiles-cloud-files
-BASE=https://raw.githubusercontent.com/$REPO/$REF/claude-code
 
 log() { echo "dotfiles-cloud: $*" >&2; }
 die() {
@@ -40,77 +37,46 @@ if ! { git config --global commit.gpgsign false && git config --global tag.gpgsi
   warnings=1
 fi
 
-[[ $REF =~ ^[0-9a-f]{40}$ ]] || die "arg 1 must be a full 40-hex commit SHA, got '$REF'"
-[[ $MANIFEST_SHA256 =~ ^[0-9a-f]{64}$ ]] || die "arg 2 must be a sha256 hex digest, got '$MANIFEST_SHA256'"
+[[ -n $SRC && -f $SRC/claude-code/AGENTS.md ]] || die "arg 1 must be a dotfiles checkout, got '$SRC'"
+CC=$SRC/claude-code
 
 stage=$(mktemp -d) || die "mktemp failed"
 trap 'rm -rf "$stage"' EXIT
 
-fetch() {
-  curl -fsSL --proto '=https' --retry 3 --max-time 60 --create-dirs -o "$2" "$BASE/$1"
+excluded() {
+  local path=$1 prefix
+  while read -r prefix _; do
+    [[ -z $prefix || $prefix == \#* ]] && continue
+    [[ $path == "$prefix"* ]] && return 0
+  done <"$CC/cloud/exclude.txt"
+  return 1
 }
 
-fetch cloud/manifest.sha256 "$stage/manifest" || die "could not fetch the manifest at $REF"
-echo "$MANIFEST_SHA256  $stage/manifest" | sha256sum -c --quiet - ||
-  die "manifest digest mismatch at $REF"
-
-# The manifest is pinned by digest, but its paths still decide where files
-# are written, so a path that could escape ~/.claude is refused anyway.
 paths=()
-while read -r digest path; do
-  [[ $digest =~ ^[0-9a-f]{64}$ ]] || die "malformed manifest line: $digest $path"
-  [[ $path =~ ^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$ && /$path/ != */../* ]] ||
-    die "unsafe path in manifest: $path"
-  case $path in
-    AGENTS.md | CLAUDE.md | cloud/CLAUDE.cloud.md | cloud/coding-guidelines.ref) ;;
-    cloud/coding-guidelines.sha256 | rules/* | skills/* | agents/* | gitleaks/gitleaks.toml) ;;
-    *) die "path outside the installed set: $path" ;;
-  esac
-  paths+=("$path")
-done <"$stage/manifest"
-((${#paths[@]} > 0)) || die "empty manifest"
-printf '%s\n' "${paths[@]}" | grep -Fxq AGENTS.md || die "the manifest lacks AGENTS.md, which CLAUDE.md imports"
+while IFS= read -r path; do
+  excluded "$path" || paths+=("$path")
+done < <(git -C "$CC" ls-files -- AGENTS.md rules skills agents gitleaks/gitleaks.toml)
+printf '%s\n' "${paths[@]}" | grep -Fxq AGENTS.md || die "the checkout lacks AGENTS.md, which CLAUDE.md imports"
 
-for path in "${paths[@]}"; do
-  fetch "$path" "$stage/files/$path" || die "could not fetch $path at $REF"
-done
-(cd "$stage/files" && sha256sum -c --quiet --strict -) <"$stage/manifest" ||
-  die "file digest mismatch at $REF"
-
-# Both coding-guidelines pin files are required: a manifest that drops them
-# must not install a session silently missing the guidelines.
+git clone -q --depth 1 "$CG_URL" "$stage/cg" || die "could not clone $CG_URL"
 cg_paths=()
-[[ -f $stage/files/cloud/coding-guidelines.ref && -f $stage/files/cloud/coding-guidelines.sha256 ]] ||
-  die "the manifest lacks cloud/coding-guidelines.ref or cloud/coding-guidelines.sha256"
-cg_ref=$(<"$stage/files/cloud/coding-guidelines.ref")
-[[ $cg_ref =~ ^[0-9a-f]{40}$ ]] || die "malformed cloud/coding-guidelines.ref"
-while read -r digest path; do
-  [[ $digest =~ ^[0-9a-f]{64}$ ]] || die "malformed coding-guidelines line: $digest $path"
-  [[ $path =~ ^(principles|languages/[a-z]+|frontend/[a-z]+)\.md$ ]] ||
-    die "coding-guidelines path outside the installed set: $path"
+while IFS= read -r path; do
+  [[ -f $stage/cg/$path ]] || die "coding-guidelines lacks $path"
   cg_paths+=("$path")
-done <"$stage/files/cloud/coding-guidelines.sha256"
-((${#cg_paths[@]} > 0)) || die "empty coding-guidelines manifest"
-for path in "${cg_paths[@]}"; do
-  curl -fsSL --proto '=https' --retry 3 --max-time 60 --create-dirs \
-    -o "$stage/cg/$path" "https://raw.githubusercontent.com/$CG_REPO/$cg_ref/$path" ||
-    die "could not fetch coding-guidelines $path at $cg_ref"
-done
-(cd "$stage/cg" && sha256sum -c --quiet --strict -) <"$stage/files/cloud/coding-guidelines.sha256" ||
-  die "coding-guidelines digest mismatch at $cg_ref"
+done <"$CC/cloud/coding-guidelines.txt"
+((${#cg_paths[@]} > 0)) || die "empty coding-guidelines list"
 
 mkdir -p "$CLAUDE_DIR" || die "cannot create $CLAUDE_DIR"
 installed=()
 for path in "${paths[@]}"; do
   case $path in
-    CLAUDE.md | cloud/*) ;;
     # Not under ~/.claude: lefthook passes --config ~/.config/gitleaks/gitleaks.toml
     # on the Mac too, where setup.sh links it there.
     gitleaks/gitleaks.toml)
-      install -D -m 644 "$stage/files/$path" "$HOME/.config/gitleaks/gitleaks.toml" || die "install $path"
+      install -D -m 644 "$CC/$path" "$HOME/.config/gitleaks/gitleaks.toml" || die "install $path"
       ;;
     *)
-      install -D -m 644 "$stage/files/$path" "$CLAUDE_DIR/$path" || die "install $path"
+      install -D -m 644 "$CC/$path" "$CLAUDE_DIR/$path" || die "install $path"
       installed+=("$path")
       ;;
   esac
@@ -120,10 +86,10 @@ for path in "${cg_paths[@]}"; do
   install -D -m 644 "$stage/cg/$path" "$CLAUDE_DIR/$dest" || die "install $dest"
   installed+=("$dest")
 done
-{ cat "$stage/files/CLAUDE.md" && echo && cat "$stage/files/cloud/CLAUDE.cloud.md"; } >"$CLAUDE_DIR/CLAUDE.md.tmp" &&
+{ cat "$CC/CLAUDE.md" && echo && cat "$CC/cloud/CLAUDE.cloud.md"; } >"$CLAUDE_DIR/CLAUDE.md.tmp" &&
   mv "$CLAUDE_DIR/CLAUDE.md.tmp" "$CLAUDE_DIR/CLAUDE.md" || die "install CLAUDE.md"
 
-# Remove what an earlier run installed and this manifest dropped. Only paths
+# Remove what an earlier run installed and this one dropped. Only paths
 # from our own state file are touched: ~/.claude/skills also holds the
 # platform's own skills.
 if [[ -f $STATE ]]; then
@@ -181,6 +147,6 @@ install_cargo_tool cargo-audit \
   "https://github.com/rustsec/rustsec/releases/download/cargo-audit/v$CARGO_AUDIT_VERSION/cargo-audit-x86_64-unknown-linux-musl-v$CARGO_AUDIT_VERSION.tgz" \
   "$CARGO_AUDIT_SHA256" || warn "cargo-audit was not installed"
 
-log "installed ${#installed[@]} files + CLAUDE.md from $REPO@$REF into $CLAUDE_DIR"
+log "installed ${#installed[@]} files + CLAUDE.md from $(git -C "$SRC" rev-parse --short HEAD) into $CLAUDE_DIR"
 ((warnings == 0)) || log "finished with warnings (see WARN above)"
 exit 0
