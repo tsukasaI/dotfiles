@@ -2,6 +2,26 @@
 # reliable control under bypassPermissions.
 ask_outcome = "deny"
 
+# No operand and no option: `shguard init` writes a config and `shguard check`
+# reads arbitrary files.
+[[row]]
+key = ["shguard"]
+source = "https://github.com/tsukasaI/shguard#readme"
+order = "strict"
+dashdash = "literal"
+
+[[row]]
+key = ["diagram-render"]
+source = "https://github.com/tsukasaI/dotfiles/blob/main/claude-code/skills/diagram-explain/render.ts"
+cwd_sensitive = true
+order = "permute"
+dashdash = "literal"
+positionals = ["path"]
+opt = [
+  { long = "root", value = { takes = "path" } },
+  { long = "out", value = { takes = "path" } },
+]
+
 # No rows on purpose: `git checkout` (a branch and `-- path`, which discards
 # edits, share one operand slot), `git restore` (a row cannot require
 # --staged; unstage with `git reset -- <path>`), `git clean`, `git rm`,
@@ -779,6 +799,44 @@ opt = [
   { short = "b", long = "body", value = { takes = "inert" } },
   { short = "F", long = "body-file", value = { takes = "path" } },
 ]
+# Not -c/--check: it reads the paths to hash from a file's contents, which the
+# per-path target rules never see.
+[[row]]
+key = ["sha256sum"]
+source = "https://www.gnu.org/software/coreutils/manual/html_node/sha2-utilities.html"
+cwd_sensitive = true
+order = "permute"
+dashdash = "ends"
+rest = "path"
+
+# --redact is listed but cannot be required (a row has no required option), so
+# bare `gitleaks git` also passes and prints unredacted findings; accepted by
+# the owner. Left out: -r/--report-path (writes a file), -c/--config and
+# --gitleaks-ignore-path (read other files), --log-opts (passes args to git).
+[[row]]
+key = ["gitleaks"]
+source = "https://github.com/gitleaks/gitleaks#usage"
+cwd_sensitive = true
+order = "strict"
+dashdash = "literal"
+
+[[row]]
+key = ["gitleaks", "git"]
+source = "https://github.com/gitleaks/gitleaks#usage"
+cwd_sensitive = true
+order = "permute"
+dashdash = "ends"
+positionals = ["path"]
+opt = [{ long = "redact" }]
+
+[[row]]
+key = ["gitleaks", "dir"]
+source = "https://github.com/gitleaks/gitleaks#usage"
+cwd_sensitive = true
+order = "permute"
+dashdash = "ends"
+positionals = ["path"]
+opt = [{ long = "redact" }]
 # A second layer behind the sandbox's ~/**/.gitleaks* denyWrite: cp and git mv
 # onto these names were allowed (mv, ln and tee already deny). Not exact: it
 # matches only the whole word, so `cp a sub/.gitleaksignore` passed.
@@ -800,18 +858,24 @@ targets = [
 ]
 outcome = "block"
 
-# A command no row covers is allowed inside the sandbox; these heads are not,
-# because each reaches outside it: go mod/get and gh run unsandboxed
-# (excludedCommands), security reads the Keychain, nix and gpg reach daemons
-# through allowed sockets, and launchctl, defaults and pbpaste/pbcopy reach
-# launchd, cfprefsd and the pasteboard; crontab installs a job that runs later,
-# unsandboxed. The wrappers (sudo, doas, xargs, timeout, nohup, nice) are not
-# built-in strict heads, and relaxing them would hide the wrapped command from
-# the Block rules. pi has no sandbox, so it sends dangerouslyDisableSandbox and
-# gets no relaxation at all.
+# A command no row covers is allowed inside the sandbox; these heads are not.
+# Each reaches outside it: go mod/get and gh run unsandboxed (excludedCommands);
+# security reads the Keychain; nix and gpg reach daemons through allowed
+# sockets; launchctl, defaults, pbpaste/pbcopy, diskutil and the other macOS
+# admin tools talk to system daemons; crontab installs a job that runs later.
+# pi (prefix: pi-factory) spends the factory API key and turso is user-run only.
+# mv, ln and rsync stay strict: renaming a protected ancestor (.git, .claude)
+# away and back defeats the path-literal Edit guard.
+# The wrappers (sudo, doas, xargs, timeout, nohup, nice) are not built-in
+# strict heads, and relaxing them would hide the wrapped command from the Block
+# rules. A strict head also matches by prefix: sh blocks sha256sum and shguard,
+# git blocks gitleaks, which is why those keep their rows.
+# pi has no sandbox, so it sends dangerouslyDisableSandbox and gets no relaxation.
 [sandbox]
 strict_heads = [
   "git", "gh", "go", "security", "nix", "darwin-rebuild", "gpg", "launchctl",
-  "defaults", "pbpaste", "pbcopy", "crontab",
+  "defaults", "pbpaste", "pbcopy", "crontab", "diskutil", "hdiutil", "tmutil",
+  "networksetup", "scutil", "pmset", "softwareupdate", "systemsetup", "dscl",
+  "osascript", "open", "mdutil", "pi", "turso", "mv", "ln", "rsync",
   "sudo", "doas", "xargs", "timeout", "nohup", "nice",
 ]
