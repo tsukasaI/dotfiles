@@ -1,0 +1,40 @@
+#!/bin/sh
+# Wired in gitconfig as hook.agent-commit-msg and hook.agent-pre-commit.
+# Only agent commits are checked: Claude Code sets CLAUDECODE, pi's
+# style-guards extension sets PI_AGENT.
+[ "${CLAUDECODE-}" = 1 ] || [ "${PI_AGENT-}" = 1 ] || exit 0
+# Not checked without an origin: test fixtures and scratch repos commit on
+# main with throwaway messages.
+origin=$(git remote get-url origin 2>/dev/null) || exit 0
+
+case $1 in
+commit-msg)
+  body=$(grep -v '^#' "$2")
+  subject=$(printf '%s\n' "$body" | sed -n '/[^[:space:]]/{p;q;}')
+  # Not checked: git writes these subjects itself.
+  case $subject in
+  'Merge '* | 'Revert "'* | 'fixup! '* | 'squash! '* | 'amend! '*) exit 0 ;;
+  esac
+  if ! printf '%s\n' "$subject" | grep -Eq '^(feat|fix|refactor|chore|docs|test|perf|build|ci|style|revert)(\([^)]+\))?!?: [^[:space:]]'; then
+    echo "agent-guard: subject \"$subject\" is not Conventional Commits (<type>(<scope>): <description>)" >&2
+    exit 1
+  fi
+  if ! printf '%s\n' "$body" | perl -CSD -ne 'exit 1 if /[\x{3040}-\x{30FF}\x{3400}-\x{9FFF}\x{FF66}-\x{FF9F}]/'; then
+    echo "agent-guard: the message contains Japanese (or perl is missing); commit messages are English only" >&2
+    exit 1
+  fi
+  ;;
+pre-commit)
+  branch=$(git symbolic-ref --quiet --short HEAD) || exit 0
+  case $branch in main | master) ;; *) exit 0 ;; esac
+  case $origin in
+  *[:/]tsukasaI/dotfiles | *[:/]tsukasaI/dotfiles.git | *[:/]tsukasaI/ops | *[:/]tsukasaI/ops.git) exit 0 ;;
+  esac
+  echo "agent-guard: this repo commits through a branch + PR, but HEAD is $branch: create <type>/<short-slug> first" >&2
+  exit 1
+  ;;
+*)
+  echo "agent-guard: unknown event '$1'" >&2
+  exit 1
+  ;;
+esac

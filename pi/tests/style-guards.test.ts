@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import styleGuards, { checkCommit, checkSlop, slopPayload } from "../extensions/style-guards.ts";
+import styleGuards, { checkSlop, slopPayload } from "../extensions/style-guards.ts";
 
 describe("slop", () => {
 	test("payload: prose only; edits[] folded into one old/new pair", () => {
@@ -21,29 +21,17 @@ describe("slop", () => {
 	});
 });
 
-describe("commit", () => {
-	const git = (branch: string, origin: string) => async (_c: string, args: string[]) =>
-		args[0] === "rev-parse" ? { code: 0, stdout: `${branch}\n` } : { code: 0, stdout: `${origin}\n` };
-	const other = git("main", "git@github.com:tsukasaI/app.git");
-
-	test("message rules", async () => {
-		expect((await checkCommit("git commit -m 'update stuff'", "/w", git("feat/x", "")))?.reason).toContain("Conventional");
-		expect(await checkCommit("git commit -m 'fix(pi): handle x'", "/w", git("feat/x", ""))).toBeUndefined();
+describe("extension", () => {
+	test("marks the process so git/agent-guard checks pi's commits", () => {
+		delete process.env.PI_AGENT;
+		styleGuards({ on: () => {} } as any);
+		expect(process.env.PI_AGENT).toBe("1");
 	});
-	test("main is blocked except in dotfiles/ops", async () => {
-		expect((await checkCommit("git commit -m 'fix: x'", "/w", other))?.reason).toContain("branch + PR");
-		expect(await checkCommit("git commit -m 'fix: x'", "/w", git("main", "https://github.com/tsukasaI/dotfiles.git"))).toBeUndefined();
-		expect(await checkCommit("cd ../app && git commit -m 'fix: x'", "/w", other)).toBeUndefined();
-	});
-	test("non-commits and unreadable messages pass", async () => {
-		expect(await checkCommit("git log --grep commit", "/w", other)).toBeUndefined();
-		expect(await checkCommit('git commit -m "$MSG"', "/w", other)).toBeUndefined();
-	});
-	test("extension fails open when the check throws", async () => {
+	test("fails open when the check throws", async () => {
 		let h: Function | undefined;
 		styleGuards({ on: (_e: string, fn: Function) => (h = fn) } as any, async () => {
 			throw new Error("boom");
 		});
-		expect(await h!({ toolName: "bash", input: { command: "git commit -m 'fix: x'" } }, { cwd: "/w" })).toBeUndefined();
+		expect(await h!({ toolName: "write", input: { path: "a.md", content: "x" } }, { cwd: "/w" })).toBeUndefined();
 	});
 });

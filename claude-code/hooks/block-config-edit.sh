@@ -82,6 +82,7 @@ check_path() {
     */dotfiles/pi/extensions/file-guard.ts | \
     */dotfiles/pi/extensions/shguard.ts | \
     */dotfiles/pi/extensions/style-guards.ts | \
+    */dotfiles/git/agent-guard | \
     */lefthook.* | */lefthook-local.* | */.lefthook* | \
     */.githooks/*)
       printf '[BLOCKED: GUARDRAIL_PROTECTION] "%s" defines the PreToolUse guardrails and must not be edited by Claude.\nAsk the user to apply the change manually (for shguard config.toml and this hook, the hooks-guardrails skill has the procedure).\n' "$basename" >&2

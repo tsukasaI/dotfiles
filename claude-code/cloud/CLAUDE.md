@@ -12,7 +12,8 @@ Verification log: `docs/cloud-sessions.md`.
   `gitleaks/gitleaks.toml` at `~/.config/gitleaks/gitleaks.toml` (the path
   lefthook passes to `--config`) and a pass-through `prepush-sandbox` (on the
   Mac it runs pre-push commands under srt; here the container is the
-  boundary), turns git signing off, and installs sqlite3, gitleaks, atlas,
+  boundary), turns git signing off, wires `git/agent-guard` into the system
+  gitconfig as on the Mac, and installs sqlite3, gitleaks, atlas,
   cargo-deny and cargo-audit at the versions pinned in the script.
 - Not pinned to a commit: both repos are first-party and only the owner
   pushes to `main`, and a pin needed a hand-pasted update in the box after

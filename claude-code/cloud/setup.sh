@@ -113,6 +113,15 @@ warn() {
 printf '#!/bin/sh\nexec "$@"\n' >"$TOOL_DIR/prepush-sandbox" && chmod 755 "$TOOL_DIR/prepush-sandbox" ||
   warn "prepush-sandbox was not installed"
 
+# --system, not --global: the platform rewrites ~/.gitconfig after this runs.
+{
+  install -m 755 "$SRC/git/agent-guard" "$TOOL_DIR/agent-guard" &&
+    git config --system hook.agent-commit-msg.event commit-msg &&
+    git config --system hook.agent-commit-msg.command "sh $TOOL_DIR/agent-guard commit-msg" &&
+    git config --system hook.agent-pre-commit.event pre-commit &&
+    git config --system hook.agent-pre-commit.command "sh $TOOL_DIR/agent-guard pre-commit"
+} || warn "agent-guard was not installed; commit messages and main commits go unchecked"
+
 { apt-get update -qq && apt-get install -y -qq sqlite3; } || warn "sqlite3 was not installed"
 
 # Not a release tarball: go verifies the module against its checksum database,

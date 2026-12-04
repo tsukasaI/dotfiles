@@ -81,9 +81,8 @@ Pi coding agent on API-key billing, kept off Claude Code's subscription.
   quoting ``` stays whole) and `pbcopy`s block n, else the longest.
   `format.ts` runs `fini` after write/edit (Claude Code no longer does;
   it relies on lefthook's `fini --check`) and tells the model when the file changed. `style-guards.ts` runs
-  `claude-code/hooks/slop-guard.ts` on prose writes and imports
-  `claude-code/mod/hooks/rule-guards.ts`' commit-message and main-branch
-  checks; both fail open, like their Claude Code originals.
+  `claude-code/hooks/slop-guard.ts` on prose writes (fail open) and sets
+  `PI_AGENT=1`, which makes `git/agent-guard` check pi's commits.
   `subagent.ts` runs scout (Haiku) / research / worker (Sonnet) / reviewer
   (Opus; prompt = body of `claude-code/agents/code-reviewer.md`) as child
   `pi --mode json -p` processes with `PI_SUBAGENT=1`, which stops the

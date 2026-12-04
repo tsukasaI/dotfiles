@@ -35,6 +35,7 @@ pre-push:
         - "claude-code/{hooks,lib,scripts/harness-metrics}/*.ts"
         - "claude-code/hooks/block-config-edit.sh"
         - "tests/*.ts"
+        - "git/agent-guard"
       run: prepush-sandbox bun test claude-code/hooks claude-code/lib claude-code/scripts/harness-metrics ./tests
     skill-test:
       glob: "claude-code/skills/**/*.ts"
@@ -48,7 +49,6 @@ pre-push:
         - "pi/**"
         - "claude-code/hooks/slop-guard.ts"
         - "claude-code/hooks/block-config-edit.sh"
-        - "claude-code/mod/hooks/rule-guards.ts"
         - "claude-code/mod/hooks/shell-canon.ts"
         - "claude-code/agents/code-reviewer.md"
         - "claude-code/rules/**"
