@@ -145,7 +145,7 @@
 
 - 禁止は決定論的な層（OS sandbox、`permissions.deny`、PreToolUse hook の deny）で弾く。auto mode の分類器は追加の層で、根拠にしない。
 - shguard は sandbox の外で動くコマンド（`excludedCommands`）を含む行だけを許可リストで判定し、それ以外は Block 規則に当たったときだけ止める。hook の導入は1行に保つ。sandbox や `permissions.deny` と重複する規則、repo 固有の行は置かない。cloud には持ち込まない（コンテナが境界）。
-- bypassPermissions は、禁止の表の各行が実際に落ちることをテストで確かめてから判断する。cwd が稼働中の設定である dotfiles と ops は対象外。
+- bypassPermissions は使わず、auto mode を続ける（2026-12-04 決定）。bypass で PreToolUse hook の deny が効くかは公式ドキュメントに記載がない。`excludedCommands`（git push、gh）は分類器を通らずに実行され、`.git` や `.claude` への書き込みも確認なしで通る。`permissions.deny`、sandbox、`strictAllowlist` はどちらのモードでも効く。
 - 受容する残余: cwd 内と許可ドメイン内でのプロンプトインジェクションの悪用（git で戻せる範囲）。
 
 ## 13. 量の予算
