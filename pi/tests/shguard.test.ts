@@ -37,7 +37,7 @@ describe("checkCommand", () => {
 		let sent = "";
 		const cmd = 'git commit -m "a\nb" \'$x\'';
 		await checkCommand(cmd, async (stdin) => ((sent = stdin), { stdout: answer("allow") }));
-		expect(JSON.parse(sent)).toEqual({ tool_name: "Bash", tool_input: { command: cmd }, hook_event_name: "PreToolUse" });
+		expect(JSON.parse(sent)).toEqual({ tool_name: "Bash", tool_input: { command: cmd, dangerouslyDisableSandbox: true }, hook_event_name: "PreToolUse" });
 	});
 	test("a failed run with no output blocks", async () => {
 		const v = await checkCommand("ls", async () => ({ stdout: "", error: new Error("spawn shguard ENOENT") }));

@@ -5,7 +5,7 @@ import { canonicalize } from "../../claude-code/mod/hooks/shell-canon.ts";
 export type Verdict = { allow: true } | { allow: false; reason: string };
 
 export function hookPayload(command: string): string {
-	return JSON.stringify({ tool_name: "Bash", tool_input: { command }, hook_event_name: "PreToolUse" });
+	return JSON.stringify({ tool_name: "Bash", tool_input: { command, dangerouslyDisableSandbox: true }, hook_event_name: "PreToolUse" });
 }
 
 /** Interprets shguard's hook output; anything but a well-formed allow is a block (Ask included: pi cannot answer one). */

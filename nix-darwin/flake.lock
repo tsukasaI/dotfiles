@@ -29,11 +29,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1795407624,
-        "narHash": "sha256-+ZlBD8cS2CtiC4llht6lBNA+k4Adem5AnqPiuJF9Y8o=",
+        "lastModified": 1796351067,
+        "narHash": "sha256-F8mEC3VtX5SrqxYlpGc/KpbWIKF3v/9JMHA0gIK+iuc=",
         "owner": "tsukasaI",
         "repo": "fini",
-        "rev": "512e6dc89d6c7f20f889edf63797d172274f0444",
+        "rev": "1843a4f78cad80806162326c17aa91eed466cbbe",
         "type": "github"
       },
       "original": {
@@ -148,11 +148,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796097184,
-        "narHash": "sha256-ODt8fCTzG7Ijfja5S9j9Ea9Gle0XJrbeVRwuCG58ut8=",
+        "lastModified": 1796352728,
+        "narHash": "sha256-WCJhx2FSyKfD6WUafVV0uQdMSzxHh6deihCY1P5zvRg=",
         "owner": "nix-darwin",
         "repo": "nix-darwin",
-        "rev": "1722c669c27ac41528d73e4933f4bbede026f34b",
+        "rev": "577bc862f3874459327c8b4cdf40c276c7e3f496",
         "type": "github"
       },
       "original": {
@@ -164,11 +164,11 @@
     },
     "nixpkgs": {
       "locked": {
-        "lastModified": 1796020869,
-        "narHash": "sha256-jUnXp3BS27F5TjsJ9xoY1wd+FWLFX8XU2AI+4c2gSBo=",
+        "lastModified": 1796090349,
+        "narHash": "sha256-5srci57zsJ5GoJXaLjCpxTUI/D8FJTt+uDCcC4gMcC0=",
         "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "7687e73ff4391c39d61e37f5628756e47bfb0cdf",
+        "rev": "478c8314389ef60a6286b825d8ab363ab62f73bd",
         "type": "github"
       },
       "original": {
@@ -212,16 +212,16 @@
     "shguard": {
       "flake": false,
       "locked": {
-        "lastModified": 1794952123,
-        "narHash": "sha256-SrD4Qjl3i3WhbnwuI2r1wbItlB8WhwcJMLPL71qGDjo=",
+        "lastModified": 1796364617,
+        "narHash": "sha256-p4+9VW3W931+tkrT8hI7csRJcY9Qyae4tSYQ19f0jXs=",
         "owner": "tsukasaI",
         "repo": "shguard",
-        "rev": "00e48211cb30136b178dc3a77ae04d79f1ac17af",
+        "rev": "fbc46fa8f4bf9286511d4175190bae93b8e11e9e",
         "type": "github"
       },
       "original": {
         "owner": "tsukasaI",
-        "ref": "v0.14.0",
+        "ref": "v0.15.0",
         "repo": "shguard",
         "type": "github"
       }

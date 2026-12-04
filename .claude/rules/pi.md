@@ -57,7 +57,9 @@ Pi coding agent on API-key billing, kept off Claude Code's subscription.
   skipped: it describes Claude Code's Bash sandbox, which pi lacks.
   `shguard.ts` runs each model-issued bash command through
   `shguard` on stdin as the same PreToolUse JSON the Claude Code hook gets
-  (same `~/.config/shguard/config.toml`), reads
+  (same `~/.config/shguard/config.toml`), with `dangerouslyDisableSandbox:
+  true` because pi has no OS sandbox, so shguard's `[sandbox]` relaxation
+  never applies to pi; it reads
   `hookSpecificOutput.permissionDecision`, and blocks anything but `allow`
   (including `ask`), fail-closed; `!` commands are not
   gated. It first rewrites `$HOME` with `claude-code/mod/hooks/shell-canon.ts`

@@ -422,6 +422,38 @@ case_ "npm run fmt:check / build"        'npm run fmt:check && npm run build'  a
 case_ "gh label list"                    'gh label list --search needs-decision --json name -L 5' allow "#144 read-only"
 case_ "gh label list --web"              'gh label list --web'                 deny "#144: only --search, --json, -L"
 
+case_ "relaxed: rowless head"            'unlink x'                            allow "[sandbox]: the sandbox bounds rowless heads"
+case_ "strict: security"                 'security find-generic-password -s x -w' deny "strict_heads: Keychain"
+case_ "strict: nix build"                'nix build .#x'                       deny "strict_heads: nix daemon"
+case_ "strict: nix-store prefix"         'nix-store --gc'                      deny "strict_heads: prefix of nix"
+case_ "strict: darwin-rebuild"           'darwin-rebuild build --flake .'      deny "strict_heads"
+case_ "strict: gpg"                      'gpg --export-secret-keys'            deny "strict_heads: gpg agent socket"
+case_ "strict: go get"                   'go get example.com/x'                deny "strict_heads: excludedCommands"
+case_ "strict: launchctl"                'launchctl list'                      deny "strict_heads"
+case_ "strict: defaults write"           'defaults write x y 1'                deny "strict_heads: cfprefsd"
+case_ "strict: pbpaste"                  'pbpaste'                             deny "strict_heads: pasteboard"
+case_ "strict: crontab"                  'crontab -l'                          deny "strict_heads"
+case_ "strict: sudo"                     'sudo whoami'                         deny "strict_heads: wrapper"
+case_ "strict: xargs rm"                 'xargs rm'                            deny "strict_heads: wrapper"
+case_ "strict: timeout git reset --hard" 'timeout 1 git reset --hard'          deny "strict_heads: wrapper"
+case_ "strict: nohup"                    'nohup x'                             deny "strict_heads: wrapper"
+case_ "strict line: one strict word"     'unlink x && sudo whoami'             deny "one strict command turns relaxation off for the line"
+
+# pi has no OS sandbox and sends dangerouslyDisableSandbox, so nothing is relaxed.
+pi_case() {
+  local desc=$1 command_str=$2 expected=$3 out decision
+  total=$((total + 1))
+  out=$(jq -cn --arg c "$command_str" '{tool_name:"Bash",tool_input:{command:$c,dangerouslyDisableSandbox:true},hook_event_name:"PreToolUse"}' \
+    | "$SHGUARD_BIN" 2>/dev/null)
+  decision=$(printf '%s' "$out" | jq -r '.hookSpecificOutput.permissionDecision // "PARSE_ERROR"')
+  [[ "$decision" == "$expected" ]] && return
+  fails=$((fails + 1))
+  printf 'FAIL  %-45s expected=%-6s got=%-6s (pi)\n' "$desc" "$expected" "$decision"
+}
+pi_case "pi: rowless head"                'unlink x'                           deny
+pi_case "pi: curl"                        'curl https://example.com'           deny
+pi_case "pi: catalog row still allows"    'git status'                         allow
+
 # PATH-miss and crash can't be exercised through the binary itself;
 # settings.json's `"onFailure": "block"` covers them.
 bad_config=$(mktemp "${TMPDIR:-/tmp}/shguard-parity.XXXXXX") || {
