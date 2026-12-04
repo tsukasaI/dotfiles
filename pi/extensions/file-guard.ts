@@ -13,6 +13,8 @@ const CONFIG_EDIT_HOOK = join(REPO, "claude-code", "hooks", "block-config-edit.s
 const READ_TOOLS = new Set(["read", "grep", "find", "ls"]);
 const WRITE_TOOLS = new Set(["write", "edit"]);
 const EXTRA_READ_DENY = ["~/.pi/agent/auth.json"];
+// Claude Code prompts on these as protected paths without a rule in settings.json.
+const EXTRA_EDIT_BLOCK = ["**/.claude/settings.json", "**/.claude/settings.local.json"];
 const UNICODE_SPACES = /[\u00A0\u2000-\u200A\u202F\u205F\u3000]/g;
 
 // Not path.resolve alone: pi's file tools also expand ~ and strip a leading @ before touching the path.
@@ -71,15 +73,29 @@ export function globToRegex(glob: string, home = homedir()): RegExp {
 	return new RegExp(`${anchored ? "^" : "(?:^|/)"}${re}${subtree ? "(?:/.*)?" : ""}$`, "i");
 }
 
+function ruleGlobs(lists: unknown[], tool: string): string[] {
+	const pattern = new RegExp(`^${tool}\\((.+)\\)$`);
+	return lists
+		.flatMap((list) => (Array.isArray(list) ? list : []))
+		.flatMap((r: unknown) => {
+			const m = typeof r === "string" ? pattern.exec(r) : null;
+			return m ? [m[1]] : [];
+		});
+}
+
 export function loadReadDeny(settingsPath = CLAUDE_SETTINGS, home = homedir()): RegExp[] {
 	const deny = JSON.parse(readFileSync(settingsPath, "utf8"))?.permissions?.deny;
 	if (!Array.isArray(deny)) throw new Error("permissions.deny is not a list");
-	const globs = deny.flatMap((r: unknown) => {
-		const m = typeof r === "string" ? /^Read\((.+)\)$/.exec(r) : null;
-		return m ? [m[1]] : [];
-	});
+	const globs = ruleGlobs([deny], "Read");
 	if (globs.length === 0) throw new Error("no Read(...) rules in permissions.deny");
 	return [...globs, ...EXTRA_READ_DENY].map((g) => globToRegex(g, home));
+}
+
+// ask blocks too: pi cannot prompt, the same reason shguard.ts treats ask as block.
+export function loadEditBlock(settingsPath = CLAUDE_SETTINGS, home = homedir()): RegExp[] {
+	const perms = JSON.parse(readFileSync(settingsPath, "utf8"))?.permissions;
+	const globs = ruleGlobs([perms?.deny, perms?.ask], "Edit");
+	return [...globs, ...EXTRA_EDIT_BLOCK].map((g) => globToRegex(g, home));
 }
 
 export function matchesAny(path: string, rules: RegExp[]): boolean {
@@ -109,11 +125,14 @@ const runConfigEditHook: HookRunner = (filePath) =>
 
 export type Verdict = { block: true; reason: string } | undefined;
 
-export async function checkWrite(abs: string, run: HookRunner = runConfigEditHook, piDir = PI_DIR): Promise<Verdict> {
+export async function checkWrite(abs: string, run: HookRunner = runConfigEditHook, piDir = PI_DIR, editRules: RegExp[] | Error = []): Promise<Verdict> {
 	const real = canonicalPath(abs);
 	if (real === undefined) return { block: true, reason: `file-guard: "${abs}" is a dangling symlink` };
 	if (isPiGuardFile(abs, piDir) || isPiGuardFile(real, piDir))
 		return { block: true, reason: `file-guard: "${abs}" defines pi's guardrails; ask the user to change it by hand` };
+	if (editRules instanceof Error) return { block: true, reason: `file-guard: edit rule list unavailable (${editRules.message})` };
+	if (matchesAny(abs, editRules) || matchesAny(real, editRules))
+		return { block: true, reason: `file-guard: "${abs}" needs the user's approval in Claude Code (an Edit ask/deny rule or a settings file), which pi cannot ask for; ask the user to change it by hand` };
 	const { code, stderr } = await run(abs);
 	if (code === 0) return undefined;
 	return { block: true, reason: stderr.trim() || `file-guard: block-config-edit.sh exited ${code ?? "abnormally"}` };
@@ -134,10 +153,16 @@ export function checkRead(abs: string, rules: RegExp[] | Error): Verdict {
 
 export default function fileGuard(pi: ExtensionAPI, run: HookRunner = runConfigEditHook, settingsPath = CLAUDE_SETTINGS) {
 	let rules: RegExp[] | Error;
+	let editRules: RegExp[] | Error;
 	try {
 		rules = loadReadDeny(settingsPath);
 	} catch (e) {
 		rules = e instanceof Error ? e : new Error(String(e));
+	}
+	try {
+		editRules = loadEditBlock(settingsPath);
+	} catch (e) {
+		editRules = e instanceof Error ? e : new Error(String(e));
 	}
 
 	pi.on("tool_call", async (event, ctx) => {
@@ -148,6 +173,6 @@ export default function fileGuard(pi: ExtensionAPI, run: HookRunner = runConfigE
 		// grep/find/ls default to the cwd; read/write/edit require a path.
 		if (raw === undefined && !isRead) return { block: true, reason: "file-guard: missing path" };
 		const abs = resolveToolPath(raw ?? ".", ctx.cwd);
-		return isRead ? checkRead(abs, rules) : checkWrite(abs, run);
+		return isRead ? checkRead(abs, rules) : checkWrite(abs, run, PI_DIR, editRules);
 	});
 }

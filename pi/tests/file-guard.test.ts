@@ -9,6 +9,7 @@ import fileGuard, {
 	checkWrite,
 	globToRegex,
 	isPiGuardFile,
+	loadEditBlock,
 	loadReadDeny,
 	matchesAny,
 	resolveToolPath,
@@ -58,6 +59,24 @@ describe("read deny rules", () => {
 	test("a missing or ruleless settings file fails closed", () => {
 		expect(() => loadReadDeny("/nonexistent/settings.json")).toThrow();
 		const v = checkRead("/w/README.md", new Error("boom"));
+		expect(v?.block).toBe(true);
+	});
+});
+
+describe("edit rules", () => {
+	test("the real settings.json blocks its Edit ask/deny paths and any project's settings files", () => {
+		const real = loadEditBlock(CLAUDE_SETTINGS, HOME);
+		expect(matchesAny("/Users/me/dotfiles/claude-code/settings.json", real)).toBe(true);
+		expect(matchesAny("/Users/me/dotfiles/nix-darwin/flake.nix", real)).toBe(true);
+		expect(matchesAny("/Users/me/dotfiles/git/gitconfig", real)).toBe(true);
+		expect(matchesAny("/w/.claude/settings.json", real)).toBe(true);
+		expect(matchesAny("/w/.claude/settings.local.json", real)).toBe(true);
+		expect(matchesAny("/Users/me/dotfiles/README.md", real)).toBe(false);
+		expect(matchesAny("/w/settings.json", real)).toBe(false);
+	});
+	test("an unreadable settings file fails closed", async () => {
+		expect(() => loadEditBlock("/nonexistent/settings.json")).toThrow();
+		const v = await checkWrite("/w/a.ts", async () => ({ code: 0, stderr: "" }), "/r/pi", new Error("boom"));
 		expect(v?.block).toBe(true);
 	});
 });
@@ -131,11 +150,16 @@ describe("extension", () => {
 		expect((await h("write", {}))?.block).toBe(true);
 		expect((await h("edit", { path: 1 }))?.block).toBe(true);
 	});
+	test("write to a settings file is blocked before the hook runs", async () => {
+		const h = handler();
+		expect((await h("write", { path: ".claude/settings.local.json" }))?.block).toBe(true);
+		expect(await h("write", { path: "src/a.ts" })).toBeUndefined();
+	});
 });
 
 describe("real block-config-edit.sh", () => {
 	test("pi's write guard calls the real block-config-edit.sh", async () => {
-		expect((await checkWrite(`${CLAUDE_SETTINGS}`))?.reason).toContain("GUARDRAIL_PROTECTION");
+		expect((await checkWrite(join(CLAUDE_SETTINGS, "..", "shguard", "config.toml")))?.reason).toContain("GUARDRAIL_PROTECTION");
 		expect(await checkWrite("/tmp/pi-fg-proj/src/a.ts")).toBeUndefined();
 	});
 });
