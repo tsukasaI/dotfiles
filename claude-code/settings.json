@@ -229,7 +229,9 @@
       "allowWrite": [
         "~/.cache/claude-sandbox",
         "~/.cache/nix",
-        "~/Library/Preferences/.wrangler/logs"
+        "~/Library/Preferences/.wrangler/logs",
+        "~/Library/Preferences/cloudflare/registry",
+        "~/Library/Preferences/.wrangler/registry"
       ],
       "allowRead": [
         "~/engineer/cc-memory/.wrangler/state",
