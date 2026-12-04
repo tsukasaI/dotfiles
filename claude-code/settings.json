@@ -95,6 +95,11 @@
       "Read(~/.gnupg/private-keys-v1.d/**)",
       "Read(~/.gnupg/openpgp-revocs.d/**)"
     ],
+    "ask": [
+      "Edit(~/dotfiles/nix-darwin/**)",
+      "Edit(~/dotfiles/git/**)",
+      "Edit(~/dotfiles/.github/**)"
+    ],
     "defaultMode": "auto"
   },
   "model": "opus",
@@ -229,9 +234,7 @@
       "allowWrite": [
         "~/.cache/claude-sandbox",
         "~/.cache/nix",
-        "~/Library/Preferences/.wrangler/logs",
-        "~/Library/Preferences/cloudflare/registry",
-        "~/Library/Preferences/.wrangler/registry"
+        "~/Library/Preferences/.wrangler/logs"
       ],
       "allowRead": [
         "~/engineer/cc-memory/.wrangler/state",
