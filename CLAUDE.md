@@ -35,8 +35,9 @@ There is no staging or deploy step (hooks apply on the next tool call,
 - Verify a flake change without activating:
   `darwin-rebuild build --flake ~/dotfiles/nix-darwin#Ino-macbook-air`.
   Claude can run it (and `nix build`) in the Bash sandbox: `settings.json`
-  allows the nix daemon socket and `~/.cache/nix`. shguard has no row for
-  `darwin-rebuild` or `nix`, though, so today the user runs these. Name the
+  allows the nix daemon socket and `~/.cache/nix`. `nix` and `darwin-rebuild`
+  are strict heads in shguard's `[sandbox]` table, though, so the user runs
+  these. Name the
   host explicitly, because the sandbox sees the LocalHostName `MacBook-Air` and
   hostname resolution fails. That access relies on `nix.settings.sandbox = true` in
   `flake.nix`: never set it to `false` or `relaxed`, because an unsandboxed
@@ -128,10 +129,12 @@ environment's setup script installs the shared config instead. Details are in
   the sandbox is a different mechanism. shguard denies the direct calls; a
   script file calling `security` is not caught.
 - **shguard is the PreToolUse Bash enforcer** (wiring:
-  `claude-code/hooks/README.md`). Allow needs the whole command parsed,
-  every simple command covered by a catalog row, and no rule hit; everything
-  else is denied (`ask_outcome = "deny"`), and so is every call when the
-  config fails to load. Allow is not a claim that a command is safe.
+  `claude-code/hooks/README.md`). Allow needs the whole command parsed and
+  no rule hit; a command with a catalog row must match it, and one with no
+  row runs inside the Bash sandbox unless its head is strict (`[sandbox]` in
+  `config.toml`; a strict head also matches by prefix, so `sh` covers
+  `sha256sum`). Everything else is denied (`ask_outcome = "deny"`), and so
+  is every call when the config fails to load. Allow is not a claim that a command is safe.
   `config.toml` is Claude-edit-blocked like the other guard files. `ask`
   verdicts are not a reliable control under `bypassPermissions` mode
   (`docs/shguard-migration-deltas.md`, "Cutover caveat"); re-audit before

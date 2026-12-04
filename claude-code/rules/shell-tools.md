@@ -1,13 +1,13 @@
 # Shell tooling
 
-shguard allows a Bash command only when it parsed the whole command and every
-simple command matches a catalog row; everything else is refused. Use the
-built-ins first (`Grep` for content, `Glob` for filenames). `find`, `sed`, and
-`awk` are refused outright (they have no catalog row, and a user row for one
-would grant code execution), as are `curl`,
-non-GET `gh api`, and most other commands; `grep` ignores `.gitignore`, so
-prefer `rg`. `fd` works on a directory named relative to the working directory;
-its `-x` form and absolute paths under `/Users` are refused.
+shguard must parse the whole command. A command with a catalog row must match
+it; one with no row runs inside the sandbox, except the strict heads in
+`config.toml` (`[sandbox]`): `git`/`gh` subcommands without a row, `find`,
+shells, `sudo`/`xargs` and other wrappers, and tools that reach outside the
+sandbox (`security`, `nix`, `mv`). Use the built-ins first (`Grep` for content,
+`Glob` for filenames); `grep` ignores `.gitignore`, so prefer `rg`. `fd` and
+`rg` work on a directory named relative to the working directory; absolute
+paths under `/Users` are refused.
 
 ## Idioms the built-ins can't do
 
