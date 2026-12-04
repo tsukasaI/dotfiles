@@ -53,8 +53,7 @@ Pi coding agent on API-key billing, kept off Claude Code's subscription.
   imports `./usage-log.ts` and `./goal.ts`).
   `claude-rules.ts` puts `~/.claude/rules/` and the project's
   `.claude/rules/` into the system prompt (bodies of rules without
-  `paths:`, a read-on-demand list for the rest). `git-sandbox.md` is
-  skipped: it describes Claude Code's Bash sandbox, which pi lacks.
+  `paths:`, a read-on-demand list for the rest).
   `shguard.ts` runs each model-issued bash command through
   `shguard` on stdin as the same PreToolUse JSON the Claude Code hook gets
   (same `~/.config/shguard/config.toml`), with `dangerouslyDisableSandbox:

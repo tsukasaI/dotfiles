@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
-import { basename, dirname, join, relative } from "node:path";
+import { dirname, join, relative } from "node:path";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
 export interface Rule {
@@ -11,8 +11,6 @@ export interface Rule {
 
 // Not a cap per rule: one oversized always-on rule is listed instead of inlined.
 const INLINE_BUDGET = 16_000;
-// Claude Code Bash-sandbox mechanics (.git/config write-protect, scratchpad paths); pi has no sandbox.
-const CLAUDE_ONLY = new Set(["git-sandbox.md"]);
 
 export const GLOBAL_RULES = join(homedir(), ".claude", "rules");
 
@@ -77,9 +75,10 @@ export function loadRules(rulesDir: string): Rule[] {
 
 export function loadGlobalRules(dir = GLOBAL_RULES): Rule[] {
 	if (!existsSync(dir)) return [];
-	return markdownFiles(dir)
-		.filter((full) => !CLAUDE_ONLY.has(basename(full)))
-		.map((full) => ({ file: `~/.claude/rules/${relative(dir, full)}`, ...parseRule(readFileSync(full, "utf8")) }));
+	return markdownFiles(dir).map((full) => ({
+		file: `~/.claude/rules/${relative(dir, full)}`,
+		...parseRule(readFileSync(full, "utf8")),
+	}));
 }
 
 export function buildSection(rules: Rule[]): string {

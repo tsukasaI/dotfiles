@@ -74,8 +74,8 @@ describe("buildSection", () => {
 });
 
 describe("global rules", () => {
-	test("labelled with ~ paths; Claude-sandbox-only rules and missing dirs skipped", () => {
-		const g = tree({ "security.md": "Fail closed.", "git-sandbox.md": "x", "lang/go.md": '---\npaths: ["**/*.go"]\n---\nGo' });
+	test("labelled with ~ paths; missing dirs skipped", () => {
+		const g = tree({ "security.md": "Fail closed.", "lang/go.md": '---\npaths: ["**/*.go"]\n---\nGo' });
 		expect(loadGlobalRules(g).map((r) => r.file)).toEqual(["~/.claude/rules/lang/go.md", "~/.claude/rules/security.md"]);
 		expect(loadGlobalRules(join(g, "missing"))).toEqual([]);
 	});
@@ -88,7 +88,6 @@ describe("global rules", () => {
 	test("claude-code/rules parses, and comments.md is path-scoped", () => {
 		const rules = loadGlobalRules(join(import.meta.dir, "../../claude-code/rules"));
 		expect(rules.find((r) => r.file === "~/.claude/rules/comments.md")?.paths).toContain("**/*.ts");
-		expect(rules.some((r) => r.file.endsWith("git-sandbox.md"))).toBe(false);
 	});
 });
 

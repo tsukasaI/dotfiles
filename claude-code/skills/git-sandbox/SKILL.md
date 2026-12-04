@@ -1,3 +1,8 @@
+---
+name: git-sandbox
+description: How git and gh behave inside this Mac's Claude Code Bash sandbox and shguard. Load before running git or gh commands that create branches, commit, push, pull, open or merge PRs, file issues, or call gh api; and when a git or gh command fails with "Operation not permitted", an SSH or keychain error, or a shguard deny.
+---
+
 # git / gh inside the Bash sandbox
 
 Patterns that the sandbox or shguard denies by mechanism, not by policy:
@@ -45,7 +50,7 @@ can't resolve `github.com` and `gh` can't read the keychain.
   (`reset --hard`, `checkout`, `restore`, `clean`, `branch -d`,
   `gh pr merge --admin`, `gh api` writes). Unstage with
   `git reset -- <path>`. For a refused command, follow the hook-blocked
-  rule in CLAUDE.md (Workflow): stop and give the user the command.
+  rule in AGENTS.md (Workflow): stop and give the user the command.
 - Only the exact prefixes listed there are excluded: for git, the bare form
   or `origin` after the subcommand or one of the listed flags (`git push`,
   `git push origin <branch>`, `git push -u origin <branch>`,
