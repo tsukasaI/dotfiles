@@ -232,7 +232,8 @@ export async function runTask(
 		: timedOut
 			? `timed out after ${TASK_TIMEOUT_MS / 60_000} min`
 			: c.errorMessage || (code !== 0 ? `exit ${code}: ${stderr.trim().slice(-500)}` : !c.lastText ? "no output" : undefined);
-	return { agent, model: spec.model, ok: !failed, text: c.lastText, error: failed ? error : undefined, usage: c.usage, turns: c.turns };
+	const text = c.stopReason === "length" && c.lastText ? `${c.lastText}\n[truncated: hit the max output tokens]` : c.lastText;
+	return { agent, model: spec.model, ok: !failed, text, error: failed ? error : undefined, usage: c.usage, turns: c.turns };
 }
 
 export function formatResults(results: TaskResult[]): string {

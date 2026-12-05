@@ -53,7 +53,8 @@ Pi coding agent on API-key billing, kept off Claude Code's subscription.
   imports `./usage-log.ts` and `./goal.ts`).
   `claude-rules.ts` puts `~/.claude/rules/` and the project's
   `.claude/rules/` into the system prompt (bodies of rules without
-  `paths:`, a read-on-demand list for the rest).
+  `paths:`, a read-on-demand list for the rest), read once per session so
+  the prompt stays fixed: a rule edit takes effect in the next session.
   `shguard.ts` runs each model-issued bash command through
   `shguard-hook` on stdin as the same PreToolUse JSON the Claude Code hook
   gets (same store copy of `config.toml`), with `dangerouslyDisableSandbox:

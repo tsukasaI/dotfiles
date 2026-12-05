@@ -90,7 +90,7 @@ export default function advisor(pi: ExtensionAPI) {
 				throw new Error(`consult_advisor: ${reply.errorMessage || reply.stopReason || "empty reply"}`);
 			}
 			return {
-				content: [{ type: "text", text: `## Advisor (${ADVISOR_MODEL})\n\n${text}` }],
+				content: [{ type: "text", text: `## Advisor (${ADVISOR_MODEL})\n\n${text}${reply.stopReason === "length" ? `\n\n[truncated: the advisor hit maxTokens ${MAX_OUTPUT_TOKENS}]` : ""}` }],
 				details: { model: ADVISOR_MODEL, stopReason: reply.stopReason },
 				usage: reply.usage,
 			};

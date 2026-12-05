@@ -6,6 +6,7 @@ export const EVAL_PROVIDER = "anthropic";
 export const EVAL_MODEL = "claude-haiku-5-5";
 export const DEFAULT_MAX_TURNS = 20;
 const EVAL_TIMEOUT_MS = 120_000;
+const EVAL_MAX_TOKENS = 1024;
 const TRANSCRIPT_CHARS = 60_000;
 const TOOL_RESULT_HEAD = 400;
 const TOOL_RESULT_TAIL = 1_600;
@@ -107,9 +108,10 @@ export const evaluateWithModel: Evaluate = async (state, transcript, ctx) => {
 	const signal = ctx.signal ? AbortSignal.any([ctx.signal, timeout]) : timeout;
 	const prompt = `## Goal condition\n${state.condition}\n\n## Turns used\n${state.turns} (hard cap ${state.maxTurns})\n\n## Transcript\n${transcript}`;
 	const reply = await ctx.modelRegistry
-		.streamSimple(model, { systemPrompt: SYSTEM_PROMPT, messages: [{ role: "user", content: prompt, timestamp: Date.now() }] }, { maxTokens: 1024, signal } as any)
+		.streamSimple(model, { systemPrompt: SYSTEM_PROMPT, messages: [{ role: "user", content: prompt, timestamp: Date.now() }] }, { maxTokens: EVAL_MAX_TOKENS, signal } as any)
 		.result();
 	if (reply.stopReason === "error" || reply.stopReason === "aborted") return { error: reply.errorMessage || reply.stopReason, reply };
+	if (reply.stopReason === "length") return { error: `evaluator hit maxTokens (${EVAL_MAX_TOKENS}) before a verdict`, reply };
 	const verdict = parseVerdict(textOf(reply.content));
 	return verdict ? { verdict, reply } : { error: `unparseable verdict: ${textOf(reply.content).slice(0, 200)}`, reply };
 };

@@ -101,6 +101,18 @@ describe("extension", () => {
 		expect(res.systemPrompt.indexOf("Global rule.")).toBeLessThan(res.systemPrompt.indexOf("Project rule."));
 	});
 
+	test("rules are read once per session: an edit takes effect only after session_start", async () => {
+		const handlers: Record<string, Function> = {};
+		claudeRules({ on: (ev: string, h: Function) => (handlers[ev] = h) } as any, "/nonexistent-global-rules");
+		const proj = tree({ ".git/HEAD": "", ".claude/rules/r.md": "Old rule." });
+		const ctx = { cwd: proj, hasUI: false };
+		expect((await handlers.before_agent_start({ systemPrompt: "BASE" }, ctx)).systemPrompt).toContain("Old rule.");
+		writeFileSync(join(proj, ".claude", "rules", "r.md"), "New rule.");
+		expect((await handlers.before_agent_start({ systemPrompt: "BASE" }, ctx)).systemPrompt).toContain("Old rule.");
+		await handlers.session_start({}, ctx);
+		expect((await handlers.before_agent_start({ systemPrompt: "BASE" }, ctx)).systemPrompt).toContain("New rule.");
+	});
+
 	test("appends the section to the system prompt; leaves it alone without rules", async () => {
 		let handler: Function | undefined;
 		claudeRules({ on: (_ev: string, h: Function) => (handler = h) } as any, "/nonexistent-global-rules");

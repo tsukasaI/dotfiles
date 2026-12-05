@@ -155,6 +155,14 @@ describe("goal helpers", () => {
 		expect(g.parseVerdict("{broken")).toBeUndefined();
 	});
 
+	test("evaluateWithModel reports a reply cut at maxTokens as its own failure", async () => {
+		const thinkingOnly = { ...reply, stopReason: "length", content: [{ type: "thinking", thinking: "" }] };
+		const ctx = { modelRegistry: { find: () => ({}), streamSimple: () => ({ result: async () => thinkingOnly }) } };
+		const res = await g.evaluateWithModel({ condition: "c", maxTurns: 3, turns: 1, active: true }, "t", ctx);
+		expect(res.verdict).toBeUndefined();
+		expect(res.error).toContain("maxTokens");
+	});
+
 	test("transcript keeps text, tool calls, clipped results; drops thinking; keeps the tail", () => {
 		const long = `HEAD${"x".repeat(5000)}TAIL`;
 		const t = g.renderTranscript([

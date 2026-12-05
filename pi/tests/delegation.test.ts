@@ -94,6 +94,12 @@ describe("subagent", () => {
 		expect(timedOut).toMatchObject({ ok: false, error: `timed out after ${sub.TASK_TIMEOUT_MS / 60_000} min` });
 	});
 
+	test("runTask: a report cut at the output limit is marked as truncated", async () => {
+		const cut = await sub.runTask("scout", "t", "/repo", fakeSpawner([assistant("half a rep", 0, { stopReason: "length" })]).spawner);
+		expect(cut.ok).toBe(true);
+		expect(cut.text).toBe("half a rep\n[truncated: hit the max output tokens]");
+	});
+
 	test("tool: runs tasks in the session cwd, aggregates usage, reports per agent", async () => {
 		const { spawner, calls } = fakeSpawner([assistant("report", 0.005)]);
 		const [tool] = registered((pi) => sub.default(pi, spawner));
@@ -173,6 +179,13 @@ describe("advisor", () => {
 		expect(seen.call.options.maxTokens).toBe(adv.MAX_OUTPUT_TOKENS);
 		expect(res.content[0].text).toContain("Do A.");
 		expect(res.usage).toBe(usage);
+	});
+
+	test("advice cut at maxTokens is returned with a truncation marker", async () => {
+		const { ctx } = ctxWith({ hasUI: true, confirm: true, reply: { stopReason: "length", content: [{ type: "text", text: "Do A, then" }] } });
+		const [tool] = registered((pi) => adv.default(pi));
+		const res = await tool.execute("id", params, undefined, undefined, ctx);
+		expect(res.content[0].text).toEndWith(`Do A, then\n\n[truncated: the advisor hit maxTokens ${adv.MAX_OUTPUT_TOKENS}]`);
 	});
 
 	test("an error reply is a failed tool call", async () => {

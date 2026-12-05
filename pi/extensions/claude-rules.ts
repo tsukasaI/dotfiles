@@ -106,7 +106,18 @@ export function buildSection(rules: Rule[]): string {
 }
 
 export default function claudeRules(pi: ExtensionAPI, globalDir = GLOBAL_RULES) {
+	// Not re-read on every prompt: a rule edited mid-session would rewrite the system prompt,
+	// which breaks the prompt cache and the thinking blocks bound to earlier turns.
+	let cached: { cwd: string; section: string } | undefined;
+	pi.on("session_start", async () => {
+		cached = undefined;
+	});
 	pi.on("before_agent_start", async (event, ctx) => {
+		if (cached?.cwd !== ctx.cwd) cached = { cwd: ctx.cwd, section: buildSection(collectRules(ctx)) };
+		if (cached.section) return { systemPrompt: event.systemPrompt + cached.section };
+	});
+
+	function collectRules(ctx: { cwd: string; hasUI: boolean; ui?: any }): Rule[] {
 		const rules: Rule[] = [];
 		for (const [label, load] of [
 			[globalDir, () => loadGlobalRules(globalDir)],
@@ -122,7 +133,6 @@ export default function claudeRules(pi: ExtensionAPI, globalDir = GLOBAL_RULES) 
 				if (ctx.hasUI) ctx.ui.notify(`claude-rules: could not read rules for ${label}: ${(err as Error).message}`, "warning");
 			}
 		}
-		const section = buildSection(rules);
-		if (section) return { systemPrompt: event.systemPrompt + section };
-	});
+		return rules;
+	}
 }
