@@ -88,6 +88,10 @@
         (jaLintFor pkgs)
         (pkgs.callPackage ./career-consistency.nix { opsDir = "/Users/${primaryUser}/engineer/ops"; })
         (pkgs.callPackage ./prepush-sandbox.nix { })
+        (pkgs.callPackage ./claude-guards.nix {
+          shguard = shguardFor pkgs;
+          repoDir = "/Users/${primaryUser}/dotfiles";
+        })
       ] ++ (with pkgs; [
         bat
         eza
