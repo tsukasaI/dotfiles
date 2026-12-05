@@ -1,0 +1,65 @@
+---
+name: worktree-flow
+description: Branch → PR → merge → cleanup in a git worktree, for every repo except dotfiles and ops (those commit to main). Load before starting branch work there, before resuming a branch from an earlier session, and when merging a PR or cleaning up worktrees and branches afterwards.
+---
+
+# Branch work in a worktree
+
+Work on a branch in a worktree and leave the main checkout on the default
+branch. `.claude/skills`, `.claude/settings*.json`, `.claude/hooks` and
+`.git/hooks` are protected by Claude Code itself (`allowWrite` cannot reopen
+them), so a sandboxed `git switch` to a branch that differs there fails
+partway. A session's own worktree under `.claude/worktrees/` takes Edit and
+sandboxed `git add`/`commit`, lefthook included. Sandbox mechanics for the
+git/gh commands below: `git-sandbox` skill.
+
+## Start
+
+- New work: `EnterWorktree` with a `name`. It branches from
+  `origin/<default>` and names the local branch `worktree-<name>`. Name the
+  remote branch at push time: `git push -u origin HEAD:<type>/<slug>`, then
+  `gh pr create --head <type>/<slug>`.
+- An existing branch (someone else's PR): `git worktree add` fails in the
+  sandbox. Give the user `git worktree add .claude/worktrees/<name> <branch>`,
+  then enter it with `EnterWorktree` `path`.
+- Resuming a worktree from an earlier session: `git worktree list`, then
+  `EnterWorktree` `path`.
+- Never `git switch` inside a worktree either: its `.claude/skills` is
+  protected the same way. One worktree per branch.
+
+## Merge and cleanup
+
+After review-gate approves:
+
+1. `gh pr merge --squash --delete-branch` from the worktree. It deletes the
+   remote branch.
+2. Confirm `gh pr view --json state` says `MERGED`.
+3. `ExitWorktree` with `action: "remove"` and `discard_changes: true`. It
+   deletes the worktree and the local branch. The flag is needed because a
+   squash merge leaves the branch's commits unmerged by ancestry; pass it
+   only after step 2.
+4. In the main checkout: `git pull --rebase origin main`, then
+   `git remote prune origin` to drop tracking refs of deleted remote
+   branches.
+
+Unverified: whether step 1 fails on its local step inside a worktree
+(checking out the default branch, which the main checkout holds). The remote
+merge completes either way and steps 2–4 recover. Replace this paragraph
+with the observed result.
+
+## What Claude can't remove
+
+`ExitWorktree` removes only a worktree this session created. One entered by
+`path` (an earlier session's, or one the user added) stays, and sandboxed
+`git worktree remove` and `git branch -d/-D` fail or are refused by shguard.
+
+- At the session's end, if such a worktree's PR is `MERGED`, give the user
+  `git worktree remove <path>` and `git branch -D <branch>` for it.
+- When the user asks to tidy up: list `git worktree list` and `git branch`,
+  check each branch's PR with `gh pr list --state all --head <remote-branch>`
+  (a `worktree-<name>` branch's remote name is its upstream,
+  `git rev-parse --abbrev-ref <branch>@{upstream}`), and
+  hand over the commands above for the merged or closed ones only. Never for
+  a branch with no PR or an open one.
+- When a session ends while still in a worktree, Claude Code asks the user
+  to keep or remove it; keep it only if work remains.
