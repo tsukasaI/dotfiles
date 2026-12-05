@@ -103,6 +103,30 @@
     ],
     "defaultMode": "auto"
   },
+  "deniedMcpServers": [
+    { "serverName": "claude.ai Slack" },
+    { "serverName": "claude.ai Google Drive" },
+    { "serverName": "claude.ai Google Sheets" },
+    { "serverName": "claude.ai Google Slides" },
+    { "serverName": "claude.ai Google Docs" },
+    { "serverName": "claude.ai staygreen" },
+    { "serverName": "claude.ai Indeed" }
+  ],
+  "skillOverrides": {
+    "docs": "off",
+    "google-workspace": "off",
+    "pptx": "off",
+    "xlsx": "off",
+    "docx": "off",
+    "pdf": "off",
+    "built-in-browser": "off",
+    "chrome-browser": "off",
+    "anthropic-skills:deep-research": "off",
+    "evidence-graded-research": "off",
+    "morning": "off",
+    "skill-creator": "off",
+    "import-memory": "off"
+  },
   "model": "opus",
   "hooks": {
     "PreToolUse": [
