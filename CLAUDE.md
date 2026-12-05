@@ -32,18 +32,15 @@ There is no staging or deploy step (hooks apply on the next tool call,
 
 - Apply system config: `sudo darwin-rebuild switch --flake ~/dotfiles/nix-darwin`
   (flake output resolved by hostname; macOS `defaults` changes need logout).
-- Verify a flake change without activating:
+- Verify a flake change without activating (the user runs it: `nix` and
+  `darwin-rebuild` are strict heads in shguard):
   `darwin-rebuild build --flake ~/dotfiles/nix-darwin#Ino-macbook-air`.
-  Claude can run it (and `nix build`) in the Bash sandbox: `settings.json`
-  allows the nix daemon socket and `~/.cache/nix`. `nix` and `darwin-rebuild`
-  are strict heads in shguard's `[sandbox]` table, though, so the user runs
-  these. Name the
-  host explicitly, because the sandbox sees the LocalHostName `MacBook-Air` and
-  hostname resolution fails. That access relies on `nix.settings.sandbox = true` in
-  `flake.nix`: never set it to `false` or `relaxed`, because an unsandboxed
-  builder (or `__noChroot`) is a way out of the Bash sandbox. Accepted
-  residual risk: fixed-output derivations still get network access, a
-  channel around the sandbox proxy allowlist.
+  Name the host: the sandbox sees the LocalHostName `MacBook-Air`.
+  `settings.json` lets the Bash sandbox reach the nix daemon, which is safe
+  only with `nix.settings.sandbox = true` in `flake.nix`: never set it to
+  `false` or `relaxed`, because an unsandboxed builder (or `__noChroot`) is a
+  way out of the Bash sandbox. Accepted residual risk: fixed-output
+  derivations still get network access around the proxy allowlist.
 - Update flake inputs: `nix flake update` (in `nix-darwin/`), then
   `darwin-rebuild switch` to activate.
 - Test a hook change with a synthetic payload piped into `shguard`; the
@@ -73,12 +70,10 @@ needs no further step once it is pushed.
   `claude-code/scripts/push-to-turso.sh` uploads that DB and is
   **intentionally manual** — never run or automate it; its credentials are
   deliberately kept out of Claude's process tree.
-- **Personal knowledge store**: cc-memory (MCP) is the sole store for
-  memory about the owner, including article-idea candidates
-  (`blog_candidate: true`); what it holds and where Claude Code's own
-  pitfalls go is owned by the global CLAUDE.md and AGENTS.md. A repo's own `docs/` holds investigations specific to that
-  repo's own subject matter (e.g. `docs/turso-investigation.md` here). One
-  store per finding — don't duplicate across them.
+- **Personal knowledge store**: cc-memory (rules in the global CLAUDE.md)
+  holds memory about the owner, including article ideas
+  (`blog_candidate: true`); `docs/` holds investigations about this repo
+  itself. One store per finding.
 
 ## Pitfalls
 
@@ -101,15 +96,9 @@ needs no further step once it is pushed.
 - **Skills run live through the `~/.claude/skills` symlink**: an edit is in
   production immediately, committed or not. Check `git status` before assuming
   committed state equals running state.
-- **Global git hooks were retired, on purpose.** `core.hooksPath` used to
-  chain into each repo's own lefthook config, but lefthook (and Python
-  `pre-commit`) refuse to `install` while a global hooksPath is set — a
-  structural conflict with normal `lefthook install` usage, not a one-off
-  bug. Each repo carries its own lefthook config, installed via
-  `lefthook install` (see `setup.sh`); a gitleaks pre-commit is not in
-  every one yet (cc-go, my-go-template and oyasumi-ai lack it). Don't
-  reintroduce a global `core.hooksPath` — it will silently break
-  `lefthook install` in every other repo on this machine again.
+- **Never reintroduce a global `core.hooksPath`.** lefthook (and Python
+  `pre-commit`) refuse to `install` while one is set, which breaks every
+  other repo on this machine. Each repo carries its own lefthook config.
 - **Trust files over docs.** When any doc — including this one — disagrees
   with reality, reality wins. Unlike the global report-only default
   (*Clarify before acting* in the global CLAUDE.md), fix the doc in the
@@ -132,30 +121,23 @@ needs no further step once it is pushed.
   the sandbox is a different mechanism. shguard denies the direct calls; a
   script file calling `security` is not caught.
 - **shguard is the PreToolUse Bash enforcer** (wiring:
-  `claude-code/hooks/README.md`). Allow needs the whole command parsed and
-  no rule hit; a command with a catalog row must match it, and one with no
-  row runs inside the Bash sandbox unless its head is strict (`[sandbox]` in
-  `config.toml`; a strict head also matches by prefix, so `sh` covers
-  `sha256sum`). Everything else is denied (`ask_outcome = "deny"`), and so
-  is every call when the config fails to load. Allow is not a claim that a command is safe.
-  The hook reads the store copy of `config.toml` (see "Guards run from
-  store copies"). `ask`
-  verdicts are not a reliable control under `bypassPermissions` mode
-  (`docs/shguard-migration-deltas.md`, "Cutover caveat"); re-audit before
-  switching.
+  `claude-code/hooks/README.md`; what a command may contain: `shell-tools`
+  skill). It fails closed: anything it can't parse or match is denied, and
+  so is every call when the config fails to load. Allow is not a claim that
+  a command is safe. A strict head in `[sandbox]` also matches by prefix, so
+  `sh` covers `sha256sum`. `ask` verdicts are not a reliable control under
+  `bypassPermissions` mode (`docs/shguard-migration-deltas.md`, "Cutover
+  caveat"); re-audit before switching.
 - **flake.nix specifics**: the unfree allowlist contains only `terraform`
   (any other unfree package fails eval until added). Homebrew
   `cleanup = "zap"` uninstalls anything not declared in the flake;
   nix-darwin already passes `--zap --force-cleanup` for it, so no
   `extraFlags` is needed.
 - **Homebrew taps can't be content-pinned** — the exception to
-  `rules/security.md`'s pin rule. The taps in `nix-darwin/flake.nix`
-  (`homebrew.taps`, the single list)
-  have no content-hash mechanism, and `trusted = true`
-  on each is not optional: Homebrew 5.1+ refuses to install third-party-tap
-  formulae without it (confirmed live in commit `ad07cb8`). Renewal
-  mechanism: re-justify each tap's necessity whenever the tap list changes,
-  and at least quarterly regardless (originally issue #25).
+  `rules/security.md`'s pin rule. `trusted = true` on each entry of
+  `homebrew.taps` is required: Homebrew 5.1+ refuses third-party-tap
+  formulae without it (commit `ad07cb8`). Renewal: re-justify each tap
+  whenever the list changes, and at least quarterly (issue #25).
 - **Known debt is catalogued.** Closed GitHub issues (security /
   architecture / quality / claude-config) document past structural
   problems, in Japanese. Run `gh issue list --state all` before filing a
