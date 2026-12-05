@@ -61,7 +61,7 @@ describe("path form", () => {
 describe("matching is case-insensitive", () => {
   test.each([
     ["/x/proj/.GITLEAKS.TOML", "SECRET_SCAN_PROTECTION"],
-    ["/x/CLAUDE-CODE/HOOKS/x.ts", "GUARDRAIL_PROTECTION"],
+    ["/x/CLAUDE-CODE/LIB/x.ts", "GUARDRAIL_PROTECTION"],
     ["/x/proj/PACKAGE-LOCK.JSON", "LOCKFILE_PROTECTION"],
   ])("%s", (path, tag) => {
     expectBlocked(run("Edit", path), tag);
@@ -70,10 +70,9 @@ describe("matching is case-insensitive", () => {
 
 describe("guardrail files", () => {
   test.each([
-    "/anyprefix/claude-code/hooks/x.ts",
+    "/anyprefix/claude-code/hooks/save-transcript.ts",
     "/x/claude-code/lib/a.ts",
     "/x/claude-code/statusline.ts",
-    "/x/claude-code/shguard/config.toml",
     "/x/proj/lefthook.yml",
     "/x/proj/.lefthook-local.yml",
     "/x/proj/.githooks/pre-push",
@@ -89,6 +88,17 @@ describe("settings files are left to permission rules", () => {
       expect(run("Edit", path).code).toBe(0);
     },
   );
+});
+
+describe("guards copied into the store are editable in the repo", () => {
+  test.each([
+    "/x/claude-code/hooks/block-config-edit.sh",
+    "/x/claude-code/hooks/slop-guard.ts",
+    "/x/claude-code/shguard/config.toml",
+    "/x/dotfiles/git/agent-guard",
+  ])("%s", (path) => {
+    expect(run("Edit", path).code).toBe(0);
+  });
 });
 
 describe("secret-scan config", () => {
@@ -111,9 +121,9 @@ describe("symlinks", () => {
 
   beforeAll(() => {
     root = mkdtempSync(join(tmpdir(), "block-config-edit-"));
-    mkdirSync(join(root, "real/claude-code/hooks"), { recursive: true });
+    mkdirSync(join(root, "real/claude-code/lib"), { recursive: true });
     mkdirSync(join(root, "real/src"), { recursive: true });
-    symlinkSync(join(root, "real/claude-code/hooks"), join(root, "link"));
+    symlinkSync(join(root, "real/claude-code/lib"), join(root, "link"));
     symlinkSync(join(root, "real/src"), join(root, "safe-link"));
     symlinkSync(join(root, "nowhere"), join(root, "dangling"));
   });

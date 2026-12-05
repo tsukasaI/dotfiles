@@ -18,7 +18,7 @@ There is no staging or deploy step (hooks apply on the next tool call,
 | Path | What it is |
 |---|---|
 | `nix-darwin/flake.nix` | Source of truth for packages, Homebrew, and macOS defaults. Single host config; `system.primaryUser` must equal `whoami`. |
-| `claude-code/` | The user's **global** Claude Code config. Symlinked by `setup.sh`: `AGENTS.md` (also into `~/.pi/agent/`), `CLAUDE.md`, `settings.json`, `rules/`, `skills/`, `agents/`, `themes/` into `~/.claude/`, and `shguard/config.toml` into `~/.config/shguard/` (the path shguard reads). Referenced from `settings.json` by `$HOME/dotfiles/...` (`~/dotfiles/...` for `mod/`) path instead: `hooks/`, `statusline.ts` (`~/.claude/hooks` is herdr's own directory), and `mod/` (the `dotfiles-mod` plugin, via `env.CLAUDE_CODE_PLUGIN_DIRS`; see `hooks/README.md`). |
+| `claude-code/` | The user's **global** Claude Code config. Symlinked by `setup.sh`: `AGENTS.md` (also into `~/.pi/agent/`), `CLAUDE.md`, `settings.json`, `rules/`, `skills/`, `agents/`, `themes/` into `~/.claude/`, and `shguard/config.toml` into `~/.config/shguard/` (the path a plain `shguard` reads; the hook reads a store copy, see Pitfalls). Referenced from `settings.json` by `$HOME/dotfiles/...` (`~/dotfiles/...` for `mod/`) path instead: `hooks/save-transcript.ts`, `statusline.ts` (`~/.claude/hooks` is herdr's own directory), and `mod/` (the `dotfiles-mod` plugin, via `env.CLAUDE_CODE_PLUGIN_DIRS`; see `hooks/README.md`). |
 | `claude-code/rules/coding-guidelines/` | Gitignored. `setup.sh` links files from `~/engineer/coding-guidelines` (separate repo `tsukasaI/coding-guidelines`, the owner of code conventions) here, so they load as user-level rules. |
 | `.claude/` | Project-scoped Claude state for *this repo only* (plans, memory, local settings, skills, rules, worktrees). Not the same thing as `claude-code/`. |
 | `nvim/` | lazy.nvim: a plugin's keymaps live inside its own spec in `lua/plugins/`, not in `init.lua`. |
@@ -84,9 +84,20 @@ needs no further step once it is pushed.
 
 - **`block-config-edit.sh` hard-blocks Edit/Write** on gitleaks config
   (`.gitleaks.toml`, `.gitleaksignore`, `claude-code/gitleaks/`) and
-  lockfiles in any project, and on the guard files themselves. Linter and
-  formatter configs are editable: loosening one is caught in review, not
-  here.
+  lockfiles in any project, and on the guard files that still run from the
+  repo. Linter and formatter configs are editable: loosening one is caught
+  in review, not here.
+- **Guards run from store copies.** `nix-darwin/claude-guards.nix` copies
+  `block-config-edit.sh`, `slop-guard.ts`, `agent-browser-guard.ts`,
+  `shguard/config.toml` and `git/agent-guard` into the store; hooks, gitconfig
+  and pi call them under `/run/current-system/sw/bin/`. Claude edits the repo
+  copies freely, and nothing changes until the user runs
+  `sudo darwin-rebuild switch` after reading `guard-diff`. Testing a change
+  before then means running the repo script directly (or `SHGUARD_CONFIG=`
+  for shguard), not the installed command.
+- **`permissions.ask` covers `nix-darwin/`, `git/`, `.github/` and
+  `claude-code/settings.json`**: an Edit there prompts with the diff. pi
+  cannot prompt, so its file-guard blocks the same paths.
 - **Skills run live through the `~/.claude/skills` symlink**: an edit is in
   production immediately, committed or not. Check `git status` before assuming
   committed state equals running state.
@@ -127,7 +138,8 @@ needs no further step once it is pushed.
   `config.toml`; a strict head also matches by prefix, so `sh` covers
   `sha256sum`). Everything else is denied (`ask_outcome = "deny"`), and so
   is every call when the config fails to load. Allow is not a claim that a command is safe.
-  `config.toml` is Claude-edit-blocked like the other guard files. `ask`
+  The hook reads the store copy of `config.toml` (see "Guards run from
+  store copies"). `ask`
   verdicts are not a reliable control under `bypassPermissions` mode
   (`docs/shguard-migration-deltas.md`, "Cutover caveat"); re-audit before
   switching.

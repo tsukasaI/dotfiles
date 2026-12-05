@@ -15,10 +15,11 @@ allowed-tools: Bash, Read, Edit, Write, Grep, Glob
 
 This guardrail is **live**: `shguard` runs on the very session editing it,
 gating every Bash call system-wide, so a mistake here is not contained to
-this repo. `claude-code/shguard/config.toml` is Claude-edit-blocked (see
-`block-config-edit.sh`'s self-protection list); Claude can propose a diff
-but the user must apply it. Treat every change as security-rule surgery:
-narrow first, widen only on evidence.
+this repo. The hook reads a store copy of `config.toml`
+(`nix-darwin/claude-guards.nix`), so Claude edits the repo file and the
+change goes live only when the user runs `sudo darwin-rebuild switch` after
+reading `guard-diff`. Treat every change as security-rule surgery: narrow
+first, widen only on evidence.
 
 ## When NOT to use
 
@@ -55,19 +56,21 @@ narrow first, widen only on evidence.
    (`cat sub/.env` is denied), so a bare name in a
    rule also hits a search pattern that is a path word (`rg id_rsa`).
 
-4. **Present the diff, don't try to apply it.** `config.toml` refuses
-   Claude's own Edit/Write. Write the candidate to the scratchpad and show
-   the exact before/after. Claude cannot test a candidate itself: shguard
-   refuses the `SHGUARD_CONFIG=` assignment and has no row for `bash`, so
-   ask the user to run
-   `SHGUARD_CONFIG=<absolute candidate path> tests/shguard-parity-check.sh`
-   (with the new cases added), then apply it by hand once it passes.
+4. **Edit the repo file; it is not live yet.** The hook keeps using the
+   store copy until the switch. Claude cannot run the parity suite itself
+   (shguard refuses the `SHGUARD_CONFIG=` assignment and has no row for
+   `bash`), so ask the user to run `tests/shguard-parity-check.sh` (with
+   the new cases added; it reads the repo `config.toml`), then
+   `guard-diff` and `sudo darwin-rebuild switch` once it passes.
 
-5. **Run the test matrix** against the live config, after the user applied
-   the change, with the synthetic-payload one-liner (safe: stdin/stdout
-   only, no real command executes; the `shguard` row takes no argument, so
-   only this stdin form is allowed). Never probe a command you expect to
-   be denied by running it through the hook: if the rule is wrong, it runs.
+5. **Run the test matrix** with the synthetic-payload one-liner (safe:
+   stdin/stdout only, no real command executes; the `shguard` row takes no
+   argument, so only this stdin form is allowed). Plain `shguard` reads the
+   repo `config.toml` through the `~/.config/shguard/config.toml` symlink,
+   so this tests the candidate before the switch; the hook itself
+   (`shguard-hook`) tests the live store copy. Never probe a command you
+   expect to be denied by running it through the hook: if the rule is
+   wrong, it runs.
    ```
    echo '{"tool_input":{"command":"<CMD>"},"tool_name":"Bash","hook_event_name":"PreToolUse"}' | shguard
    ```
@@ -107,9 +110,12 @@ narrow first, widen only on evidence.
 
 7. **`block-config-edit.sh` changes**: same discipline, but it gates
    `Edit`/`Write` tool_input.file_path instead of Bash commands. Test with
-   `{"tool_input":{"file_path":"..."}}` piped the same way. It self-protects
-   (Claude can't edit it either) and separately protects `config.toml` by
-   path, both entries must stay in sync if either file moves.
+   `{"tool_input":{"file_path":"..."}}` piped into
+   `bash claude-code/hooks/block-config-edit.sh` (the repo candidate) or
+   `block-config-edit` (the live store copy). Like `config.toml`, Claude
+   edits the repo file and the switch activates it; the guards copied into
+   the store are left off its list on purpose, so a file added to
+   `claude-guards.nix` should leave the list in the same change.
 
 8. **Record rationale as Contextual Commit body lines** when committing
    (`intent`/`decision`/`rejected`/`constraint`/`learned`, see global

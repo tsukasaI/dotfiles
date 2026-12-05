@@ -59,9 +59,13 @@ check_path() {
   # pre-push hooks outside the Bash sandbox.
   # Not settings.json: an edit to it gets a diff prompt from the
   # permissions.ask rule and Claude Code's protected-path check instead.
+  # Not the guards nix-darwin/claude-guards.nix copies into the store (this
+  # hook, slop-guard, agent-browser-guard, shguard config.toml, agent-guard):
+  # the repo copies run only after the user's darwin-rebuild switch.
+  # save-transcript.ts and lib/ still run from the repo, outside the sandbox.
   case "$path" in
     */.claude/hooks/block-config-edit.sh | \
-    */claude-code/hooks/* | \
+    */claude-code/hooks/save-transcript.ts | \
     */claude-code/mod/hooks/rule-guards.ts | \
     */claude-code/mod/hooks/shell-canon.ts | \
     */claude-code/mod/hooks/register.tsx | \
@@ -69,22 +73,18 @@ check_path() {
     */claude-code/mod/.claude-plugin/* | \
     */claude-code/lib/* | \
     */claude-code/statusline.ts | \
-    */claude-code/shguard/config.toml | \
     */claude-code/skills/ja-lint/scripts/* | \
     */.claude/skills/ja-lint/scripts/* | \
     */engineer/ops/scripts/check_career_consistency.py | \
-    */.claude/shguard/config.toml | \
-    */.config/shguard/config.toml | \
     */dotfiles/pi/pi-factory | \
     */dotfiles/pi/Dockerfile.pi | \
     */dotfiles/pi/settings.json | \
     */dotfiles/pi/extensions/file-guard.ts | \
     */dotfiles/pi/extensions/shguard.ts | \
     */dotfiles/pi/extensions/style-guards.ts | \
-    */dotfiles/git/agent-guard | \
     */lefthook.* | */lefthook-local.* | */.lefthook* | \
     */.githooks/*)
-      printf '[BLOCKED: GUARDRAIL_PROTECTION] "%s" defines the PreToolUse guardrails and must not be edited by Claude.\nAsk the user to apply the change manually (for shguard config.toml and this hook, the hooks-guardrails skill has the procedure).\n' "$basename" >&2
+      printf '[BLOCKED: GUARDRAIL_PROTECTION] "%s" defines the PreToolUse guardrails and must not be edited by Claude.\nAsk the user to apply the change manually.\n' "$basename" >&2
       exit 2
       ;;
   esac

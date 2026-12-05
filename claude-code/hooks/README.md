@@ -2,14 +2,21 @@
 
 Hook scripts for Claude Code, configured in `~/.claude/settings.json`.
 
+The guards (`block-config-edit.sh`, `slop-guard.ts` with `slop-phrases.conf`,
+`agent-browser-guard.ts`, shguard's `config.toml` and `git/agent-guard`) do
+not run from this repo. `nix-darwin/claude-guards.nix` copies them into the
+store, and the hooks call those copies under `/run/current-system/sw/bin/`, so
+an edit here takes effect only after `sudo darwin-rebuild switch`. Run
+`guard-diff` before the switch to see what it will activate.
+
 ## Hooks
 
 ### PreToolUse
 
 | Script | Matcher | Description |
 |---|---|---|
-| (inline) `shguard` | `Bash` | Deny dangerous shell commands per `claude-code/shguard/config.toml` (read through the `~/.config/shguard/config.toml` symlink `setup.sh` creates) and shguard's embedded catalog. Runs `/run/current-system/sw/bin/shguard`, built from source by `nix-darwin/shguard.nix` at the version of the `shguard` input in `nix-darwin/flake.nix`, with `args: []` (no shell, no wrapper) and `onFailure: "block"`: a crash, timeout, or exit status other than 0/2 refuses the call (needs Claude Code 2.1.295+). A command is allowed only when the parser read all of it, every simple command matches a catalog row, and no rule hits; everything else is an Ask, which `ask_outcome = "deny"` turns into deny. A config that fails to load denies every call (`docs/shguard-migration-deltas.md` gap #26). |
-| `block-config-edit.sh` | `Edit\|Write` | Block edits to gitleaks config in any project (`.gitleaks.toml`, `.gitleaksignore`, the central `claude-code/gitleaks/` and its `~/.config/gitleaks/` link), package-manager lockfiles, and the guardrail files themselves (this hook, `claude-code/{hooks,lib}/`, the mod's guard modules, shguard `config.toml`, lefthook config in any project, and more; the full list is the script's `case`). Basenames match case-insensitively and a symlinked path is also checked by its resolved target. Requires an absolute, normalized `file_path`; anything else fails closed. Settings files are not on the list: `permissions.ask` in `settings.json` and Claude Code's protected-path check prompt with the diff instead. |
+| (inline) `shguard` | `Bash` | Deny dangerous shell commands per the store copy of `claude-code/shguard/config.toml` and shguard's embedded catalog. Runs `/run/current-system/sw/bin/shguard-hook`, which sets `SHGUARD_CONFIG` to that copy and execs shguard, built from source by `nix-darwin/shguard.nix` at the version of the `shguard` input in `nix-darwin/flake.nix`, with `args: []` (no shell) and `onFailure: "block"`: a crash, timeout, or exit status other than 0/2 refuses the call (needs Claude Code 2.1.295+). A command is allowed only when the parser read all of it, every simple command matches a catalog row, and no rule hits; everything else is an Ask, which `ask_outcome = "deny"` turns into deny. A config that fails to load denies every call (`docs/shguard-migration-deltas.md` gap #26). |
+| `block-config-edit.sh` | `Edit\|Write` | Block edits to gitleaks config in any project (`.gitleaks.toml`, `.gitleaksignore`, the central `claude-code/gitleaks/` and its `~/.config/gitleaks/` link), package-manager lockfiles, and the guardrail files that still run from the repo (`save-transcript.ts`, `claude-code/lib/`, the mod's guard modules, pi's guard extensions, lefthook config in any project, and more; the full list is the script's `case`). Basenames match case-insensitively and a symlinked path is also checked by its resolved target. Requires an absolute, normalized `file_path`; anything else fails closed. Settings files are not on the list: `permissions.ask` in `settings.json` and Claude Code's protected-path check prompt with the diff instead. |
 | `slop-guard.ts` | `Edit\|Write` | Deny prose edits (`.md`/`.mdx`/`.txt`) that newly introduce an em dash or a cliché phrase from `slop-phrases.conf`; only the net-new count vs. the pre-edit text is checked, never the whole file. `SLOP_GUARD_DISABLE=1` disables it. |
 | `agent-browser-guard.ts` | `mcp__agent-browser__.*` | Fail-closed argument guard for the unsandboxed agent-browser MCP: tool allowlist, forbidden launch/state keys, `path`/`output`/`baseline` confined to `/private/tmp/claude-501/`, http(s)/about:blank URLs only. |
 

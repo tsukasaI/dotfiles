@@ -55,8 +55,8 @@ Pi coding agent on API-key billing, kept off Claude Code's subscription.
   `.claude/rules/` into the system prompt (bodies of rules without
   `paths:`, a read-on-demand list for the rest).
   `shguard.ts` runs each model-issued bash command through
-  `shguard` on stdin as the same PreToolUse JSON the Claude Code hook gets
-  (same `~/.config/shguard/config.toml`), with `dangerouslyDisableSandbox:
+  `shguard-hook` on stdin as the same PreToolUse JSON the Claude Code hook
+  gets (same store copy of `config.toml`), with `dangerouslyDisableSandbox:
   true` because pi has no OS sandbox, so shguard's `[sandbox]` relaxation
   never applies to pi; it reads
   `hookSpecificOutput.permissionDecision`, and blocks anything but `allow`
@@ -66,8 +66,8 @@ Pi coding agent on API-key billing, kept off Claude Code's subscription.
   `file-guard.ts` gates read/grep/find/ls by the `Read(...)` rules in
   `claude-code/settings.json` (plus `~/.pi/agent/auth.json`) and write/edit
   by the `Edit(...)` deny and ask rules there (ask blocks, since pi cannot
-  prompt; plus any project's `.claude/settings*.json`) and
-  `claude-code/hooks/block-config-edit.sh`, and also protects pi's own
+  prompt; plus any project's `.claude/settings*.json`) and the store copy
+  of `block-config-edit.sh`, and also protects pi's own
   guards and the files that run unsandboxed (`file-guard.ts`, `shguard.ts`,
   `style-guards.ts`, `settings.json`, `pi-factory`, `Dockerfile.pi`, `.pi`
   extension dirs), so changing those is a manual edit, as on the Claude
@@ -83,7 +83,7 @@ Pi coding agent on API-key billing, kept off Claude Code's subscription.
   quoting ``` stays whole) and `pbcopy`s block n, else the longest.
   `format.ts` runs `fini` after write/edit (Claude Code no longer does;
   it relies on lefthook's `fini --check`) and tells the model when the file changed. `style-guards.ts` runs
-  `claude-code/hooks/slop-guard.ts` on prose writes (fail open) and sets
+  the store copy of `slop-guard.ts` on prose writes (fail open) and sets
   `PI_AGENT=1`, which makes `git/agent-guard` check pi's commits.
   `subagent.ts` runs scout (Haiku) / research / worker (Sonnet) / reviewer
   (Opus; prompt = body of `claude-code/agents/code-reviewer.md`) as child
