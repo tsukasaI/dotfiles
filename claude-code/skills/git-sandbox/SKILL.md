@@ -18,7 +18,8 @@ Patterns that the sandbox or shguard denies by mechanism, not by policy:
   `.gitleaksignore` and `.git/hooks` in every repo under `~`. A sandboxed
   `git switch`, `merge`, `rebase` or `cherry-pick` that has to rewrite one of
   them fails partway; give the user the command, or use the unsandboxed
-  `git pull --rebase origin main` for that case.
+  `git pull --rebase origin main` for that case. Avoid the switch altogether
+  with a worktree (below).
 - A repository initialized during the session stays read-only to sandboxed
   git: `git add` fails creating `.git/index.lock` (Operation not permitted)
   for the rest of the session. After `git init`, hand the first commit to the
@@ -35,6 +36,35 @@ Patterns that the sandbox or shguard denies by mechanism, not by policy:
   token to another host, so `gh pr` commands reach only the cwd's repository.
   Read another repository with a GET `gh api repos/<o>/<r>/...` (`-H` is refused
   too); give the user the command for a write.
+
+## Branch work in a worktree
+
+Outside `dotfiles`/`ops`, work on a branch in a worktree instead of switching
+the main checkout. `.claude/skills`, `.claude/settings*.json`, `.claude/hooks`
+and `.git/hooks` are protected by Claude Code itself (`allowWrite` cannot
+reopen them), so a sandboxed switch to a branch that differs there fails. A
+session's own worktree under `.claude/worktrees/` takes Edit and sandboxed
+`git add`/`commit`, lefthook included.
+
+- Start with `EnterWorktree`. It branches from `origin/<default>` and names
+  the local branch `worktree-<name>`. Name the remote branch at push time:
+  `git push -u origin HEAD:<type>/<slug>`, then
+  `gh pr create --head <type>/<slug>`.
+- Don't `git switch` inside the worktree either: its `.claude/skills` is
+  protected the same way.
+- An existing branch (someone else's PR): `git worktree add` fails in the
+  sandbox, so give the user `git worktree add <path> <branch>` with a path
+  under `.claude/worktrees/`, then enter it with `EnterWorktree` `path`.
+- Cleanup after review-gate approves: run
+  `gh pr merge --squash --delete-branch` from the worktree, confirm
+  `gh pr view --json state` says `MERGED`, then `ExitWorktree` with
+  `action: "remove"` and `discard_changes: true` (a squash merge leaves the
+  branch's commits unmerged by ancestry; pass it only after `MERGED`).
+  Finish with `git pull --rebase origin main` in the main checkout.
+- Unverified: whether `gh pr merge --delete-branch` run inside a worktree
+  fails on its local step (checking out the default branch, which the main
+  checkout holds). The remote merge completes either way; the cleanup
+  above recovers. Replace this line with the observed result.
 
 ## Excluded commands and what shguard allows
 
