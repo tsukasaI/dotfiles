@@ -13,10 +13,10 @@
 	gpgsign = true
 [hook "agent-commit-msg"]
 	event = commit-msg
-	command = sh ~/dotfiles/git/agent-guard commit-msg
+	command = /run/current-system/sw/bin/agent-guard commit-msg
 [hook "agent-pre-commit"]
 	event = pre-commit
-	command = sh ~/dotfiles/git/agent-guard pre-commit
+	command = /run/current-system/sw/bin/agent-guard pre-commit
 [push]
 	autoSetupRemote = true
 [pull]

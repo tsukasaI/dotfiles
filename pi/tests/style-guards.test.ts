@@ -1,5 +1,9 @@
 import { describe, expect, test } from "bun:test";
+import { join } from "node:path";
 import styleGuards, { checkSlop, slopPayload } from "../extensions/style-guards.ts";
+
+// The repo script, not the installed store copy: CI has no /run/current-system.
+const REPO_SLOP_GUARD = ["bun", "--config=/dev/null", join(import.meta.dir, "../../claude-code/hooks/slop-guard.ts")];
 
 describe("slop", () => {
 	test("payload: prose only; edits[] folded into one old/new pair", () => {
@@ -12,9 +16,9 @@ describe("slop", () => {
 	});
 	test("real slop-guard: a new em dash is blocked, an existing one is not", async () => {
 		const added = slopPayload("edit", { edits: [{ oldText: "a b", newText: "a — b" }] }, "/tmp/x.md")!;
-		expect((await checkSlop(added))?.reason).toContain("em dash");
+		expect((await checkSlop(added, undefined, REPO_SLOP_GUARD))?.reason).toContain("em dash");
 		const kept = slopPayload("edit", { edits: [{ oldText: "a — b", newText: "a — c" }] }, "/tmp/x.md")!;
-		expect(await checkSlop(kept)).toBeUndefined();
+		expect(await checkSlop(kept, undefined, REPO_SLOP_GUARD)).toBeUndefined();
 	});
 	test("garbage or no output fails open", async () => {
 		expect(await checkSlop({}, async () => ({ code: 1, stdout: "boom" }))).toBeUndefined();

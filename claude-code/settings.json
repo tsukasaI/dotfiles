@@ -111,7 +111,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "/run/current-system/sw/bin/shguard",
+            "command": "/run/current-system/sw/bin/shguard-hook",
             "args": [],
             "onFailure": "block"
           }
@@ -122,7 +122,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bun --config=/dev/null $HOME/dotfiles/claude-code/hooks/agent-browser-guard.ts || exit 2",
+            "command": "/run/current-system/sw/bin/agent-browser-guard",
+            "args": [],
             "timeout": 10
           }
         ]
@@ -132,12 +133,14 @@
         "hooks": [
           {
             "type": "command",
-            "command": "$HOME/dotfiles/claude-code/hooks/block-config-edit.sh",
+            "command": "/run/current-system/sw/bin/block-config-edit",
+            "args": [],
             "onFailure": "block"
           },
           {
             "type": "command",
-            "command": "bun --config=/dev/null $HOME/dotfiles/claude-code/hooks/slop-guard.ts"
+            "command": "/run/current-system/sw/bin/slop-guard",
+            "args": []
           }
         ]
       }
@@ -237,11 +240,6 @@
         "~/.cache/nix",
         "~/Library/Preferences/.wrangler/logs"
       ],
-      "allowRead": [
-        "~/engineer/cc-memory/.wrangler/state",
-        "~/engineer/staygreen/.wrangler/state",
-        "~/engineer/cc-memory/.wrangler/tmp"
-      ],
       "denyWrite": [
         "~/engineer/ops/scripts/check_career_consistency.py",
         "~/dotfiles/mise",
@@ -308,6 +306,11 @@
         "**/*.pfx",
         "**/*secret*",
         "**/*credential*"
+      ],
+      "allowRead": [
+        "~/engineer/cc-memory/.wrangler/state",
+        "~/engineer/staygreen/.wrangler/state",
+        "~/engineer/cc-memory/.wrangler/tmp"
       ]
     },
     "excludedCommands": [

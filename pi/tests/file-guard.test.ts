@@ -8,6 +8,7 @@ import fileGuard, {
 	checkRead,
 	checkWrite,
 	globToRegex,
+	hookRunner,
 	isPiGuardFile,
 	loadEditBlock,
 	loadReadDeny,
@@ -159,7 +160,9 @@ describe("extension", () => {
 
 describe("real block-config-edit.sh", () => {
 	test("pi's write guard calls the real block-config-edit.sh", async () => {
-		expect((await checkWrite(join(CLAUDE_SETTINGS, "..", "shguard", "config.toml")))?.reason).toContain("GUARDRAIL_PROTECTION");
-		expect(await checkWrite("/tmp/pi-fg-proj/src/a.ts")).toBeUndefined();
+		// The repo script, not the installed store copy: CI has no /run/current-system.
+		const run = hookRunner("bash", [join(CLAUDE_SETTINGS, "..", "hooks", "block-config-edit.sh")]);
+		expect((await checkWrite(join(CLAUDE_SETTINGS, "..", "shguard", "config.toml"), run))?.reason).toContain("GUARDRAIL_PROTECTION");
+		expect(await checkWrite("/tmp/pi-fg-proj/src/a.ts", run)).toBeUndefined();
 	});
 });

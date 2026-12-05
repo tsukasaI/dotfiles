@@ -1,10 +1,9 @@
 import { execFile } from "node:child_process";
-import { dirname, extname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { extname } from "node:path";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { resolveToolPath } from "./file-guard.ts";
 
-const SLOP_GUARD = resolve(dirname(fileURLToPath(import.meta.url)), "../../claude-code/hooks/slop-guard.ts");
+export const SLOP_GUARD = ["/run/current-system/sw/bin/slop-guard"];
 const PROSE = new Set([".md", ".mdx", ".txt"]);
 
 type Block = { block: true; reason: string } | undefined;
@@ -34,8 +33,9 @@ export function slopPayload(toolName: string, input: any, abs: string): object |
 	};
 }
 
-export async function checkSlop(payload: object, run: Exec = exec): Promise<Block> {
-	const { stdout } = await run("bun", ["--config=/dev/null", SLOP_GUARD], { input: JSON.stringify(payload) });
+export async function checkSlop(payload: object, run: Exec = exec, command: string[] = SLOP_GUARD): Promise<Block> {
+	const [cmd, ...args] = command;
+	const { stdout } = await run(cmd, args, { input: JSON.stringify(payload) });
 	try {
 		const out = JSON.parse(stdout)?.hookSpecificOutput;
 		if (out?.permissionDecision === "deny") return { block: true, reason: `slop-guard: ${out.permissionDecisionReason}` };

@@ -25,12 +25,15 @@ export function parseVerdict(stdout: string): Verdict {
 
 export type Runner = (stdin: string) => Promise<{ stdout: string; error?: Error }>;
 
+// Not plain `shguard`: shguard-hook pins SHGUARD_CONFIG to the store copy of config.toml.
+export const SHGUARD_HOOK = "/run/current-system/sw/bin/shguard-hook";
+
 // Hook mode: the payload goes in on stdin and the answer comes back on
 // stdout with exit 0; exit 2 means it could not write one. stdout is parsed
 // either way, and empty stdout blocks.
 const runShguard: Runner = (stdin) =>
 	new Promise((resolve) => {
-		const child = spawn("shguard", [], { stdio: ["pipe", "pipe", "ignore"], timeout: 10_000 });
+		const child = spawn(SHGUARD_HOOK, [], { stdio: ["pipe", "pipe", "ignore"], timeout: 10_000 });
 		let stdout = "";
 		let error: Error | undefined;
 		child.stdout.setEncoding("utf8");

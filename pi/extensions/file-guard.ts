@@ -8,7 +8,8 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 const PI_DIR = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const REPO = resolve(PI_DIR, "..");
 export const CLAUDE_SETTINGS = join(REPO, "claude-code", "settings.json");
-const CONFIG_EDIT_HOOK = join(REPO, "claude-code", "hooks", "block-config-edit.sh");
+// The store copy, not the repo script: the repo is editable, the store changes only on darwin-rebuild switch.
+export const CONFIG_EDIT_HOOK = "/run/current-system/sw/bin/block-config-edit";
 
 const READ_TOOLS = new Set(["read", "grep", "find", "ls"]);
 const WRITE_TOOLS = new Set(["write", "edit"]);
@@ -114,14 +115,18 @@ export function isPiGuardFile(path: string, piDir = PI_DIR): boolean {
 
 export type HookRunner = (filePath: string) => Promise<{ code: number | null; stderr: string }>;
 
-const runConfigEditHook: HookRunner = (filePath) =>
-	new Promise((done) => {
-		const child = execFile("bash", [CONFIG_EDIT_HOOK], { timeout: 10_000 }, (error, _stdout, stderr) => {
-			const code = error ? (typeof (error as any).code === "number" ? (error as any).code : null) : 0;
-			done({ code, stderr: String(stderr ?? "") });
+export const hookRunner =
+	(cmd: string, args: string[] = []): HookRunner =>
+	(filePath) =>
+		new Promise((done) => {
+			const child = execFile(cmd, args, { timeout: 10_000 }, (error, _stdout, stderr) => {
+				const code = error ? (typeof (error as any).code === "number" ? (error as any).code : null) : 0;
+				done({ code, stderr: String(stderr ?? "") });
+			});
+			child.stdin?.end(JSON.stringify({ tool_input: { file_path: filePath } }));
 		});
-		child.stdin?.end(JSON.stringify({ tool_input: { file_path: filePath } }));
-	});
+
+const runConfigEditHook = hookRunner(CONFIG_EDIT_HOOK);
 
 export type Verdict = { block: true; reason: string } | undefined;
 

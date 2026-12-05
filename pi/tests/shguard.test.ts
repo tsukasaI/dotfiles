@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { execFileSync } from "node:child_process";
-import shguard, { checkCommand, parseVerdict } from "../extensions/shguard.ts";
+import { existsSync } from "node:fs";
+import shguard, { SHGUARD_HOOK, checkCommand, parseVerdict } from "../extensions/shguard.ts";
 
 const answer = (permissionDecision?: string, permissionDecisionReason?: string) =>
 	JSON.stringify({ hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision, permissionDecisionReason } });
@@ -82,15 +82,9 @@ describe("extension", () => {
 	});
 });
 
-let hasShguard = true;
-try {
-	execFileSync("shguard", ["--version"]);
-} catch {
-	hasShguard = false;
-}
 // Commands whose decision does not depend on the shguard version or on
 // ask_outcome, so this holds before and after a shguard upgrade.
-test.skipIf(!hasShguard)("real shguard: plain push allowed, force push blocked", async () => {
+test.skipIf(!existsSync(SHGUARD_HOOK))("real shguard: plain push allowed, force push blocked", async () => {
 	expect(await checkCommand("git push origin feat/x")).toEqual({ allow: true });
 	expect((await checkCommand("git push --force origin main")).allow).toBe(false);
 });
