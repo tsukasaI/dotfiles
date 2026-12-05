@@ -3,5 +3,6 @@
     "allow": [
       "mcp__claude_ai_Claude_Docs__read"
     ]
-  }
+  },
+  "claudeMdExcludes": ["**/coding-guidelines/**"]
 }
