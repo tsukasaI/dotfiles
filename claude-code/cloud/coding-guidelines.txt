@@ -4,3 +4,5 @@ languages/rust.md
 languages/typescript.md
 frontend/common.md
 frontend/svelte.md
+patterns/persistence.md
+patterns/tooling.md
