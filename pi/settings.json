@@ -16,7 +16,8 @@
     "~/.claude/skills/diagram-explain",
     "~/.claude/skills/shell-tools",
     "~/.claude/skills/user-handoff",
-    "~/.claude/skills/goal-loop"
+    "~/.claude/skills/goal-loop",
+    "~/.claude/skills/commit-format"
   ],
   "prompts": [
     "~/dotfiles/pi/prompts"
