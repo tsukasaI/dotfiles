@@ -73,6 +73,15 @@ if [[ -d $CODING_GUIDELINES ]]; then
     ln -sfn "$CODING_GUIDELINES/$f" \
       "$DOTFILES/claude-code/rules/coding-guidelines/${f//\//-}"
   done <"$DOTFILES/claude-code/cloud/coding-guidelines.txt"
+  # Outside rules/ so they never auto-load; a project's CLAUDE.md names the path.
+  while read -r f; do
+    if [[ ! -f $CODING_GUIDELINES/$f ]]; then
+      echo "Error: $CODING_GUIDELINES/$f does not exist" >&2
+      exit 1
+    fi
+    mkdir -p "$(dirname ~/.claude/coding-guidelines/"$f")"
+    ln -sfn "$CODING_GUIDELINES/$f" ~/.claude/coding-guidelines/"$f"
+  done <"$DOTFILES/claude-code/cloud/coding-guidelines-ref.txt"
 else
   echo "WARNING: $CODING_GUIDELINES not found; coding-guidelines rules NOT linked." >&2
   echo "Clone tsukasaI/coding-guidelines there (or set CODING_GUIDELINES) and re-run setup.sh." >&2

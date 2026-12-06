@@ -65,6 +65,11 @@ while IFS= read -r path; do
   cg_paths+=("$path")
 done <"$CC/cloud/coding-guidelines.txt"
 ((${#cg_paths[@]} > 0)) || die "empty coding-guidelines list"
+cg_ref_paths=()
+while IFS= read -r path; do
+  [[ -f $stage/cg/$path ]] || die "coding-guidelines lacks $path"
+  cg_ref_paths+=("$path")
+done <"$CC/cloud/coding-guidelines-ref.txt"
 
 mkdir -p "$CLAUDE_DIR" || die "cannot create $CLAUDE_DIR"
 installed=()
@@ -86,6 +91,11 @@ for path in "${cg_paths[@]}"; do
   install -D -m 644 "$stage/cg/$path" "$CLAUDE_DIR/$dest" || die "install $dest"
   installed+=("$dest")
 done
+for path in "${cg_ref_paths[@]}"; do
+  dest=coding-guidelines/$path
+  install -D -m 644 "$stage/cg/$path" "$CLAUDE_DIR/$dest" || die "install $dest"
+  installed+=("$dest")
+done
 { cat "$CC/CLAUDE.md" && echo && cat "$CC/cloud/CLAUDE.cloud.md"; } >"$CLAUDE_DIR/CLAUDE.md.tmp" &&
   mv "$CLAUDE_DIR/CLAUDE.md.tmp" "$CLAUDE_DIR/CLAUDE.md" || die "install CLAUDE.md"
 
@@ -94,7 +104,7 @@ done
 # platform's own skills.
 if [[ -f $STATE ]]; then
   while IFS= read -r old; do
-    [[ $old =~ ^(rules|skills|agents)/[A-Za-z0-9._/-]+$ && /$old/ != */../* ]] || continue
+    [[ $old =~ ^(rules|skills|agents|coding-guidelines)/[A-Za-z0-9._/-]+$ && /$old/ != */../* ]] || continue
     printf '%s\n' "${installed[@]}" | grep -Fxq -- "$old" && continue
     rm -f -- "${CLAUDE_DIR:?}/$old"
     rmdir -p --ignore-fail-on-non-empty -- "$(dirname "$CLAUDE_DIR/$old")" 2>/dev/null

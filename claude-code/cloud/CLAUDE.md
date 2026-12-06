@@ -37,6 +37,9 @@ Verification log: `docs/cloud-sessions.md`.
 - `cloud/coding-guidelines.txt` lists the `tsukasaI/coding-guidelines` files
   installed into `~/.claude/rules/coding-guidelines/` from a clone of its
   `main`; the Mac's `setup.sh` links the same list.
+  `cloud/coding-guidelines-ref.txt` lists the files placed at
+  `~/.claude/coding-guidelines/<path>` instead, outside `rules/` so they
+  never auto-load: a project's CLAUDE.md names that path when it needs one.
 - The tool pins at the top of `cloud/setup.sh` (gitleaks, atlas, cargo-deny,
   cargo-audit) have no Dependabot coverage, so renew them by hand at least
   quarterly and whenever an upstream security release lands: compare each
