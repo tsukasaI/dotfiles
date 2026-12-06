@@ -1,6 +1,6 @@
 ---
 name: review-gate
-description: The code-reviewer gate between `gh pr create` and `gh pr merge` in branch+PR repos: reviewer choice, approval, how findings are settled, and the merge rules. Use right after opening a PR for a non-trivial implementation (same bar as plan mode), and whenever settling a code-reviewer's findings or deciding whether a PR may merge. Not for dotfiles/ops or mechanical changes (config, dependency/SHA bumps, docs, formatting).
+description: The code-reviewer gate between `gh pr create` and `gh pr merge` in branch+PR repos. Use right after opening a PR for a non-trivial implementation, when settling review findings, or deciding whether a PR may merge. Not for dotfiles/ops or mechanical changes.
 ---
 
 # Review gate

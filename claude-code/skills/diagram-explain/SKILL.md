@@ -1,6 +1,6 @@
 ---
 name: diagram-explain
-description: Explains a complex system or mechanism as a self-contained, phone-readable HTML diagram (several views of the same components, optional file:line excerpts verified against a repo). Use when the user asks to 図解して / 構造を説明して / "diagram this" / "explain how X fits together", including system design practice (designing a URL shortener, a chat service, a rate limiter) and walkthroughs of existing code. Not for a single chart of data (use dataviz).
+description: Explains a system or mechanism as a phone-readable HTML diagram, optionally with verified file:line excerpts. Use for 図解して / 構造を説明して / "diagram this", system design practice, and code walkthroughs. Not for a data chart (use dataviz).
 argument-hint: [図解したい対象 (省略時は会話中の直近の話題)]
 allowed-tools: Read, Grep, Glob, Write, Bash, Artifact, Skill
 ---

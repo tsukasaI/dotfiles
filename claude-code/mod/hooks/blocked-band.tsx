@@ -18,10 +18,8 @@ const RULE = /rule `([^`]+)` hit/
 const FIND = /^\s*find(?:\s|$)/
 
 const NOTE =
-  'dotfiles-mod: do not route around the block with an equivalent shell command (`unlink` for ' +
-  '`rm`, piping around it). If a dedicated tool (Read, Grep, Glob, Edit, Write) does the job, use ' +
-  'it; otherwise stop and let the user run it. When you stop, repeat the blocked command verbatim ' +
-  'in a fenced bash code block in your reply: the user copies it from there with /copy.'
+  'dotfiles-mod: do not route around the block; use a file tool, or stop and give the command ' +
+  'verbatim in a fenced bash block for /copy.'
 
 const FIND_NOTE =
   'dotfiles-mod: shguard refuses find because it cannot check its options, not because this ' +
