@@ -59,17 +59,16 @@ done < <(git -C "$CC" ls-files -- AGENTS.md rules skills agents gitleaks/gitleak
 printf '%s\n' "${paths[@]}" | grep -Fxq AGENTS.md || die "the checkout lacks AGENTS.md, which CLAUDE.md imports"
 
 git clone -q --depth 1 "$CG_URL" "$stage/cg" || die "could not clone $CG_URL"
+cg_list=$stage/cg/install/autoload.txt
+[[ -f $cg_list ]] || die "coding-guidelines lacks install/autoload.txt"
 cg_paths=()
-while IFS= read -r path; do
-  [[ -f $stage/cg/$path ]] || die "coding-guidelines lacks $path"
+while IFS= read -r path || [[ -n $path ]]; do
+  [[ $path =~ ^[a-z0-9-]+(/[a-z0-9-]+)*\.md$ ]] || die "bad entry '$path' in coding-guidelines install/autoload.txt"
+  [[ -f $stage/cg/$path && ! -L $stage/cg/$path ]] || die "coding-guidelines lacks $path"
   cg_paths+=("$path")
-done <"$CC/cloud/coding-guidelines.txt"
-((${#cg_paths[@]} > 0)) || die "empty coding-guidelines list"
-cg_ref_paths=()
-while IFS= read -r path; do
-  [[ -f $stage/cg/$path ]] || die "coding-guidelines lacks $path"
-  cg_ref_paths+=("$path")
-done <"$CC/cloud/coding-guidelines-ref.txt"
+done <"$cg_list"
+((${#cg_paths[@]} > 0)) || die "empty coding-guidelines install/autoload.txt"
+rm -rf "$stage/cg/.git" || die "could not drop the coding-guidelines .git"
 
 mkdir -p "$CLAUDE_DIR" || die "cannot create $CLAUDE_DIR"
 installed=()
@@ -86,14 +85,14 @@ for path in "${paths[@]}"; do
       ;;
   esac
 done
+# The whole repo, so every path a guide mentions resolves from one root. It is
+# replaced wholesale each run, so it stays out of the state file.
+rm -rf -- "${CLAUDE_DIR:?}/coding-guidelines" &&
+  cp -R "$stage/cg" "$CLAUDE_DIR/coding-guidelines" || die "install coding-guidelines"
+mkdir -p "$CLAUDE_DIR/rules/coding-guidelines" || die "create rules/coding-guidelines"
 for path in "${cg_paths[@]}"; do
   dest=rules/coding-guidelines/${path//\//-}
-  install -D -m 644 "$stage/cg/$path" "$CLAUDE_DIR/$dest" || die "install $dest"
-  installed+=("$dest")
-done
-for path in "${cg_ref_paths[@]}"; do
-  dest=coding-guidelines/$path
-  install -D -m 644 "$stage/cg/$path" "$CLAUDE_DIR/$dest" || die "install $dest"
+  ln -sfn "$CLAUDE_DIR/coding-guidelines/$path" "$CLAUDE_DIR/$dest" || die "link $dest"
   installed+=("$dest")
 done
 { cat "$CC/CLAUDE.md" && echo && cat "$CC/cloud/CLAUDE.cloud.md"; } >"$CLAUDE_DIR/CLAUDE.md.tmp" &&
@@ -104,7 +103,7 @@ done
 # platform's own skills.
 if [[ -f $STATE ]]; then
   while IFS= read -r old; do
-    [[ $old =~ ^(rules|skills|agents|coding-guidelines)/[A-Za-z0-9._/-]+$ && /$old/ != */../* ]] || continue
+    [[ $old =~ ^(rules|skills|agents)/[A-Za-z0-9._/-]+$ && /$old/ != */../* ]] || continue
     printf '%s\n' "${installed[@]}" | grep -Fxq -- "$old" && continue
     rm -f -- "${CLAUDE_DIR:?}/$old"
     rmdir -p --ignore-fail-on-non-empty -- "$(dirname "$CLAUDE_DIR/$old")" 2>/dev/null

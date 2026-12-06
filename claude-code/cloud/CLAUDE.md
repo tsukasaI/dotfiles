@@ -34,12 +34,12 @@ Verification log: `docs/cloud-sessions.md`.
   `user.name`/`user.email` in `~/.gitconfig` after it runs. Set
   `GIT_AUTHOR_NAME`, `GIT_AUTHOR_EMAIL`, `GIT_COMMITTER_NAME` and
   `GIT_COMMITTER_EMAIL` in the environment's variables instead.
-- `cloud/coding-guidelines.txt` lists the `tsukasaI/coding-guidelines` files
-  installed into `~/.claude/rules/coding-guidelines/` from a clone of its
-  `main`; the Mac's `setup.sh` links the same list.
-  `cloud/coding-guidelines-ref.txt` lists the files placed at
-  `~/.claude/coding-guidelines/<path>` instead, outside `rules/` so they
-  never auto-load: a project's CLAUDE.md names that path when it needs one.
+- `tsukasaI/coding-guidelines` is copied whole, from a clone of its `main`,
+  to `~/.claude/coding-guidelines/` (on the Mac, `setup.sh` links that path
+  to the checkout, which a launchd agent pulls). The guides listed in that
+  repo's `install/autoload.txt` are linked into
+  `~/.claude/rules/coding-guidelines/` and auto-load; a project's CLAUDE.md
+  names any other guide by its `~/.claude/coding-guidelines/` path.
 - The tool pins at the top of `cloud/setup.sh` (gitleaks, atlas, cargo-deny,
   cargo-audit) have no Dependabot coverage, so renew them by hand at least
   quarterly and whenever an upstream security release lands: compare each

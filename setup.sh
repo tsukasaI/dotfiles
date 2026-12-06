@@ -60,28 +60,31 @@ link_with_backup "$DOTFILES/claude-code/CLAUDE.md" ~/.claude/CLAUDE.md
 link_with_backup "$DOTFILES/claude-code/AGENTS.md" ~/.claude/AGENTS.md
 chmod +x "$DOTFILES/claude-code/hooks/"*.sh 2>/dev/null || true
 
-# react.md and solid.md are left out of the list: both use .tsx, so a project
-# imports the one it uses.
 CODING_GUIDELINES=${CODING_GUIDELINES:-$HOME/engineer/coding-guidelines}
 if [[ -d $CODING_GUIDELINES ]]; then
-  mkdir -p "$DOTFILES/claude-code/rules/coding-guidelines"
-  while read -r f; do
-    if [[ ! -f $CODING_GUIDELINES/$f ]]; then
-      echo "Error: $CODING_GUIDELINES/$f does not exist" >&2
+  cg_list=$CODING_GUIDELINES/install/autoload.txt
+  if [[ ! -f $cg_list ]]; then
+    echo "Error: $cg_list does not exist; pull $CODING_GUIDELINES and re-run setup.sh." >&2
+    exit 1
+  fi
+  cg_rules=$DOTFILES/claude-code/rules/coding-guidelines
+  # Rebuilt, not updated in place: a link left for a guide dropped from the
+  # list keeps loading, and a dangling one makes pi skip every global rule.
+  rm -rf "$cg_rules"
+  mkdir -p "$cg_rules"
+  while IFS= read -r f || [[ -n $f ]]; do
+    if [[ ! $f =~ ^[a-z0-9-]+(/[a-z0-9-]+)*\.md$ || ! -f $CODING_GUIDELINES/$f || -L $CODING_GUIDELINES/$f ]]; then
+      echo "Error: bad entry '$f' in $cg_list" >&2
       exit 1
     fi
-    ln -sfn "$CODING_GUIDELINES/$f" \
-      "$DOTFILES/claude-code/rules/coding-guidelines/${f//\//-}"
-  done <"$DOTFILES/claude-code/cloud/coding-guidelines.txt"
-  # Outside rules/ so they never auto-load; a project's CLAUDE.md names the path.
-  while read -r f; do
-    if [[ ! -f $CODING_GUIDELINES/$f ]]; then
-      echo "Error: $CODING_GUIDELINES/$f does not exist" >&2
-      exit 1
-    fi
-    mkdir -p "$(dirname ~/.claude/coding-guidelines/"$f")"
-    ln -sfn "$CODING_GUIDELINES/$f" ~/.claude/coding-guidelines/"$f"
-  done <"$DOTFILES/claude-code/cloud/coding-guidelines-ref.txt"
+    ln -sfn "$CODING_GUIDELINES/$f" "$cg_rules/${f//\//-}"
+  done <"$cg_list"
+  # Before the whole-repo link this was a directory of per-file links, which
+  # `ln -sfn` would link into instead of replacing.
+  if [[ -d ~/.claude/coding-guidelines && ! -L ~/.claude/coding-guidelines ]]; then
+    mv ~/.claude/coding-guidelines ~/.claude/coding-guidelines.backup."$(date +%Y%m%d-%H%M%S)"
+  fi
+  ln -sfn "$CODING_GUIDELINES" ~/.claude/coding-guidelines
 else
   echo "WARNING: $CODING_GUIDELINES not found; coding-guidelines rules NOT linked." >&2
   echo "Clone tsukasaI/coding-guidelines there (or set CODING_GUIDELINES) and re-run setup.sh." >&2

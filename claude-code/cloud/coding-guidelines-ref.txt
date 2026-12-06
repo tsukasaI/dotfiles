@@ -1,2 +1,0 @@
-patterns/http.md
-patterns/codegen.md

@@ -261,6 +261,23 @@
         ''}";
         serviceConfig.RunAtLoad = true;
       };
+      # ~/.claude/coding-guidelines links to this checkout, so a pull is what
+      # makes merged guideline changes reach every repo on this Mac.
+      launchd.user.agents.coding-guidelines-pull = {
+        command = "${pkgs.writeShellScript "coding-guidelines-pull" ''
+          cd /Users/${primaryUser}/engineer/coding-guidelines || exit 0
+          # Only a clean main: never move a branch or touch work in progress.
+          [ "$(${pkgs.git}/bin/git symbolic-ref --short HEAD)" = main ] || exit 0
+          [ -z "$(${pkgs.git}/bin/git status --porcelain)" ] || exit 0
+          # Not origin: its SSH URL needs a key the agent may not reach, and
+          # the repo is public.
+          exec ${pkgs.git}/bin/git pull --ff-only --quiet https://github.com/tsukasaI/coding-guidelines main
+        ''}";
+        serviceConfig = {
+          RunAtLoad = true;
+          StartInterval = 900;
+        };
+      };
       system.primaryUser = primaryUser;
       system.stateVersion = 5;
       nixpkgs.hostPlatform = system;
