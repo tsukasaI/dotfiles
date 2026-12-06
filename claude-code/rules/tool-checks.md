@@ -1,3 +1,11 @@
+---
+# Loaded with tool config files, where option checks happen.
+paths:
+  - "**/*.{toml,json,jsonc,yaml,yml}"
+  - "**/*config*"
+  - "**/.*rc"
+---
+
 # Checking tool behavior
 
 A check proves only the path it runs through. To decide whether a tool

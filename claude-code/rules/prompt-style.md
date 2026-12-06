@@ -1,6 +1,7 @@
 ---
 paths:
   - "**/CLAUDE.md"
+  - "**/AGENTS.md"
   - "**/SKILL.md"
   - "**/rules/*.md"
   - "**/agents/*.md"
@@ -48,3 +49,12 @@ contradictions, and unscoped clusters of unreasoned prohibitions, not length.
 Would deleting this line lose a reason, a script for something fragile, or a
 fact that isn't true elsewhere? If yes, keep it. If it's register, choreography
 for a non-fragile call, or a restated fact, cut it.
+
+## Maintaining AGENTS.md
+- Add a rule when: the agent makes the same mistake twice, a review catches
+  something the agent should have known, or I've typed the same correction twice.
+- Delete or merge a rule when: the agent isn't following it (likely a conflict
+  or too long), or the info is inferable from code.
+- No agent-specific terms in AGENTS.md (tool names, runtime mechanics, model
+  names). Those go in `CLAUDE.md` (Claude Code) or `pi/APPEND_SYSTEM.md` (pi).
+  A rule only one task needs goes in a skill, not an always-loaded file.

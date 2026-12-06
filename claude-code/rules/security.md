@@ -1,3 +1,13 @@
+---
+# Loaded with code, config, CI and container files; idle in prose-only work.
+paths:
+  - "**/*.{ts,tsx,js,jsx,mjs,cjs,go,rs,py,rb,lua,sh,bash,zsh}"
+  - "**/*.{toml,json,jsonc,yaml,yml,nix}"
+  - "**/Dockerfile*"
+  - "**/.github/**"
+  - "**/*config*"
+---
+
 # Security
 
 - Verify external state at decision time, not from memory. Commit SHAs, dependency versions, API responses, and artifact digests must be fetched via the relevant tool (`gh api`, `curl`, `cargo search`) at the moment of use — not recalled.
