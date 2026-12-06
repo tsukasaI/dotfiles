@@ -1,4 +1,5 @@
 principles.md
+comments.md
 languages/go.md
 languages/rust.md
 languages/typescript.md

@@ -85,9 +85,9 @@ describe("global rules", () => {
 		symlinkSync(join(src, "real.md"), join(g, "linked.md"));
 		expect(loadGlobalRules(g).map((r) => r.body)).toEqual(["Linked rule."]);
 	});
-	test("claude-code/rules parses, and comments.md is path-scoped", () => {
+	test("claude-code/rules parses, and code-review.md is path-scoped", () => {
 		const rules = loadGlobalRules(join(import.meta.dir, "../../claude-code/rules"));
-		expect(rules.find((r) => r.file === "~/.claude/rules/comments.md")?.paths).toContain("**/*.ts");
+		expect(rules.find((r) => r.file === "~/.claude/rules/code-review.md")?.paths).toContain("**/*.ts");
 	});
 });
 
