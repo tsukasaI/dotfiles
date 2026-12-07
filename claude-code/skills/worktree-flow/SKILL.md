@@ -24,6 +24,12 @@ git/gh commands below: `git-sandbox` skill.
   then enter it with `EnterWorktree` `path`.
 - Resuming a worktree from an earlier session: `git worktree list`, then
   `EnterWorktree` `path`.
+- A branch cut before `main` changed `lefthook.yaml`: the pre-commit hook
+  runs the worktree's own copy, so the old hook can block every commit
+  (slotfinder #127 kept checking a removed submodule). Merge `main` in
+  before committing. That merge rewrites a protected `lefthook*` file, so
+  give the user `git -C <worktree> merge --no-edit origin/main`; a merge, not
+  a rebase, so no force push is needed, and the squash merge drops it.
 - Never `git switch` inside a worktree either: its `.claude/skills` is
   protected the same way. One worktree per branch.
 
@@ -42,10 +48,10 @@ After review-gate approves:
    `git remote prune origin` to drop tracking refs of deleted remote
    branches.
 
-Unverified: whether step 1 fails on its local step inside a worktree
-(checking out the default branch, which the main checkout holds). The remote
-merge completes either way and steps 2–4 recover. Replace this paragraph
-with the observed result.
+Observed (slotfinder #129, #127, #131): step 1 run inside a worktree
+merges and deletes the remote branch without error. For a worktree entered
+by `path`, gh prints "skipping local delete" for the checked-out branch;
+hand the user the cleanup commands below.
 
 ## What Claude can't remove
 

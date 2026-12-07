@@ -20,6 +20,9 @@ Patterns that the sandbox or shguard denies by mechanism, not by policy:
   them fails partway; give the user the command, or use the unsandboxed
   `git pull --rebase origin main` for that case. Outside `dotfiles`/`ops`,
   avoid the switch altogether with the `worktree-flow` skill.
+  The Write guardrail for these files matches the file name, not the
+  directory: a scratchpad copy named `lefthook.yaml` is refused too. Give a
+  file the user will `cp` into place another name (`issue128-hooks.yaml`).
 - A repository initialized during the session stays read-only to sandboxed
   git: `git add` fails creating `.git/index.lock` (Operation not permitted)
   for the rest of the session. After `git init`, hand the first commit to the
