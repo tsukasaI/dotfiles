@@ -58,17 +58,19 @@ export function treeRows(running: readonly RunEntry[], now: number): Row[] {
   const shown = running.filter(x => isShown(x, now))
   const ids = new Set(shown.map(x => x.id))
   const rows: Row[] = []
-  const walk = (parent: string | undefined, trail: string): void => {
-    const kids = shown.filter(x =>
-      parent === undefined ? x.parentId === undefined || !ids.has(x.parentId) : x.parentId === parent,
-    )
+  const walkChildren = (parent: string, trail: string): void => {
+    const kids = shown.filter(x => x.parentId === parent)
     kids.forEach((entry, i) => {
       const isLast = i === kids.length - 1
-      rows.push({ entry, prefix: parent === undefined ? '' : `${trail}${isLast ? '└─ ' : '├─ '}` })
-      walk(entry.id, parent === undefined ? '' : `${trail}${isLast ? '   ' : '│  '}`)
+      rows.push({ entry, prefix: `${trail}${isLast ? '└─ ' : '├─ '}` })
+      walkChildren(entry.id, `${trail}${isLast ? '   ' : '│  '}`)
     })
   }
-  walk(undefined, '')
+  // Roots: no parent, or a parent that is not shown (an orphan).
+  for (const root of shown.filter(x => x.parentId === undefined || !ids.has(x.parentId))) {
+    rows.push({ entry: root, prefix: '' })
+    walkChildren(root.id, '')
+  }
   return rows
 }
 
@@ -210,16 +212,20 @@ export function registerRunning(on: On): void {
       parentId: e.agentId,
       background: false,
     })
+    const drop = () => observe(() => update($, runs, state => dropRun(state, e.tool_use_id)))
     let ran
     try {
       ran = await next(e)
     } catch (err) {
-      await observe(() => update($, runs, state => dropRun(state, e.tool_use_id)))
+      await drop()
       throw err
     }
-    const taskId = ran.deny === undefined ? backgroundTaskId(ran.result) : undefined
-    if (ran.deny !== undefined) await observe(() => update($, runs, state => dropRun(state, e.tool_use_id)))
-    else if (taskId !== undefined) await observe(() => update($, runs, state => rekeyRun(state, e.tool_use_id, taskId)))
+    if (ran.deny !== undefined) {
+      await drop()
+      return ran
+    }
+    const taskId = backgroundTaskId(ran.result)
+    if (taskId !== undefined) await observe(() => update($, runs, state => rekeyRun(state, e.tool_use_id, taskId)))
     else await settle($, e.tool_use_id, ran.isError === true ? 'failed' : 'ok')
     return ran
   })

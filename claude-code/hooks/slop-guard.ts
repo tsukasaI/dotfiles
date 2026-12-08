@@ -92,6 +92,8 @@ function handlePreToolUse(input: any): void {
   const violations = denyIfViolations(oldText, newText);
   if (violations.length === 0) return;
 
+  // Built inline, as in agent-browser-guard: nix-darwin/claude-guards.nix
+  // copies each guard alone into the store, so they share no helper module.
   console.log(
     JSON.stringify({
       hookSpecificOutput: {

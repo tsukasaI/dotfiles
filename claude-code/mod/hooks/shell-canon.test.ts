@@ -43,6 +43,19 @@ test('leaves the command alone when it assigns HOME or TMPDIR', async () => {
   for (const input of unchanged) expect(canonicalize(input, VARS)).toBe(input)
 })
 
+test('leaves the command alone when it assigns HOME or TMPDIR without =', async () => {
+  const unchanged = [
+    'for HOME in /a; do ls $HOME; done',
+    'select TMPDIR in /a /b; do ls $TMPDIR; done',
+    'read TMPDIR < f; cat $TMPDIR/x',
+    'printf -v HOME %s /x; ls $HOME',
+    'getopts o HOME; ls $HOME',
+    'mapfile -t TMPDIR < f; ls $TMPDIR',
+    'unset HOME; ls $HOME',
+  ]
+  for (const input of unchanged) expect(canonicalize(input, VARS)).toBe(input)
+})
+
 test('skips the rewrite when a value is not shell-safe', async () => {
   expect(canonicalize('ls $HOME', { HOME: '/Users/a b' })).toBe('ls $HOME')
   expect(canonicalize('ls $HOME', { HOME: '/x;rm' })).toBe('ls $HOME')

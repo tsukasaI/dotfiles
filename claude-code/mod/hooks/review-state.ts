@@ -68,7 +68,7 @@ export function registerReviewState(on: On): void {
       // Asked even when the call errored: `--delete-branch` cleanup can fail after the remote merge landed.
       const repos = new Set((await read($, prs)).flatMap(p => prRepo(p) ?? []))
       const open = new Map(await Promise.all([...repos].map(async r => [r, await openPrUrls($, r)] as const)))
-      const n = ran.isError === true ? undefined : mergedNumber(e.command)
+      const n = mergedNumber(e.command)
       await update($, prs, list =>
         list.filter(p => {
           const urls = open.get(prRepo(p) ?? '')

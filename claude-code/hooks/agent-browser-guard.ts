@@ -34,6 +34,9 @@ const SUSPICIOUS_KEY = /path|dir$|directory|file|output|cert|args|profile|socket
 
 const PREFIX = "agent-browser-guard: ";
 
+// isPlainObject and denyJson repeat lib/transcript-parse.ts and slop-guard on
+// purpose: nix-darwin/claude-guards.nix copies this file alone into the store,
+// so an import from ../lib would not resolve there.
 function isPlainObject(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null && !Array.isArray(v);
 }
