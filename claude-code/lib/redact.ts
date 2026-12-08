@@ -76,34 +76,48 @@ export function redactSecrets(text: string): string {
   return out;
 }
 
-const MAX_DEPTH = 1000;
-class TooDeep extends Error {}
+// What a record becomes when it had a hit but is too deep for JSON.stringify
+// (a RangeError near depth 50000 in bun): its content is dropped, not stored raw.
+export const TOO_DEEP = JSON.stringify({ type: "redacted", reason: "too-deep" });
 
-// Throws TooDeep past MAX_DEPTH, well before the native stack limit.
-function redactValue(v: unknown, hit: { changed: boolean }, depth = 0): unknown {
-  if (depth > MAX_DEPTH) throw new TooDeep();
-  if (typeof v === "string") {
-    const r = redactSecrets(v);
-    if (r !== v) hit.changed = true;
-    return r;
-  }
-  if (Array.isArray(v)) return v.map((x) => redactValue(x, hit, depth + 1));
-  if (v !== null && typeof v === "object") {
-    const out: Record<string, unknown> = {};
-    for (const [k, x] of Object.entries(v)) {
-      const rk = redactSecrets(k);
-      if (rk !== k) hit.changed = true;
-      out[rk] = redactValue(x, hit, depth + 1);
+// An explicit stack, not recursion, so depth never reaches the native stack
+// limit. Objects are built with a null prototype: a parsed "__proto__" key
+// stays an own property instead of hitting the Object.prototype setter.
+// Children are pushed in reverse so they are assigned in source order.
+function redactValue(root: unknown, hit: { changed: boolean }): unknown {
+  let result: unknown;
+  const stack: Array<[unknown, (v: unknown) => void]> = [[root, (v) => (result = v)]];
+  while (stack.length > 0) {
+    const [v, set] = stack.pop()!;
+    if (typeof v === "string") {
+      const r = redactSecrets(v);
+      if (r !== v) hit.changed = true;
+      set(r);
+    } else if (Array.isArray(v)) {
+      const out: unknown[] = new Array(v.length);
+      set(out);
+      for (let i = v.length - 1; i >= 0; i--) stack.push([v[i], (x) => (out[i] = x)]);
+    } else if (v !== null && typeof v === "object") {
+      const out: Record<string, unknown> = Object.create(null);
+      set(out);
+      const entries = Object.entries(v);
+      for (let i = entries.length - 1; i >= 0; i--) {
+        const [k, x] = entries[i]!;
+        const rk = redactSecrets(k);
+        if (rk !== k) hit.changed = true;
+        stack.push([x, (y) => (out[rk] = y)]);
+      }
+    } else {
+      set(v);
     }
-    return out;
   }
-  return v;
+  return result;
 }
 
 // Not redactSecrets() on the raw JSONL: each record's strings are redacted
 // after parsing, so a token after a newline or tab is seen as written, not
 // behind a `\n` / `\t` escape. Records with no hit stay byte-for-byte; ones
-// that fail to parse or nest too deep fall back to raw-line redaction.
+// that fail to parse fall back to raw-line redaction.
 export function redactTranscript(jsonl: string): string {
   return jsonl
     .split("\n")
@@ -116,11 +130,12 @@ export function redactTranscript(jsonl: string): string {
         return redactSecrets(line);
       }
       const hit = { changed: false };
+      const redacted = redactValue(parsed, hit);
+      if (!hit.changed) return line;
       try {
-        const redacted = redactValue(parsed, hit);
-        return hit.changed ? JSON.stringify(redacted) : line;
+        return JSON.stringify(redacted);
       } catch {
-        return redactSecrets(line);
+        return TOO_DEEP;
       }
     })
     .join("\n");

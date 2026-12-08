@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { REDACTIONS, redactSecrets, redactTranscript } from "./redact";
+import { REDACTIONS, TOO_DEEP, redactSecrets, redactTranscript } from "./redact";
 
 const a = (n: number) => "a".repeat(n);
 // Fixtures are assembled from fragments so the repo's own secret scanner does
@@ -120,8 +120,8 @@ describe("redactSecrets on JSON-escaped text (malformed-line fallback)", () => {
   for (const [label, sample] of Object.entries(SAMPLES)) {
     for (const esc of ["\\n", "\\t", "\\r"]) {
       test(`${label} after ${esc}`, () => {
+        // JSON.stringify writes the control character as the two-character escape.
         const json = JSON.stringify(`x${esc === "\\n" ? "\n" : esc === "\\t" ? "\t" : "\r"}${sample.token}`);
-        expect(json).toContain(esc);
         expect(redactSecrets(json)).not.toContain(secretOf(label));
       });
     }
@@ -155,6 +155,12 @@ describe("redactTranscript structure", () => {
     );
     expect(out).not.toContain(tok);
     expect(JSON.parse(out).m.c[0].t).toBe("a\n[REDACTED:github-token]");
+  });
+
+  test("a rewritten record keeps key order and a __proto__ key", () => {
+    const line = `{"z":1,"__proto__":{"a":1},"m":[2,3],"t":"ghp_${a(36)}"}`;
+    const out = redactTranscript(line);
+    expect(out).toBe('{"z":1,"__proto__":{"a":1},"m":[2,3],"t":"[REDACTED:github-token]"}');
   });
 
   test("private key spanning real newlines in one string is one redaction", () => {
@@ -196,35 +202,39 @@ describe("redactTranscript structure", () => {
 });
 
 describe("redactTranscript: pathological nesting", () => {
-  test("a line nested far past the depth limit falls back to raw-line redaction", () => {
-    const line =
-      `{"type":"assistant","message":{"content":[{"type":"tool_use","input":` +
-      "[".repeat(50000) +
-      JSON.stringify(`sk-ant-${a(30)}`) +
-      "]".repeat(50000) +
-      "}]}}";
+  // The spaces make re-serialising differ from the raw line, so the two paths are distinguishable.
+  const nested = (depth: number, inner: string) =>
+    `{"type": "assistant", "input": ` + "[".repeat(depth) + inner + "]".repeat(depth) + "}";
+  // Escapes the raw-line path missed (#111): ESC, a newline after Bearer, a tab.
+  const tricky = () =>
+    JSON.stringify([`\x1bsk-ant-${a(30)}`, `Bearer\n${a(30)}`, `\tsk-ant-${a(31)}`]);
+
+  test("a deep record is redacted structurally, escapes included", () => {
+    const line = nested(10000, tricky());
+    const out = redactTranscript(line);
+    expect(out).not.toBe(redactSecrets(line));
+    expect(() => JSON.parse(out)).not.toThrow();
+    expect(out).toContain("[REDACTED:anthropic-key]");
+    expect(out).toContain("[REDACTED:token]");
+    expect(out).not.toContain("sk-ant-");
+    expect(out).not.toContain(a(30));
+  });
+
+  test("a record too deep to re-serialise is replaced, never stored raw", () => {
     let out = "";
     expect(() => {
-      out = redactTranscript(line);
+      out = redactTranscript(nested(50000, tricky()));
     }).not.toThrow();
-    expect(out).toContain("[REDACTED:anthropic-key]");
+    expect(out).toBe(TOO_DEEP);
   });
 
-  const nested = (depth: number) =>
-    `{"type": "assistant", "input": ` +
-    "[".repeat(depth) +
-    JSON.stringify(`sk-ant-${a(30)}`) +
-    "]".repeat(depth) +
-    "}";
-
-  test("nesting past the depth limit but under the native stack limit gets the raw-line fallback", () => {
-    // The spaces make re-serialising differ from the raw line, so the two paths are distinguishable.
-    const line = nested(1500);
-    expect(redactTranscript(line)).toBe(redactSecrets(line));
+  test("a deep record with no hit is kept byte-for-byte", () => {
+    const line = nested(50000, JSON.stringify("nothing secret"));
+    expect(redactTranscript(line) === line).toBe(true);
   });
 
-  test("nesting under the depth limit is still re-serialised structurally", () => {
-    const out = redactTranscript(nested(900));
+  test("nesting at the old depth limit is re-serialised structurally", () => {
+    const out = redactTranscript(nested(1500, JSON.stringify(`sk-ant-${a(30)}`)));
     expect(() => JSON.parse(out)).not.toThrow();
     expect(out).toContain("[REDACTED:anthropic-key]");
     expect(out).not.toContain("sk-ant-");
