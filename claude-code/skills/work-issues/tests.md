@@ -18,6 +18,8 @@ real run; if one fails, stop using the skill and re-plan.
 - After the merge, the worktree can be removed, and by whom (the harness,
   Claude, or a command handed to the user).
 - Two pre-push gates running at once finish in an acceptable time.
+- The run reaches Close without user input (no `/goal` around it): the
+  main loop picks up each implementer's completion and goes on.
 - Whether the main loop can run `Verification` in the implementer's
   worktree before the merge. Today the pre-merge evidence is the
   implementer's output; the main loop re-runs it only on main, at Close.
