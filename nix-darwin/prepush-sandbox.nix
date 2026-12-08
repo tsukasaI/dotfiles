@@ -34,6 +34,14 @@ writeShellApplication {
     # retries=0 alone did not shorten it. Both prefixes: pnpm 11 reads pnpm_config_*.
     export npm_config_fetch_retries=0 npm_config_fetch_timeout=5000
     export pnpm_config_fetch_retries=0 pnpm_config_fetch_timeout=5000
+    # Not left to pnpm 12's auto-pick: its hard-link probe into the store fails
+    # here (the store is read-only, see srt-settings.jq), so it switches to an
+    # empty node_modules/.pnpm-store and refetches every tarball with no network.
+    # An explicit store skips the probe; an up-to-date install then only reads it.
+    store="$HOME/Library/pnpm/store/v11"
+    if [ -z "''${pnpm_config_store_dir:-}" ] && [ -d "$store" ]; then
+      export pnpm_config_store_dir="$store"
+    fi
     debug=()
     [ "''${PREPUSH_SANDBOX_DEBUG:-}" = 1 ] && debug=(--debug)
     status=0
