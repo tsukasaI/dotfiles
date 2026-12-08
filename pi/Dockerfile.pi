@@ -1,10 +1,14 @@
 # The Pi version comes from the host's `pi --version` via `pi-factory --build`,
 # not from this file.
 FROM node:26-bookworm-slim@sha256:5df79989ed685e09f0a98019db4cebfb22fb9df1a53c0161664a011f7ff6b0f1
+# apt packages are not pinned: Debian point releases rotate them out, and
+# Dependabot covers only the digest above.
 RUN apt-get update \
   && apt-get install -y --no-install-recommends bash ca-certificates git ripgrep golang-go \
   && rm -rf /var/lib/apt/lists/*
 ARG PI_VERSION
 RUN test -n "$PI_VERSION" && npm install -g --ignore-scripts "@earendil-works/pi-coding-agent@${PI_VERSION}"
 WORKDIR /workspace
+# Runs as root on purpose: the container is the boundary, and pi-factory
+# mounts the pi-agent-home volume at /root/.pi/agent.
 ENTRYPOINT ["pi"]
