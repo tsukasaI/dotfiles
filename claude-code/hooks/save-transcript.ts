@@ -1,21 +1,12 @@
 #!/usr/bin/env bun
 
-import { Database } from "bun:sqlite";
-import { readFileSync, mkdirSync, realpathSync, chmodSync, statSync, existsSync, writeFileSync } from "fs";
+import type { Database } from "bun:sqlite";
+import { readFileSync, realpathSync } from "fs";
 import { join } from "path";
 import { abbreviateHome } from "../lib/home-path";
+import { logsDbPath, openLogsDb, warnIfLogsDbTooLarge } from "../lib/logs-db";
 import { redactTranscript } from "../lib/redact";
 import { parseTranscript, validateHookInput, type SessionMeta } from "../lib/transcript-parse";
-
-// Computed lazily (not at module scope) so a missing HOME throws inside the
-// top-level try/catch below instead of crashing the process before the
-// fail-safe is installed (both callers below only run inside that try).
-function dbDir(): string {
-  return join(Bun.env.HOME!, ".local", "share", "claude-logs");
-}
-function dbPath(): string {
-  return join(dbDir(), "logs.db");
-}
 
 const SCHEMA = `
   CREATE TABLE IF NOT EXISTS sessions (
@@ -48,50 +39,6 @@ const SCHEMA = `
   CREATE INDEX IF NOT EXISTS idx_session_days_day ON session_days(day);
   CREATE INDEX IF NOT EXISTS idx_sessions_started_at ON sessions(started_at);
 `;
-
-// Warn only, never auto-prune: every row still in logs.db is by definition not
-// yet pushed to Turso, so age-based pruning would destroy the only copy. Rows
-// leave only via the manual push-to-turso.sh.
-const DB_SIZE_WARN_BYTES = 150 * 1024 * 1024;
-
-function warnIfDbTooLarge(): void {
-  try {
-    const DB_PATH = dbPath();
-    const mainSize = statSync(DB_PATH).size;
-    const walPath = `${DB_PATH}-wal`;
-    const walSize = existsSync(walPath) ? statSync(walPath).size : 0;
-    const totalMb = (mainSize + walSize) / 1024 / 1024;
-    if (mainSize + walSize > DB_SIZE_WARN_BYTES) {
-      console.error(
-        `[save-transcript] warning: logs.db is ${totalMb.toFixed(1)}MB (threshold ${(DB_SIZE_WARN_BYTES / 1024 / 1024).toFixed(0)}MB) — run push-to-turso.sh by hand to archive and compact`,
-      );
-    }
-  } catch {
-    // best-effort; never fail the hook over a size check
-  }
-}
-
-function openDb(): Database {
-  const DB_DIR = dbDir();
-  const DB_PATH = dbPath();
-  mkdirSync(DB_DIR, { recursive: true, mode: 0o700 });
-  // Pre-create at 0o600 with "wx": Database's own create follows the umask
-  // (commonly 0o644), leaving logs.db readable until the chmodSync below. "wx"
-  // is race-free; EEXIST from a concurrent create is benign.
-  if (!existsSync(DB_PATH)) {
-    try {
-      writeFileSync(DB_PATH, "", { mode: 0o600, flag: "wx" });
-    } catch (e: unknown) {
-      if ((e as NodeJS.ErrnoException)?.code !== "EEXIST") throw e;
-    }
-  }
-  const db = new Database(DB_PATH, { create: true });
-  chmodSync(DB_PATH, 0o600);
-  db.exec("PRAGMA journal_mode=WAL");
-  db.exec("PRAGMA busy_timeout=5000");
-  db.exec(SCHEMA);
-  return db;
-}
 
 // Redact the HOME prefix here: project_dir may be pushed to a shared store
 // (push-to-turso.sh). Prefix only, not a /Users/<name>-old sibling: this is a
@@ -155,6 +102,8 @@ function saveSessionDays(
   }
 }
 
+// HOME is read inside this try (not at module scope), so a missing HOME is
+// logged by the fail-safe below instead of crashing the hook.
 try {
   const checked = validateHookInput(await Bun.stdin.json());
   if (!checked.ok) {
@@ -172,14 +121,15 @@ try {
   const meta = parseTranscript(lines);
 
   const endReason = input.reason ?? input.hookEventName;
-  const db = openDb();
+  const dbPath = logsDbPath(Bun.env.HOME!);
+  const db = openLogsDb(dbPath, SCHEMA);
   db.transaction(() => {
     saveSession(db, input.sessionId, redactHome(input.cwd), endReason, meta);
     saveTranscript(db, input.sessionId, redactTranscript(transcript));
     saveSessionDays(db, input.sessionId, meta.dayCounts);
   })();
   db.close();
-  warnIfDbTooLarge();
+  warnIfLogsDbTooLarge(dbPath, "save-transcript");
 } catch (err) {
   console.error(`[save-transcript] failed: ${err instanceof Error ? err.message : err}`);
   process.exit(0);

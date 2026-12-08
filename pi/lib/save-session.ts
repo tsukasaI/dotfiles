@@ -1,8 +1,8 @@
 #!/usr/bin/env bun
-import { Database } from "bun:sqlite";
-import { chmodSync, existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { readFileSync, realpathSync } from "node:fs";
+import { join } from "node:path";
 import { abbreviateHome } from "../../claude-code/lib/home-path.ts";
+import { logsDbPath, openLogsDb, warnIfLogsDbTooLarge } from "../../claude-code/lib/logs-db.ts";
 import { redactTranscript } from "../../claude-code/lib/redact.ts";
 import { localDay } from "../../claude-code/lib/transcript-parse.ts";
 
@@ -118,31 +118,13 @@ const SCHEMA = `
 `;
 
 export function defaultDbPath(home: string): string {
-	return process.env.PI_SESSION_LOG_DB ?? join(home, ".local", "share", "claude-logs", "logs.db");
-}
-
-function openDb(path: string): Database {
-	mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
-	// Not left to Database's create: it follows the umask, so the file would briefly be group/world-readable.
-	if (!existsSync(path)) {
-		try {
-			writeFileSync(path, "", { mode: 0o600, flag: "wx" });
-		} catch (e) {
-			if ((e as NodeJS.ErrnoException).code !== "EEXIST") throw e;
-		}
-	}
-	const db = new Database(path, { create: true });
-	chmodSync(path, 0o600);
-	db.exec("PRAGMA journal_mode=WAL");
-	db.exec("PRAGMA busy_timeout=5000");
-	db.exec(SCHEMA);
-	return db;
+	return process.env.PI_SESSION_LOG_DB ?? logsDbPath(home);
 }
 
 export function saveSession(dbPath: string, transcript: string, endReason: string, home: string): PiSessionMeta | undefined {
 	const meta = parseSession(transcript.split("\n").filter((l) => l.trim()));
 	if (!meta.sessionId) return undefined;
-	const db = openDb(dbPath);
+	const db = openLogsDb(dbPath, SCHEMA);
 	try {
 		db.transaction(() => {
 			db.prepare(
@@ -180,6 +162,7 @@ export function saveSession(dbPath: string, transcript: string, endReason: strin
 	} finally {
 		db.close();
 	}
+	warnIfLogsDbTooLarge(dbPath, "save-session");
 	return meta;
 }
 
