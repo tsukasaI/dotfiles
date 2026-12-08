@@ -1,3 +1,6 @@
 {
-  "claudeMdExcludes": ["**/coding-guidelines/**"]
+  "claudeMdExcludes": [
+    "**/coding-guidelines/**",
+    "/Users/inouetsukasa/dotfiles/claude-code/CLAUDE.md"
+  ]
 }

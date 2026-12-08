@@ -93,7 +93,9 @@
       "Read(~/.pgpass)",
       "Read(~/.config/gcloud/**)",
       "Read(~/.gnupg/private-keys-v1.d/**)",
-      "Read(~/.gnupg/openpgp-revocs.d/**)"
+      "Read(~/.gnupg/openpgp-revocs.d/**)",
+      "Read(~/.claude/projects/**/*.jsonl)",
+      "Read(~/.local/share/claude-logs/**)"
     ],
     "ask": [
       "Edit(~/dotfiles/nix-darwin/**)",
