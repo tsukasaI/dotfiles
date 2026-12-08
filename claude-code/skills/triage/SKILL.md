@@ -86,6 +86,9 @@ For each issue, read the code it concerns (Read/Grep/Glob) and determine:
   never a merged PR's commit layout or any "in a separate/dedicated
   commit" requirement, which no turn can fix once merged and which loops
   the goal to its turn cap (shguard #1291).
+  Write an absence check as `rg -n <pattern> <path>` expecting no output,
+  not `! rg -q ...`: shguard refuses the `!` reserved word, so the whole
+  command could not be run as written (fini #344, #342).
 - **Constraint candidates**: something that must not change for this issue
   specifically, with the command whose output would show a violation
   (e.g. "exported signatures in `pkg/api` unchanged, shown via `git diff
