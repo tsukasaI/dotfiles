@@ -176,7 +176,6 @@
         casks = [
           "ghostty"
           "wezterm"
-          "orbstack"
           "karabiner-elements"
           "session-manager-plugin"
           "font-plemol-jp-nf"
