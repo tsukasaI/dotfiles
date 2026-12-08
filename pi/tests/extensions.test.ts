@@ -5,7 +5,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import gitCheckpoint, { createCheckpoint } from "../extensions/git-checkpoint.ts";
-import usageLog, { costTotals, readMonth, summarize, toRecord } from "../extensions/usage-log.ts";
+import usageLog, { costTotals, monthFile, readMonth, summarize, toRecord } from "../extensions/usage-log.ts";
 
 const sh = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
 
@@ -183,7 +183,7 @@ describe("usage-log", () => {
 		const recs = readMonth(new Date());
 		expect(recs).toHaveLength(2);
 		expect(recs[1]).toMatchObject({ sessionId: "sess-A", cwd: "/work", turnIndex: 1, model: "claude-haiku-5-5", input: 1000, toolCost: 0.005 });
-		const file = readFileSync(join(dir, `${recs[0].ts.slice(0, 7)}.jsonl`), "utf8");
+		const file = readFileSync(monthFile(new Date()), "utf8");
 		expect(file.trim().split("\n")).toHaveLength(2);
 
 		await commands.get("usage").handler("", ctx);
@@ -195,7 +195,7 @@ describe("usage-log", () => {
 	});
 
 	test("a torn line does not hide other records", () => {
-		const f = join(dir, `${new Date().toISOString().slice(0, 7)}.jsonl`);
+		const f = monthFile(new Date());
 		writeFileSync(f, `${readFileSync(f, "utf8")}{"broken\n`);
 		expect(readMonth(new Date())).toHaveLength(2);
 	});
@@ -217,6 +217,11 @@ describe("usage-log month is the UTC month", () => {
 	});
 
 	const rec = (ts: string, total: number) => JSON.stringify({ ts, cost: { total }, toolCost: 0 });
+
+	test("the file is named by the local month, not the UTC month", () => {
+		// 2026-12-01 05:00 JST is still November in UTC.
+		expect(monthFile(new Date("2026-11-30T20:00:00.000Z"))).toBe(join(dir, "2026-12.jsonl"));
+	});
 
 	test("spans two local-month files and keeps today local", () => {
 		// Files are named by JST month; UTC October ends at 2026-11-01 09:00 JST.

@@ -43,7 +43,7 @@ function localDate(d: Date): string {
 	return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 
-function monthFile(d: Date): string {
+export function monthFile(d: Date): string {
 	return join(logDir(), `${localDate(d).slice(0, 7)}.jsonl`);
 }
 
