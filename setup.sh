@@ -42,6 +42,8 @@ link_with_backup "$DOTFILES/git/gitconfig-oss" ~/.config/git/gitconfig-oss
 # relying on this symlink instead.
 mkdir -p ~/.config/shguard
 link_with_backup "$DOTFILES/claude-code/shguard/config.toml" ~/.config/shguard/config.toml
+# decision_log in that config; the log holds raw command lines.
+mkdir -p ~/.local/state/shguard && chmod 700 ~/.local/state/shguard
 # The --config path every repo's lefthook passes to gitleaks; cloud/setup.sh
 # installs the same file at the same path.
 mkdir -p ~/.config/gitleaks

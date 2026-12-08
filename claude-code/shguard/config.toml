@@ -1,6 +1,9 @@
 # Not "ask": an unresolved Ask stalls an autonomous session, and Ask is not a
 # reliable control under bypassPermissions.
 ask_outcome = "deny"
+# Every evaluated command line lands here, secrets typed into one included:
+# setup.sh makes the directory 0700, and the monthly review trims it to 60 days.
+decision_log = "/Users/inouetsukasa/.local/state/shguard/decisions.jsonl"
 
 # No operand and no option: `shguard init` writes a config and `shguard check`
 # reads arbitrary files.
