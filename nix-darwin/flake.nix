@@ -28,21 +28,6 @@
     let
     configuration = { pkgs, lib, ... }:
     let
-      # No observed effect: nvim-treesitter compiles its own parsers on first
-      # use with the Xcode CLT toolchain (issue #27).
-      treesitterParsers = pkgs.vimPlugins.nvim-treesitter.withPlugins (p: with p; [
-        rust toml go gomod gowork gosum
-      ]);
-      neovimWithParsers = pkgs.symlinkJoin {
-        name = "neovim-with-parsers";
-        paths = [ pkgs.neovim ];
-        nativeBuildInputs = [ pkgs.makeWrapper ];
-        postBuild = ''
-          wrapProgram $out/bin/nvim \
-            --add-flags '--cmd "set rtp^=${treesitterParsers}"'
-        '';
-      };
-
       trackpadGestures = {
         TrackpadCornerSecondaryClick = 0;
         TrackpadHandResting = 1;
@@ -105,7 +90,7 @@
 
         gnupg
 
-        neovimWithParsers
+        neovim
         git
         lazygit
         gitleaks

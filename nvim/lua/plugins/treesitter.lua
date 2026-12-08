@@ -24,7 +24,7 @@ return {
   },
   {
     'nvim-treesitter/nvim-treesitter-textobjects',
-    branch = 'main', -- nixpkgs の nvim-treesitter (main 書き直し版) と整合
+    branch = 'main',
     event = 'BufReadPost',
     config = function()
       require('nvim-treesitter-textobjects').setup({
