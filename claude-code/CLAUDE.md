@@ -1,7 +1,7 @@
 @AGENTS.md
 
 # Claude Code
-- Ask open questions with `AskUserQuestion`, batched into one call. A plan that needs approval goes through plan mode.
+- Ask open questions with `AskUserQuestion`, batched into one call, with options to choose from. Each question states which task it is about, the current situation, what I need to decide, and your recommended option with its reason. A plan that needs approval goes through plan mode.
 - Bash runs in a sandbox. Load the `git-sandbox` skill before git/gh writes (branch, commit, push, PR, issue, `gh api`) and when one fails. When shguard refuses `find`, use `fd` with a path relative to the cwd, or the Glob tool. A blocked Edit/Write still needs presenting.
 - Read a large file with `offset`/`limit`, or Grep for the lines first. Don't re-read a file you already read this session unless it changed.
 - When a subtask is committed and the next one doesn't need this session's intermediate details, suggest in one line: `/handover`, then `/clear` and paste the block. Long sessions, not startup, are where context use peaks (most past 200k).
