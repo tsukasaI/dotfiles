@@ -95,7 +95,20 @@
       "Read(~/.gnupg/private-keys-v1.d/**)",
       "Read(~/.gnupg/openpgp-revocs.d/**)",
       "Read(~/.claude/projects/**/*.jsonl)",
-      "Read(~/.local/share/claude-logs/**)"
+      "Read(~/.local/share/claude-logs/**)",
+      "Read(~/.claude.json)",
+      "Read(~/.claude/.claude.json)",
+      "Read(~/.claude/history.jsonl)",
+      "Read(~/.claude/backups/**)",
+      "Read(~/.claude/paste-cache/**)",
+      "Read(~/.claude/sessions/**)",
+      "Read(~/.claude/ssh/**)",
+      "Read(~/.zsh_history)",
+      "Read(~/.bash_history)",
+      "Read(~/.pi/agent/auth.json)",
+      "Read(**/kubeconfig)",
+      "Read(**/.netrc)",
+      "Read(**/.pgpass)"
     ],
     "ask": [
       "Edit(~/dotfiles/nix-darwin/**)",
