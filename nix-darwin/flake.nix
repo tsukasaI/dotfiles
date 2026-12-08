@@ -159,7 +159,6 @@
           { name = "libsql/sqld"; trusted = true; }  # sqld (turso CLI dependency)
           { name = "ariga/tap"; trusted = true; }
           { name = "charmbracelet/tap"; trusted = true; }
-          { name = "abue-ammar/tinycast"; trusted = true; }
         ];
 
         brews = [
@@ -180,7 +179,7 @@
           "session-manager-plugin"
           "font-plemol-jp-nf"
           "font-blex-mono-nerd-font"
-          "abue-ammar/tinycast/tinycast"
+          "tinycast"
           "raycast"  # not redundant with tinycast: fallback launcher; removing it zaps its settings
         ];
       };
