@@ -533,6 +533,7 @@ opt = [
 id = "dotfiles-file-rm"
 key = ["rm"]
 outcome = "block"
+reason = "Deletion is user-run: print the exact rm command in a fenced bash block and stop."
 
 # Not URL prefixes too: the catalog already asks URL and absolute-path
 # remotes, and misses only the scp form (`git@host:path`) and `.`.
@@ -544,30 +545,35 @@ targets = [
   { pat = ".", kind = "exact" },
 ]
 outcome = "block"
+reason = "Push only to the named remote origin; give the user any other push command."
 
 [[rule]]
 id = "dotfiles-git-reset-discard-worktree"
 key = ["git", "reset"]
 opts = [["--hard", "--merge", "--keep"]]
 outcome = "block"
+reason = "This discards work for good; unstage with git reset -- <path>, or give the user the command."
 
 [[rule]]
 id = "dotfiles-git-worktree-remove-force"
 key = ["git", "worktree", "remove"]
 opts = [["-f", "--force"]]
 outcome = "block"
+reason = "Forced removal can lose uncommitted work; give the user the command (see the worktree-flow skill)."
 
 [[rule]]
 id = "dotfiles-git-tag-delete"
 key = ["git", "tag"]
 opts = [["-d", "--delete"]]
 outcome = "block"
+reason = "Tag deletion is user-run: give the user the exact command."
 
 [[rule]]
 id = "dotfiles-git-fetch-url-remote"
 key = ["git", "fetch"]
 targets = [{ pat = "git@", kind = "prefix" }]
 outcome = "block"
+reason = "Fetch from the named remote origin, not a URL."
 
 [[rule]]
 id = "dotfiles-git-pull-url-remote"
@@ -582,6 +588,7 @@ targets = [
   { pat = "git@", kind = "prefix" },
 ]
 outcome = "block"
+reason = "Pull from the named remote origin (git pull --rebase origin main), not a URL."
 
 [[rule]]
 id = "dotfiles-rename-protected-ancestor-git-mv"
@@ -591,6 +598,7 @@ targets = [
   { pat = ".git", kind = "under" },
 ]
 outcome = "block"
+reason = "Moving .claude or .git paths bypasses their write protection; give the user the command."
 
 # Not an allowlist of /private/tmp: a rule cannot say "only under", so every
 # other root entry is listed (a new root directory needs root on macOS).
@@ -628,6 +636,7 @@ targets = [
   { pat = ".env", kind = "prefix" },
 ]
 outcome = "block"
+reason = "gh uploads this file outside the sandbox: write it under /private/tmp/claude-501 or the repository and pass that path."
 # One operand and only --get, so this row reads a value: a second operand,
 # --add, --unset, --file, --global, -e and --list all fall outside it. The
 # operand takes "path" so dotfiles-git-config-subcommand can see it.
@@ -679,6 +688,7 @@ targets = [
   { pat = "list", kind = "exact" },
 ]
 outcome = "block"
+reason = "Read one key with git config --get <key>; editing or listing the config is user-run."
 [[row]]
 key = ["git", "cherry"]
 source = "https://git-scm.com/docs/git-cherry"
