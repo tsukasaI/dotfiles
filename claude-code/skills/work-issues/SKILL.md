@@ -68,6 +68,12 @@ spec, written out by the main loop:
   never merges;
 - the stuck rule: when `Verification` fails the same way 3 times in a row,
   stop and return the failing output.
+- the blocked rule: when a push, an install or `Verification` is refused
+  by a hook or the sandbox, commit, write the PR body to the scratchpad,
+  and return the exact commands instead of retrying or bypassing. The main
+  loop then hands the user one command block per worktree (repo setup
+  steps first, e.g. cc-memory's `.claude/rules/worktree-setup.md`), not
+  one request per failure.
 
 ## Main loop, per PR
 
