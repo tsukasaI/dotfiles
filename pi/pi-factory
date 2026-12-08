@@ -31,6 +31,24 @@ if [[ "${1:-}" == "--container" ]]; then
   # Before the Keychain read: a stale image must fail without touching the key.
   container image inspect "$IMAGE:$version" >/dev/null 2>&1 \
     || die "image $IMAGE:$version not found; run: pi-factory --build"
+  container volume inspect pi-agent-home >/dev/null 2>&1 \
+    || container volume create pi-agent-home >/dev/null
+  # The volume is pi's agent dir in the container, so a /login there writes
+  # auth.json where the host check below cannot see it. Judged inside the
+  # container (the image has no jq) and reported only as an exit code, so the
+  # credential never reaches this terminal. Only absence passes; unreadable,
+  # unparseable or a failed run counts as non-empty.
+  container run --rm -v pi-agent-home:/a --entrypoint node "$IMAGE:$version" -e '
+    const fs = require("fs");
+    let st;
+    try { st = fs.lstatSync("/a/auth.json"); } catch (e) { process.exit(e.code === "ENOENT" ? 0 : 1); }
+    if (!st.isFile()) process.exit(1);
+    try {
+      const v = JSON.parse(fs.readFileSync("/a/auth.json", "utf8"));
+      process.exit(v !== null && typeof v === "object" && !Array.isArray(v) && Object.keys(v).length === 0 ? 0 : 1);
+    } catch { process.exit(1); }
+  ' >/dev/null 2>&1 \
+    || die "the pi-agent-home volume holds a stored credential (or could not be checked); run /logout inside the container so the factory key is used"
   mode=container
 else
   mode=host
@@ -56,8 +74,6 @@ unset key
 export PI_TELEMETRY=0 PI_SKIP_VERSION_CHECK=1
 
 if [[ "$mode" == container ]]; then
-  container volume inspect pi-agent-home >/dev/null 2>&1 \
-    || container volume create pi-agent-home >/dev/null
   model_args=(--model "$DEFAULT_MODEL")
   for arg in "$@"; do
     [[ "$arg" == --model || "$arg" == --model=* ]] && model_args=()
