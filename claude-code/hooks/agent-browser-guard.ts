@@ -8,12 +8,14 @@ import { dirname, resolve } from "path";
 const TOOL_PREFIX = "mcp__agent-browser__agent_browser_";
 const ALLOWED_ROOT = "/private/tmp/claude-501";
 
+// No eval: page script can navigate or fetch any URL, which the http(s)/about:blank
+// check on URL arguments never sees.
 const ALLOWED_TOOLS = new Set([
   "open", "snapshot", "click", "fill", "type", "press", "check", "uncheck", "select", "scroll",
   "wait_ms", "wait_for_selector", "wait_for_text", "wait_for_load",
   "get_text", "get_url", "get_title", "read", "back", "forward", "reload", "close",
   "tab_new", "tab_list", "tab_switch", "tab_close",
-  "screenshot", "console", "errors", "network_requests", "network_request", "eval",
+  "screenshot", "console", "errors", "network_requests", "network_request",
   "highlight", "diff_snapshot", "diff_screenshot", "diff_url", "vitals", "a11y",
   "tools_profiles",
 ]);

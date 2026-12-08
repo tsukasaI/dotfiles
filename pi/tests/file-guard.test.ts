@@ -57,6 +57,16 @@ describe("read deny rules", () => {
 		expect(matchesAny("/Users/me/.pi/agent/auth.json", real)).toBe(true);
 		expect(matchesAny("/Users/me/dotfiles/README.md", real)).toBe(false);
 	});
+	test("auth.json is denied where PI_CODING_AGENT_DIR puts it", () => {
+		const prev = process.env.PI_CODING_AGENT_DIR;
+		process.env.PI_CODING_AGENT_DIR = "/x/agent";
+		try {
+			expect(matchesAny("/x/agent/auth.json", loadReadDeny(CLAUDE_SETTINGS, HOME))).toBe(true);
+		} finally {
+			if (prev === undefined) delete process.env.PI_CODING_AGENT_DIR;
+			else process.env.PI_CODING_AGENT_DIR = prev;
+		}
+	});
 	test("a missing or ruleless settings file fails closed", () => {
 		expect(() => loadReadDeny("/nonexistent/settings.json")).toThrow();
 		const v = checkRead("/w/README.md", new Error("boom"));
@@ -95,6 +105,11 @@ describe("pi guard files", () => {
 		expect(isPiGuardFile("/proj/.pi/extensions/x.ts", "/r/pi")).toBe(true);
 		expect(isPiGuardFile("/r/pi/extensions/statusline.ts", "/r/pi")).toBe(false);
 		expect(isPiGuardFile("/r/pi/AGENTS.md", "/r/pi")).toBe(false);
+	});
+	test("a PI_CODING_AGENT_DIR agent dir is protected too", () => {
+		expect(isPiGuardFile("/x/agent/settings.json", "/r/pi", "/x/agent")).toBe(true);
+		expect(isPiGuardFile("/x/agent/extensions/a.ts", "/r/pi", "/x/agent")).toBe(true);
+		expect(isPiGuardFile("/x/agent/usage/2026-12.jsonl", "/r/pi", "/x/agent")).toBe(false);
 	});
 });
 

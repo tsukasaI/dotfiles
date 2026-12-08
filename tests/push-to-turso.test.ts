@@ -1,0 +1,81 @@
+import { Database } from "bun:sqlite";
+import { afterAll, describe, expect, test } from "bun:test";
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+const SCRIPT = join(import.meta.dir, "..", "claude-code", "scripts", "push-to-turso.sh");
+const root = mkdtempSync(join(tmpdir(), "push-to-turso-"));
+afterAll(() => rmSync(root, { recursive: true, force: true }));
+
+// Stands in for `turso db shell <db>`: runs stdin against a local sqlite file, so the push,
+// the schema probe and the count gate all execute for real. With RESAVE_ID set, the first
+// push batch also re-saves that session in the live DB, as a SessionEnd hook would after
+// the snapshot.
+const FAKE_TURSO = `#!/bin/bash
+in="$(cat)"
+if [ -n "\${RESAVE_ID:-}" ] && [[ "$in" == *"INSERT INTO sessions"* ]]; then
+  sqlite3 "$LOCAL_DB" "UPDATE sessions SET ended_at='2026-12-09T00:00:00Z' WHERE session_id='$RESAVE_ID';"
+fi
+printf '%s\\n' "$in" | sqlite3 "$REMOTE_DB"
+`;
+
+const SCHEMA = `
+  CREATE TABLE sessions (session_id TEXT PRIMARY KEY, project_dir TEXT, git_branch TEXT, model TEXT, claude_version TEXT,
+    started_at TEXT, ended_at TEXT, end_reason TEXT, input_tokens INTEGER DEFAULT 0, output_tokens INTEGER DEFAULT 0,
+    num_user_messages INTEGER DEFAULT 0, num_assistant_messages INTEGER DEFAULT 0);
+  CREATE TABLE transcript_raw (session_id TEXT PRIMARY KEY, transcript_jsonl TEXT, size_bytes INTEGER);
+  CREATE TABLE session_days (session_id TEXT, day TEXT, message_count INTEGER DEFAULT 0, PRIMARY KEY (session_id, day));
+`;
+
+function setup(name: string) {
+	const home = join(root, name);
+	const bin = join(home, "bin");
+	const local = join(home, ".local", "share", "claude-logs", "logs.db");
+	mkdirSync(bin, { recursive: true });
+	mkdirSync(join(home, ".local", "share", "claude-logs"), { recursive: true });
+	writeFileSync(join(bin, "turso"), FAKE_TURSO);
+	chmodSync(join(bin, "turso"), 0o755);
+	const db = new Database(local);
+	db.exec(SCHEMA);
+	for (const id of ["a", "b"]) {
+		db.query("INSERT INTO sessions (session_id, ended_at) VALUES (?, '2026-12-08T00:00:00Z')").run(id);
+		db.query("INSERT INTO transcript_raw VALUES (?, '{}', 2)").run(id);
+		db.query("INSERT INTO session_days VALUES (?, '2026-12-08', 1)").run(id);
+	}
+	db.close();
+	const run = (args: string[], env: Record<string, string> = {}) =>
+		Bun.spawnSync(["bash", SCRIPT, ...args], {
+			// TMPDIR: the script's mktemp -t lands next to the test's own files.
+			env: { ...process.env, TMPDIR: root, HOME: home, PATH: `${bin}:${process.env.PATH}`, LOCAL_DB: local, REMOTE_DB: join(home, "remote.db"), ...env },
+		});
+	const ids = (path: string, table = "sessions") => {
+		const d = new Database(path, { readonly: true });
+		const rows = d.query(`SELECT session_id FROM ${table} ORDER BY session_id`).all().map((r: any) => r.session_id);
+		d.close();
+		return rows;
+	};
+	return { run, ids, local, remote: join(home, "remote.db") };
+}
+
+// The script itself needs the sqlite3 CLI; a runner without it cannot run this.
+describe.skipIf(!Bun.which("sqlite3"))("push-to-turso.sh", () => {
+	test("a session re-saved after the snapshot stays local; the rest are pushed and deleted", () => {
+		const s = setup("resave");
+		const out = s.run([], { RESAVE_ID: "b" });
+		expect(out.stderr.toString()).toBe("");
+		expect(out.exitCode).toBe(0);
+		expect(s.ids(s.remote)).toEqual(["a", "b"]);
+		expect(s.ids(s.local)).toEqual(["b"]);
+		expect(s.ids(s.local, "transcript_raw")).toEqual(["b"]);
+		expect(out.stdout.toString()).toContain("VACUUM は省略");
+	});
+
+	test("--vacuum runs VACUUM after the delete", () => {
+		const s = setup("vacuum");
+		const out = s.run(["--vacuum"]);
+		expect(out.exitCode).toBe(0);
+		expect(out.stdout.toString()).toContain("VACUUM (reclaiming space)");
+		expect(s.ids(s.local)).toEqual([]);
+	});
+});

@@ -168,6 +168,14 @@ describe("advisor", () => {
 		expect(declined.seen.call).toBeUndefined();
 	});
 
+	test("the confirmation shows the whole brief, however long", async () => {
+		const [tool] = registered((pi) => adv.default(pi));
+		const long = { ...params, background: `${"b".repeat(5000)}END` };
+		const { ctx, seen } = ctxWith({ hasUI: true, confirm: false });
+		await expect(tool.execute("id", long, undefined, undefined, ctx)).rejects.toThrow("declined");
+		expect(seen.confirm.msg).toEndWith(adv.formatBrief(long));
+	});
+
 	test("approved: sends only the brief to Fable and returns its advice with usage", async () => {
 		const usage = { input: 500, output: 800, cacheRead: 0, cacheWrite: 0, totalTokens: 1300, cost: { total: 0.045 } };
 		const { ctx, seen } = ctxWith({ hasUI: true, confirm: true, reply: { stopReason: "stop", content: [{ type: "text", text: "Do A." }], usage } });

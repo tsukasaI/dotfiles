@@ -24,8 +24,10 @@ export function openLogsDb(path: string, schema: string): Database {
   }
   const db = new Database(path, { create: true });
   chmodSync(path, 0o600);
-  db.exec("PRAGMA journal_mode=WAL");
+  // busy_timeout first: switching to WAL needs a lock, and without the timeout
+  // a concurrent writer makes that switch fail at once.
   db.exec("PRAGMA busy_timeout=5000");
+  db.exec("PRAGMA journal_mode=WAL");
   db.exec(schema);
   return db;
 }
@@ -44,7 +46,7 @@ export function warnIfLogsDbTooLarge(path: string, tag: string): void {
     if (mainSize + walSize > DB_SIZE_WARN_BYTES) {
       const totalMb = (mainSize + walSize) / 1024 / 1024;
       console.error(
-        `[${tag}] warning: logs.db is ${totalMb.toFixed(1)}MB (threshold ${(DB_SIZE_WARN_BYTES / 1024 / 1024).toFixed(0)}MB); run push-to-turso.sh by hand to archive and compact`,
+        `[${tag}] warning: logs.db is ${totalMb.toFixed(1)}MB (threshold ${(DB_SIZE_WARN_BYTES / 1024 / 1024).toFixed(0)}MB); run push-to-turso.sh --vacuum by hand, with no session open, to archive and compact`,
       );
     }
   } catch {

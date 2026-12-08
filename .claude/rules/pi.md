@@ -12,7 +12,8 @@ Pi coding agent on API-key billing, kept off Claude Code's subscription.
 - `--build` builds `pi-sandbox:<host pi --version>` from `Dockerfile.pi`
   (the host's nixpkgs Pi is the only version source).
 - `--container` runs that tag under apple/container (Homebrew `container`),
-  mounting only `$PWD`, and refuses if the tag is missing.
+  mounting only the resolved `$PWD` (refused when it is `/`, `$HOME` or
+  above it), and refuses if the tag is missing.
 - `settings.json` → `~/.pi/agent/settings.json`. It points pi at
   `extensions/` and `prompts/` here and at skills read directly from
   `~/.claude/skills/` (`ja-lint`, `handover`, `grill`, `review-gate`,
@@ -93,6 +94,9 @@ Pi coding agent on API-key billing, kept off Claude Code's subscription.
   child from registering these tools, logging usage (the parent counts it
   as `toolCost`), running goal, and taking checkpoints (the parent
   checkpoints on the `subagent` call). Children time out after 30 min.
+  scout and research keep bash (git log/diff, test runs); "read-only" is a
+  prompt rule, and the real limit on their bash is the shguard and
+  file-guard extensions every child loads, the same as the parent's.
   `session-log.ts` starts `lib/save-session.ts` (bun, detached) on
   `session_shutdown`; it writes the redacted session to `pi_sessions` /
   `pi_transcript_raw` / `pi_session_days` in Claude Code's

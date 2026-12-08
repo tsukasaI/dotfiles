@@ -1,7 +1,7 @@
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
-import { homedir } from "node:os";
 import { join } from "node:path";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { piAgentDir } from "../lib/agent-dir.ts";
 
 interface Tokens {
 	input: number;
@@ -34,8 +34,7 @@ export interface UsageRecord {
 
 export function logDir(): string {
 	if (process.env.PI_USAGE_LOG_DIR) return process.env.PI_USAGE_LOG_DIR;
-	const agentDir = process.env.PI_CODING_AGENT_DIR || join(homedir(), ".pi", "agent");
-	return join(agentDir, "usage");
+	return join(piAgentDir(), "usage");
 }
 
 function localDate(d: Date): string {

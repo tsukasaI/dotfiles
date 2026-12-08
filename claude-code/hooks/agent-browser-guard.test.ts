@@ -84,7 +84,7 @@ describe("denies", () => {
   test("file: in other string field", () =>
     expect(decide(call("click", { selector: "  FILE:///etc/passwd" }))).toContain("file:"));
   test("file: nested in array", () => expect(decide(call("click", { x: ["file:///a"] }))).not.toBeNull());
-  test.each(["upload", "download", "pdf", "batch", "connect", "plugin_run", "install", "clipboard_read", "set_viewport", "chat", "future_tool"])(
+  test.each(["eval", "upload", "download", "pdf", "batch", "connect", "plugin_run", "install", "clipboard_read", "set_viewport", "chat", "future_tool"])(
     "tool %s",
     (tool) => expect(decide(call(tool, {}))).toContain("not allowlisted"),
   );

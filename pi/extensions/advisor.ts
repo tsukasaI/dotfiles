@@ -68,9 +68,10 @@ export default function advisor(pi: ExtensionAPI) {
 			const brief = formatBrief(params as Brief);
 			if (!ctx.hasUI) throw new Error("consult_advisor: needs the user's confirmation, which requires the interactive UI");
 			const est = estimateCost(brief, (model as any).cost);
+			// The whole brief, not a preview: the user approves exactly what leaves the machine.
 			const ok = await ctx.ui.confirm(
 				`Consult ${ADVISOR_MODEL}?`,
-				`Estimated: input ~$${est.input.toFixed(3)}, output up to $${est.outputCap.toFixed(2)} (cap ${MAX_OUTPUT_TOKENS} tokens)\n\n${brief.slice(0, 3000)}${brief.length > 3000 ? "\n…" : ""}`,
+				`Estimated: input ~$${est.input.toFixed(3)}, output up to $${est.outputCap.toFixed(2)} (cap ${MAX_OUTPUT_TOKENS} tokens)\n\n${brief}`,
 			);
 			if (!ok) throw new Error("consult_advisor: the user declined this consultation; continue without it or ask the user");
 

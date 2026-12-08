@@ -13,6 +13,10 @@ export interface AgentSpec {
 	prompt: string;
 }
 
+// bash stays on the read-only agents: they need git log/diff and test runs. The
+// prompt rule is not the boundary; the child loads the same shguard and
+// file-guard extensions as the parent, so a bash write is held to the same
+// limits the main agent has.
 const READ_ONLY = ["read", "grep", "find", "ls", "bash"];
 const READ_ONLY_RULE =
 	"You are read-only: never create, edit, or delete files, and use bash only for commands that do not change anything (git log/diff/show/status, ls, rg, cat-like reads, running read-only checks).";

@@ -26,6 +26,14 @@ fi
 
 if [[ "${1:-}" == "--container" ]]; then
   shift
+  # The workspace is mounted read-write, so $HOME, / or anything above $HOME would
+  # hand the container the whole home directory. Resolved first, so a symlink to
+  # one of them is refused too.
+  workspace="$(realpath "$PWD")" || die "cannot resolve the current directory"
+  home_real="$(realpath "$HOME")" || die "cannot resolve \$HOME"
+  if [[ "$workspace" == / || "$home_real/" == "$workspace/"* ]]; then
+    die "refusing to mount $workspace (it is /, \$HOME or above it); cd into a project directory"
+  fi
   command -v container >/dev/null || die "container not found (apple/container; run darwin-rebuild switch)"
   version="$(host_pi_version)"
   # Before the Keychain read: a stale image must fail without touching the key.
@@ -57,7 +65,8 @@ fi
 # Not just "env wins": Pi prefers a stored auth.json credential over
 # ANTHROPIC_API_KEY, so a stray /login would silently move billing off the
 # factory key. Not a bare existence check: Pi recreates an empty {} on every
-# start. Unparseable counts as non-empty.
+# start. Unparseable counts as non-empty. `:-` treats an empty
+# PI_CODING_AGENT_DIR as unset, the rule pi/lib/agent-dir.ts follows.
 auth_json="${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}/auth.json"
 if [[ -e "$auth_json" ]] && ! jq -e 'type == "object" and length == 0' "$auth_json" >/dev/null 2>&1; then
   die "$auth_json holds a stored credential; remove it (/logout) so the factory key is used"
@@ -84,7 +93,7 @@ if [[ "$mode" == container ]]; then
   # ${a[@]+...}: /bin/bash 3.2 treats an empty array as unbound under set -u.
   exec container run --rm -i ${tty_args[@]+"${tty_args[@]}"} \
     -e ANTHROPIC_API_KEY -e PI_TELEMETRY -e PI_SKIP_VERSION_CHECK \
-    -v "$PWD:/workspace" \
+    -v "$workspace:/workspace" \
     -v pi-agent-home:/root/.pi/agent \
     "$IMAGE:$version" ${model_args[@]+"${model_args[@]}"} "$@"
 fi

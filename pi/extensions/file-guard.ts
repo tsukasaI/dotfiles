@@ -4,6 +4,7 @@ import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { piAgentDir } from "../lib/agent-dir.ts";
 
 const PI_DIR = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const REPO = resolve(PI_DIR, "..");
@@ -13,10 +14,9 @@ export const CONFIG_EDIT_HOOK = "/run/current-system/sw/bin/block-config-edit";
 
 const READ_TOOLS = new Set(["read", "grep", "find", "ls"]);
 const WRITE_TOOLS = new Set(["write", "edit"]);
-const EXTRA_READ_DENY = ["~/.pi/agent/auth.json"];
 // Claude Code prompts on these as protected paths without a rule in settings.json.
 const EXTRA_EDIT_BLOCK = ["**/.claude/settings.json", "**/.claude/settings.local.json"];
-const UNICODE_SPACES = /[\u00A0\u2000-\u200A\u202F\u205F\u3000]/g;
+const UNICODE_SPACES = /[  -   　]/g;
 
 // Not path.resolve alone: pi's file tools also expand ~ and strip a leading @ before touching the path.
 export function resolveToolPath(p: string, cwd: string, home = homedir()): string {
@@ -84,12 +84,13 @@ function ruleGlobs(lists: unknown[], tool: string): string[] {
 		});
 }
 
+// pi's auth.json follows PI_CODING_AGENT_DIR, so its deny rule does too.
 export function loadReadDeny(settingsPath = CLAUDE_SETTINGS, home = homedir()): RegExp[] {
 	const deny = JSON.parse(readFileSync(settingsPath, "utf8"))?.permissions?.deny;
 	if (!Array.isArray(deny)) throw new Error("permissions.deny is not a list");
 	const globs = ruleGlobs([deny], "Read");
 	if (globs.length === 0) throw new Error("no Read(...) rules in permissions.deny");
-	return [...globs, ...EXTRA_READ_DENY].map((g) => globToRegex(g, home));
+	return [...globs, join(piAgentDir(home), "auth.json")].map((g) => globToRegex(g, home));
 }
 
 // ask blocks too: pi cannot prompt, the same reason shguard.ts treats ask as block.
@@ -106,10 +107,13 @@ export function matchesAny(path: string, rules: RegExp[]): boolean {
 	}
 }
 
-export function isPiGuardFile(path: string, piDir = PI_DIR): boolean {
+// The agent dir by its PI_CODING_AGENT_DIR location as well as by the usual .pi/agent shape.
+export function isPiGuardFile(path: string, piDir = PI_DIR, agentDir = piAgentDir()): boolean {
 	const lower = path.toLowerCase();
 	const own = ["extensions/file-guard.ts", "extensions/shguard.ts", "extensions/style-guards.ts", "settings.json", "pi-factory", "Dockerfile.pi"].map((f) => join(piDir, f).toLowerCase());
 	if (own.includes(lower)) return true;
+	const agent = agentDir.toLowerCase();
+	if (lower === join(agent, "settings.json") || lower === join(agent, "extensions") || lower.startsWith(join(agent, "extensions") + "/")) return true;
 	return /\/\.pi\/(agent\/)?(settings\.json$|extensions(\/|$))/.test(lower);
 }
 

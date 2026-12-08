@@ -94,7 +94,12 @@ export function parseVerdict(text: string): { met: boolean; reason: string } | u
 export function restoreState(branch: readonly any[]): GoalState | undefined {
 	for (let i = branch.length - 1; i >= 0; i--) {
 		const e = branch[i];
-		if (e?.type === "custom" && e.customType === GOAL_ENTRY && e.data?.condition) return e.data as GoalState;
+		if (e?.type === "custom" && e.customType === GOAL_ENTRY && e.data?.condition) {
+			const s = e.data as GoalState;
+			// A goal still active in the file was cut off by an exit; resuming it would judge
+			// unrelated new prompts against the old condition.
+			return s.active ? { ...s, active: false, result: "stopped", evalUsage: undefined } : s;
+		}
 	}
 	return undefined;
 }

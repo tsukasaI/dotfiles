@@ -16,11 +16,13 @@ BATCH_BYTES="${TURSO_PUSH_BATCH_BYTES:-52428800}"
 
 KEEP_LOCAL=0
 FULL=0
+VACUUM=0
 for arg in "$@"; do
   case "$arg" in
     --keep-local) KEEP_LOCAL=1 ;;
     --full) FULL=1 ;;
-    *) echo "未知の引数: $arg (使えるのは --keep-local, --full)" >&2; exit 2 ;;
+    --vacuum) VACUUM=1 ;;
+    *) echo "未知の引数: $arg (使えるのは --keep-local, --full, --vacuum)" >&2; exit 2 ;;
   esac
 done
 
@@ -29,10 +31,14 @@ command -v sqlite3 >/dev/null 2>&1 || { echo "sqlite3 が見つかりません�
 [ -f "$DB" ] || { echo "ローカルDBがありません: $DB" >&2; exit 1; }
 sqlite3 "$DB" "CREATE TABLE IF NOT EXISTS push_state (session_id TEXT PRIMARY KEY, ended_at TEXT, size_bytes INTEGER);"
 
-SNAP="$(mktemp -t claude-logs-snap.XXXXXX)"
-PUSH_SQL="$(mktemp -t claude-logs-push.XXXXXX)"
-CANDIDATES="$(mktemp -t claude-logs-cand.XXXXXX)"
-trap 'rm -f "$SNAP" "$SNAP-wal" "$SNAP-shm" "$PUSH_SQL" "$CANDIDATES"' EXIT
+# Not `mktemp -t`: macOS resolves it to the per-user /var/folders dir even when TMPDIR
+# points elsewhere, which a sandboxed run (the regression test) cannot write.
+TMP="${TMPDIR:-/tmp}"
+SNAP="$(mktemp "$TMP/claude-logs-snap.XXXXXX")"
+PUSH_SQL="$(mktemp "$TMP/claude-logs-push.XXXXXX")"
+CANDIDATES="$(mktemp "$TMP/claude-logs-cand.XXXXXX")"
+GATE_SQL="$(mktemp "$TMP/claude-logs-gate.XXXXXX")"
+trap 'rm -f "$SNAP" "$SNAP-wal" "$SNAP-shm" "$PUSH_SQL" "$CANDIDATES" "$GATE_SQL"' EXIT
 sqlite3 "$DB" ".backup '$SNAP'"
 
 echo "Local DB: $DB"
@@ -149,15 +155,25 @@ echo "送信コマンド成功。"
 
 # Counts this snapshot's rows in Turso, not Turso's total: a total passes on an incremental
 # drain (Turso keeps all history) and would allow deleting rows that never arrived.
+# The IDs travel on stdin, not argv: thousands of them overflow the argument limit. One
+# statement with a VALUES list, not a TEMP table filled by earlier statements: `turso db
+# shell` autocommits each statement, and the gate must not depend on the table surviving.
+# The (NULL, NULL) row keeps VALUES non-empty; NULL never matches IN.
 scoped_count_sql() {
-  local ids
-  ids="$(sqlite3 "$SNAP" "SELECT group_concat(quote(session_id)) FROM (SELECT DISTINCT session_id FROM $1);")"
-  echo "(SELECT count(*) FROM $1 WHERE session_id IN (${ids:-NULL}))"
+  echo "(SELECT count(*) FROM $1 WHERE session_id IN (SELECT session_id FROM ids WHERE tbl = '$1'))"
 }
+gate_values="$(sqlite3 "$SNAP" "SELECT group_concat(',(' || quote(tbl) || ',' || quote(session_id) || ')', '') FROM (
+  SELECT 'sessions' AS tbl, session_id FROM sessions
+  UNION SELECT 'transcript_raw', session_id FROM transcript_raw
+  UNION SELECT 'session_days', session_id FROM session_days);")"
+{
+  printf 'WITH ids(tbl, session_id) AS (VALUES (NULL, NULL)%s)\n' "$gate_values"
+  printf "SELECT 'gate=' || %s || '/' || %s || '/' || %s AS result;\n" \
+    "$(scoped_count_sql sessions)" "$(scoped_count_sql transcript_raw)" "$(scoped_count_sql session_days)"
+} > "$GATE_SQL"
 
 echo "--- snapshot-scoped confirmation (local snapshot vs Turso) ---"
-gate_sql="SELECT 'gate=' || $(scoped_count_sql sessions) || '/' || $(scoped_count_sql transcript_raw) || '/' || $(scoped_count_sql session_days) AS result;"
-gate_out="$(turso db shell "$TURSO_DB" "$gate_sql" 2>/dev/null | grep -oE 'gate=[0-9]+/[0-9]+/[0-9]+' || true)"
+gate_out="$(turso db shell "$TURSO_DB" < "$GATE_SQL" 2>/dev/null | grep -oE 'gate=[0-9]+/[0-9]+/[0-9]+' || true)"
 remote_counts=()
 if [ -n "$gate_out" ]; then
   IFS='/' read -r -a remote_counts <<< "${gate_out#gate=}"
@@ -217,8 +233,14 @@ COMMIT;
 DETACH snap;
 SQL
 
-echo "VACUUM (reclaiming space)..."
-sqlite3 "$DB" "VACUUM;"
+# Opt-in: VACUUM holds the write lock for its whole run, and a SessionEnd hook that
+# waits past its 5s busy_timeout loses that session's save.
+if [ "$VACUUM" -eq 1 ]; then
+  echo "VACUUM (reclaiming space)..."
+  sqlite3 "$DB" "VACUUM;"
+else
+  echo "VACUUM は省略（領域を回収するには、セッションを閉じてから --vacuum で実行）。"
+fi
 
 echo "--- remaining local rows (added or re-saved after snapshot, if any) ---"
 for t in "${TABLES[@]}"; do

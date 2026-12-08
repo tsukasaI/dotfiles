@@ -135,12 +135,13 @@ describe("goal loop", () => {
 		expect(h.appended.at(-1).data).toMatchObject({ active: false, result: "stopped" });
 	});
 
-	test("state is restored from the branch on session_start", async () => {
+	test("an active goal restored on session_start comes back stopped", async () => {
 		const h = harness(verdict(false));
 		h.appended.push({ type: "custom", customType: "goal", data: { condition: "c", maxTurns: 3, turns: 2, active: true } });
 		await h.handlers.session_start({}, h.ctx);
-		const res = await h.settle();
-		expect(res.entries[0].data).toMatchObject({ result: "limit", turns: 3 });
+		expect(await h.settle()).toBeUndefined();
+		await h.commands.goal.handler("", h.ctx);
+		expect(h.notes.at(-1)).toStartWith("goal stopped by /goal stop (2/3)");
 	});
 
 	test("children do not register /goal", () => {

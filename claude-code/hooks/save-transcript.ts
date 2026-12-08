@@ -112,7 +112,9 @@ try {
   }
   const input = checked.value;
 
-  const claudeDir = join(Bun.env.HOME!, ".claude");
+  // Both sides resolved: with ~/.claude a symlink, the resolved transcript path
+  // never starts with the unresolved dir and every save is skipped silently.
+  const claudeDir = realpathSync(join(Bun.env.HOME!, ".claude"));
   const resolved = realpathSync(input.transcriptPath);
   if (!resolved.startsWith(claudeDir + "/")) process.exit(0);
 
