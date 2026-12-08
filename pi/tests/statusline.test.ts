@@ -3,7 +3,8 @@ import { describe, expect, mock, test } from "bun:test";
 import { piTuiFake } from "./pi-tui-fake.ts";
 
 mock.module("@earendil-works/pi-tui", () => piTuiFake);
-const { renderLines, sessionTotals, abbreviateHome, parseRateLimit, segmentTheme } = await import("../extensions/statusline.ts");
+const { renderLines, sessionTotals, parseRateLimit, segmentTheme } = await import("../extensions/statusline.ts");
+const { abbreviateHome } = await import("../../claude-code/lib/home-path.ts");
 
 const theme = {
 	paint: (role: string, text: string) => `[${role}]${text}`,
@@ -32,6 +33,10 @@ describe("statusline", () => {
 		expect(abbreviateHome("/home/u/dotfiles", "/home/u")).toBe("~/dotfiles");
 		expect(abbreviateHome("/home/u", "/home/u")).toBe("~");
 		expect(abbreviateHome("/home/user2/x", "/home/u")).toBe("/home/user2/x");
+	});
+
+	test("an empty home abbreviates nothing", () => {
+		expect(abbreviateHome("/home/u/dotfiles", "")).toBe("/home/u/dotfiles");
 	});
 
 	test("cwd stands out; the rest alternates two quiet shades", () => {

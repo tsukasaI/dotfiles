@@ -1,6 +1,7 @@
 import { homedir } from "node:os";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { colorToRgb, mixColors, truncateToWidth } from "@earendil-works/pi-tui";
+import { abbreviateHome } from "../../claude-code/lib/home-path.ts";
 import { GOAL_ENTRY } from "./goal.ts";
 import { costTotals } from "./usage-log.ts";
 
@@ -110,10 +111,6 @@ export function parseRateLimit(headers: Record<string, string>): RateLimit | und
 
 const k = (n: number) => (n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}M` : n >= 1000 ? `${(n / 1000).toFixed(1)}k` : `${n}`);
 
-export function abbreviateHome(path: string, home = homedir()): string {
-	return path === home || path.startsWith(`${home}/`) ? `~${path.slice(home.length)}` : path;
-}
-
 function levelRole(pct: number): Role | undefined {
 	return pct >= 90 ? "crit" : pct >= 70 ? "warn" : undefined;
 }
@@ -128,7 +125,7 @@ function alternate(segments: { role?: Role; text: string }[]): Segment[] {
 }
 
 export function renderLines(d: StatusData, theme: SegmentTheme, width: number): string[] {
-	const row1: { role?: Role; text: string }[] = [{ role: "cwd", text: `» ${abbreviateHome(d.cwd)}` }];
+	const row1: { role?: Role; text: string }[] = [{ role: "cwd", text: `» ${abbreviateHome(d.cwd, homedir())}` }];
 	if (d.branch) row1.push({ text: `⎇ ${d.branch}` });
 	if (d.model) row1.push({ text: `◇ ${d.model}` });
 	row1.push({ text: `↯ ${d.thinking}` });

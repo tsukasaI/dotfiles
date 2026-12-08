@@ -140,8 +140,14 @@ async function reconcile($: EngineInterface): Promise<void> {
 }
 
 async function ensureTicker($: EngineInterface): Promise<void> {
-  if (await read($, ticking)) return
-  await update($, ticking, () => true)
+  // Check and set in one update: a read followed by a write let two concurrent
+  // calls both see false and start two timers.
+  let started = false
+  await update($, ticking, isTicking => {
+    started = !isTicking
+    return true
+  })
+  if (!started) return
   const timer = $.clock.every(TICK_MS, async () => {
     await reconcile($)
     if ((await read($, runs)).running.length === 0) {

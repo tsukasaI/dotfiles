@@ -168,6 +168,27 @@ test('a foreground Agent result ends the agent', async ($, on) => {
   expect(texts).not.toContain('● code-reviewer · review')
 })
 
+test('two Bash calls started together share one ticker', async ($, on) => {
+  mock.env(on, { HOME: '/Users/me' })
+  let lists = 0
+  on('agent.list', () => {
+    lists++
+    return { value: [] }
+  })
+  on('ui.open', () => ({ value: { isPlaced: true } }))
+  const clock = mock.clock(on, { now: T0 })
+  on('tool.call', { tool: 'Bash' }, async () => {
+    await clock.sleep(5_000)
+    return { result: { stdout: '', stderr: '', interrupted: false } }
+  })
+
+  const calls = [$.tool.call({ tool: 'Bash', command: 'sleep 5 # a' }), $.tool.call({ tool: 'Bash', command: 'sleep 5 # b' })]
+  await clock.advance(3_000)
+  expect(lists).toBe(3)
+  await clock.advance(2_000)
+  await Promise.all(calls)
+})
+
 test('a denied Bash is not recorded', async ($, on) => {
   stubEngine(on)
   on('tool.call', { tool: 'Bash' }, () => ({ deny: 'blocked' }))

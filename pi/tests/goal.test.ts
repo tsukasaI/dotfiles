@@ -120,6 +120,21 @@ describe("goal loop", () => {
 		expect(await h.settle()).toBeUndefined();
 	});
 
+	test("/goal stop during the evaluation wins over a not-met verdict", async () => {
+		let release!: () => void;
+		const gate = new Promise<void>((r) => (release = r));
+		const h = harness(async () => {
+			await gate;
+			return { verdict: { met: false, reason: "r" }, reply };
+		});
+		await h.commands.goal.handler("x", h.ctx);
+		const settling = h.settle();
+		await h.commands.goal.handler("stop", h.ctx);
+		release();
+		expect(await settling).toBeUndefined();
+		expect(h.appended.at(-1).data).toMatchObject({ active: false, result: "stopped" });
+	});
+
 	test("state is restored from the branch on session_start", async () => {
 		const h = harness(verdict(false));
 		h.appended.push({ type: "custom", customType: "goal", data: { condition: "c", maxTurns: 3, turns: 2, active: true } });

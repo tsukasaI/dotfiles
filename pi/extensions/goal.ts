@@ -170,6 +170,8 @@ export default function goal(pi: ExtensionAPI, evaluate: Evaluate = evaluateWith
 				// usage-log reports its own write failures; a lost record must not end the goal.
 			}
 		}
+		// A /goal stop (or a new /goal) that arrived during the evaluation wins over its verdict.
+		if (!state?.active) return;
 		if (!res.verdict) return finish("eval-failed", res.error ?? "no verdict", usage);
 		if (res.verdict.met) return finish("met", res.verdict.reason, usage);
 		if (turns >= state.maxTurns) return finish("limit", res.verdict.reason, usage);

@@ -2,6 +2,7 @@ import { homedir } from "node:os";
 import type { ExtensionAPI, Theme, ToolRenderers } from "@earendil-works/pi-coding-agent";
 import { keyHint } from "@earendil-works/pi-coding-agent";
 import { Box, Container, Text } from "@earendil-works/pi-tui";
+import { abbreviateHome } from "../../claude-code/lib/home-path.ts";
 
 type Renderers = Required<Pick<ToolRenderers, "renderCall" | "renderResult">> & ToolRenderers;
 
@@ -23,8 +24,7 @@ export function diffStats(diff: string): { added: number; removed: number } {
 export function displayPath(path: string, cwd: string, home = homedir()): string {
 	const under = (root: string) => root !== "" && (path === root || path.startsWith(`${root}/`));
 	if (under(cwd)) return path === cwd ? "." : path.slice(cwd.length + 1);
-	if (under(home)) return `~${path.slice(home.length)}`;
-	return path;
+	return abbreviateHome(path, home);
 }
 
 export function lineCount(content: string): number {
