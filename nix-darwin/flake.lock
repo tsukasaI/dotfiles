@@ -29,11 +29,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796631067,
-        "narHash": "sha256-ly12uhCj4NehEw8TJmwWxK5shXPc5Ri2q+Lt3G8NetI=",
+        "lastModified": 1796774829,
+        "narHash": "sha256-sIO6xyx+txUZ5ays0b+joDtbQROU9hOJk64NKPI4mFY=",
         "owner": "tsukasaI",
         "repo": "fini",
-        "rev": "bd6e965349e462187c092725f3c79ead35376e7e",
+        "rev": "088e63abae291bb844511bdf5c88874742abdbb1",
         "type": "github"
       },
       "original": {
@@ -164,17 +164,34 @@
     },
     "nixpkgs": {
       "locked": {
-        "lastModified": 1796307004,
-        "narHash": "sha256-sIqF3AGEo0BfrfsKxVQ5jdtEAwMInffjfJ5QCdL83lw=",
+        "lastModified": 1796459985,
+        "narHash": "sha256-AZFmkgxVzf8pAhn1IBXYyU2NJbHI5o0zg+6ptEIfHbA=",
         "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "9166c1c574e359658c018c4a8a852ded7e553a18",
+        "rev": "81aaf405385a4a2b475fa9983647adf5e057f87b",
         "type": "github"
       },
       "original": {
         "owner": "NixOS",
         "ref": "nixpkgs-unstable",
         "repo": "nixpkgs",
+        "type": "github"
+      }
+    },
+    "pstack": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1796810156,
+        "narHash": "sha256-UYo9cETKzYPg41ummUTK5icyvRokIXbJbc9aj0O0WmE=",
+        "owner": "cursor",
+        "repo": "plugins",
+        "rev": "e8c120c934bfba4e95da2644a9fa573181c92bff",
+        "type": "github"
+      },
+      "original": {
+        "owner": "cursor",
+        "repo": "plugins",
+        "rev": "e8c120c934bfba4e95da2644a9fa573181c92bff",
         "type": "github"
       }
     },
@@ -185,6 +202,7 @@
         "herdr": "herdr",
         "nix-darwin": "nix-darwin",
         "nixpkgs": "nixpkgs",
+        "pstack": "pstack",
         "shguard": "shguard"
       }
     },

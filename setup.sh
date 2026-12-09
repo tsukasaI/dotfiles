@@ -92,6 +92,48 @@ else
   echo "Clone tsukasaI/coding-guidelines there (or set CODING_GUIDELINES) and re-run setup.sh." >&2
 fi
 
+# pstack skills (docs/pstack-adoption.md): darwin-rebuild switch installs the
+# listed ones at $PSTACK_SKILLS. claude-code/skills/ also holds this repo's own
+# skills, so only links into $PSTACK_SKILLS are removed and rebuilt; a skill
+# dropped from the list loses its link here. The generated .gitignore keeps
+# the links out of git without a second copy of the list.
+PSTACK_SKILLS=/etc/pstack-skills
+skills_dir=$DOTFILES/claude-code/skills
+is_pstack_link() {
+  [[ -L $1 && $(readlink "$1") == "$PSTACK_SKILLS"/* ]]
+}
+if [[ -d $PSTACK_SKILLS ]]; then
+  # Check every name before changing anything, so a collision leaves the
+  # previous links in place.
+  for d in "$PSTACK_SKILLS"/*/; do
+    [[ -d $d ]] || continue
+    name=$(basename "$d")
+    if [[ -e $skills_dir/$name || -L $skills_dir/$name ]] && ! is_pstack_link "$skills_dir/$name"; then
+      echo "Error: $skills_dir/$name already exists; rename it or drop $name from nix-darwin/pstack-skills.txt." >&2
+      exit 1
+    fi
+  done
+fi
+for l in "$skills_dir"/*; do
+  if is_pstack_link "$l"; then
+    rm "$l"
+  fi
+done
+if [[ -d $PSTACK_SKILLS ]]; then
+  echo "/.gitignore" >"$skills_dir/.gitignore"
+  for d in "$PSTACK_SKILLS"/*/; do
+    # Without nullglob an empty directory leaves the pattern itself here.
+    [[ -d $d ]] || continue
+    name=$(basename "$d")
+    ln -s "$PSTACK_SKILLS/$name" "$skills_dir/$name"
+    echo "/$name" >>"$skills_dir/.gitignore"
+  done
+else
+  rm -f "$skills_dir/.gitignore"
+  echo "WARNING: $PSTACK_SKILLS not found; pstack skills NOT linked." >&2
+  echo "Run 'darwin-rebuild switch' first, then re-run setup.sh." >&2
+fi
+
 mkdir -p ~/.local/bin ~/.pi/agent
 link_with_backup "$DOTFILES/pi/pi-factory" ~/.local/bin/pi-factory
 link_with_backup "$DOTFILES/pi/settings.json" ~/.pi/agent/settings.json

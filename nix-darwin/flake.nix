@@ -17,9 +17,14 @@
     # shguard's flake has no package output yet (tsukasaI/shguard#1114).
     shguard.url = "github:tsukasaI/shguard/v0.15.0";
     shguard.flake = false;
+    # Source only, pinned to a commit so a plain `nix flake update` leaves it
+    # alone; ./pstack-skills.nix copies the listed skills out of it. Update
+    # steps: docs/pstack-adoption.md.
+    pstack.url = "github:cursor/plugins/e8c120c934bfba4e95da2644a9fa573181c92bff";
+    pstack.flake = false;
   };
 
-  outputs = { nixpkgs, nix-darwin, ewc, fini, herdr, shguard, ... }:
+  outputs = { nixpkgs, nix-darwin, ewc, fini, herdr, shguard, pstack, ... }:
   let
     shguardFor = pkgs: pkgs.callPackage ./shguard.nix { src = shguard; };
     diagramRenderFor = pkgs: pkgs.callPackage ./diagram-render.nix { };
@@ -49,6 +54,10 @@
       };
     in
     {
+      # A fixed path for setup.sh's links and pi/settings.json.
+      environment.etc."pstack-skills".source =
+        pkgs.callPackage ./pstack-skills.nix { src = pstack; };
+
       environment.systemPackages = [
         ewc.packages.${system}.default
         fini.packages.${system}.default

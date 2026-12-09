@@ -23,16 +23,19 @@
 
 | 区分 | 対象 |
 |---|---|
-| スキルとして登録 | 汎用版 `pstack/skills/` のほぼすべて。principle-* の25個、poteto-mode、poteto-help も含む |
+| スキルとして登録 | 汎用版 `pstack/skills/` のほぼすべて。一覧に載せたのは rev e8c120c の60個のうち57個で、principle-* の24個、poteto-mode、poteto-help も含む |
 | 自作版に置き換え | reflect（上流は書き込み先を `.cursor/skills/` に固定しているため） |
 | 入れない | setup-pstack（Cursor 用のモデル設定）、Cursor 用の設定、pi-pstack のスキル本体、harness 版（`harness/pstack/claude-code`） |
 
-- 上流のスキルには `disable-model-invocation: true` が付いていて、モデルが自動では呼ばない（architect で確認。Fable の報告では取得した12件すべてで同じ）。そのため常に読み込まれる説明文はほぼ増えず、広く入れても既存スキルと発火が競合しない。
+- 上流のスキルには `disable-model-invocation: true` が付いていて、モデルが自動では呼ばない（実装時の Fable のレビューで、一覧の57件すべてにあり、`allowed-tools` や hooks などの frontmatter は無いことを確認）。そのため常に読み込まれる説明文はほぼ増えず、広く入れても既存スキルと発火が競合しない。
 - harness 版を使わない理由: プラグインとして入れ、`/pstack:<name>` で呼ぶ前提の文書を読ませるため。これだと pi と呼び方がずれる。
 - 入れても、この Mac では一部しか動かないもの（Fable の報告、未検証）:
-  - recall / automate-me / show-me-your-work: transcript（`~/.claude/projects/*.jsonl`）を読むが、Read の拒否に当たる。
+  - recall / automate-me / show-me-your-work: transcript を読む。上流の指す場所は `~/.cursor/projects/<slug>/agent-transcripts` で、Claude Code の transcript（`~/.claude/projects/**/*.jsonl`）は Read の拒否に当たる。
   - statechart: Java / TLA+ / Lean が前提。
   - no-comments: `comment-sicko` エージェントが前提。
+  - poteto-mode: Babysit の playbook が使う `watch-pr` は、scripts ディレクトリで `bun install` を実行する。store は読み取り専用なので起動できない（Fable のレビュー、コードから推定）。`poteto-agent` エージェント、cursor-team-kit の `/deslop` と `control-ui`、Cursor のモデル設定も入らない。
+- 入れたうえで、AGENTS.md と衝突を承知しているもの（2026-12-09 の本人の判断）: poteto-mode は外部への操作を確認せずに進め、サブエージェントに質問ツールを禁じる。principle-never-block-on-the-human も同じ方向。どちらも自分で呼んだときだけ効く。
+- 実装時に外したもの: make-bot-ui。Cursor 専用の仕組み（`SendToUser`、`api2.cursor.sh` の webhook）を前提にし、`curl … | sudo sh` で Tailscale を入れるよう指示する。
 
 ## 3. 既存スキル・coding-guidelines との重なり
 
@@ -45,22 +48,24 @@
 
 ## 4. 仕組み
 
-- 固定: flake input の URL に rev を書いて固定する（shguard と同じ）。こうしておくと、素の `nix flake update` を実行しても pstack は動かない。
-- 本体の置き場所: 一覧ファイルに載せたスキルだけを集めたディレクトリを Nix の derivation で作り、固定パスに置く。上流でスキルが改名・削除されたら、build の段階で落ちる。
+- 固定: flake input の URL に rev を書いて固定する（shguard はタグで固定しているが、URL に書く点は同じ）。こうしておくと、素の `nix flake update` を実行しても pstack は動かない。
+- 本体の置き場所: 一覧ファイル `nix-darwin/pstack-skills.txt` に載せたスキルだけを、`nix-darwin/pstack-skills.nix` が集めて `/etc/pstack-skills` に置く（`environment.etc`）。上流でスキルが改名・削除されたら、build の段階で落ちる。
+  - 上流の `*.test.ts` はコピーから除く。リンク越しに `bun test claude-code/skills`（lefthook の skill-test）が拾わないようにするため。statechart のテストは Java を要する。
 - Claude Code: setup.sh が `claude-code/skills/<name>` からそのディレクトリへリンクを張る。
   - coding-guidelines のブロックと同じ型にする。
-  - ただし `claude-code/skills/` は自作スキルと共有しているので、掃除処理は pstack を指すリンクだけを消す。
-  - gitignore はパターンで書き、一覧を二重に持たない。
+  - ただし `claude-code/skills/` は自作スキルと共有しているので、掃除処理は pstack を指すリンクだけを消す。同じ名前の自作スキルがあれば、setup.sh はエラーで止まる。
+  - gitignore は、setup.sh が `claude-code/skills/.gitignore` を毎回生成して書く（自分自身も除外する）。スキル名は任意の名前でパターンにまとまらないので、当初の「パターンで書く」から変えた。一覧を二重に持たないという目的は同じ。
   - darwin-rebuild switch の前でパスがまだ無いときは、警告して飛ばす。
-- pi: `pi/settings.json` でそのディレクトリを1行指定する。pi の settings.md によるとディレクトリ指定に対応している（Fable の報告、実装時に確認）。
-- 自作スキル・自分の修正版: `claude-code/skills/` に、上流とは別の名前で置く。reflect の自作版もここに書く。
+  - リンクは `link_with_backup` を使わないので、lefthook の symlinked-sync（`$HOME` へのリンクの一覧）は変更不要。
+- pi: `pi/settings.json` の `skills` に `/etc/pstack-skills` を1行足す。pi 1.7.0 のソース（`dist/core/skills.js` の `loadSkills`）で、ディレクトリを渡すと配下を再帰的に探し、symlink も辿ることを確認した。既定の探索先は `~/.pi/agent/skills` と `.pi/skills` で、`~/.claude/skills` は読まない。`disable-model-invocation: true` のスキルも `/skill:name` で呼べる（pi の skills.md）。
+- 自作スキル・自分の修正版: `claude-code/skills/` に、上流とは別の名前で置く。reflect の自作版は `reflect-dotfiles`。
 - 採らなかった案:
   - home-manager: setup.sh に足すのは十数行で済む。入れると仕組みが2系統になる。setup.sh に「一覧＋掃除」のブロックが3つ目まで増えたら再検討する。
   - `CLAUDE_CODE_PLUGIN_DIRS` で読ませるプラグイン方式: 名前が `pstack:x` になり、pi とずれる。
 - 更新の手順:
-  1. `nix flake update pstack`
+  1. `nix-darwin/flake.nix` の `pstack.url` の rev を新しい commit に書き換える（URL に rev があるので `nix flake update pstack` では動かない）。
   2. 差分を読む。見るのは、新しい実行ファイル、外部通信やコマンド実行の指示、poteto-mode。
-  3. `darwin-rebuild switch`
+  3. `darwin-rebuild build` で flake.lock を更新し、`darwin-rebuild switch` のあと `setup.sh` を実行する（一覧を変えたときのリンクの張り直し）。
 
   上流で新しく追加されたスキルは、一覧に足すまで入らない。
 
@@ -76,5 +81,5 @@
 
 - 1年後に失敗していた場合、最もありそうな理由は「上流の方向性が合わなくなる」（本人の答え）。
   - rev で固定しているので、勝手に壊れることはない。
-  - 撤退するときは、flake input と一覧ファイルを消し、setup.sh を実行する。自分の修正版は `claude-code/skills/` に残る。
+  - 撤退するときは、`flake.nix` の input と outputs の引数、`environment.etc."pstack-skills"`、`nix-darwin/pstack-skills.{nix,txt}`、setup.sh のブロック、`pi/settings.json` の1行を消す。`darwin-rebuild switch`（`/etc` のリンクが消える）のあと、`claude-code/skills/` に残ったリンクと `.gitignore` を消す。自分の修正版は `claude-code/skills/` に残る。
 - 「一覧が2箇所になる」（本人の答え）への対策: pi をディレクトリ指定にし、一覧を1ファイルにまとめる。

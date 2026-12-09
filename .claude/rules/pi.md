@@ -19,7 +19,8 @@ Pi coding agent on API-key billing, kept off Claude Code's subscription.
   `~/.claude/skills/` (`ja-lint`, `handover`, `grill`, `review-gate`,
   `diagram-explain`, `shell-tools`, `user-handoff`, `goal-loop`,
   `commit-format`;
-  read-only reuse, no copies). Pi ignores `allowed-tools`/`argument-hint`
+  read-only reuse, no copies), plus the whole `/etc/pstack-skills` directory
+  (pstack, see `docs/pstack-adoption.md`). Pi ignores `allowed-tools`/`argument-hint`
   and, for skills, does not substitute `$ARGUMENTS` (it appends args after
   the body; prompt templates do substitute), so shared skills must work
   under both: copy the literal-`$ARGUMENTS` fallback from `handover`, and
