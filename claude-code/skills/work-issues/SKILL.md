@@ -84,7 +84,8 @@ spec, written out by the main loop:
   not evidence: it is the one whose tests are being guarded.
 - Merge one PR at a time: `gh pr merge <n> --squash --delete-branch`,
   confirm `MERGED`, then `git pull --rebase origin main` in the main
-  checkout. A PR that another lane's merge left conflicting goes back to
+  checkout (in `dotfiles`, after the main-checkout check in
+  `worktree-flow`). A PR that another lane's merge left conflicting goes back to
   its implementer to merge `origin/main` (a merge, not a rebase, so no
   force push) and re-run `Verification`.
 - `needs-decision` issues from the review are created without asking, at

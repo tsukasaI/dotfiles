@@ -203,11 +203,11 @@ describe("autonomous completion", () => {
     });
 
     test("a push in dotfiles on or after the PR cutover does not, but its gh pr merge does", () => {
-      const after = (cwd: string) => user("go", { cwd, timestamp: "2026-12-09T00:00:00+09:00" });
+      const after = (cwd: string) => user("go", { cwd, timestamp: "2026-12-10T00:00:00+09:00" });
       const dot = "/Users/me/dotfiles";
       expect(analyzeSession([after(dot), ...plan, ...push]).autonomous).toBe(false);
       expect(analyzeSession([after(dot), ...plan, ...merge]).autonomous).toBe(true);
-      const justBefore = user("go", { cwd: dot, timestamp: "2026-12-08T23:59:59+09:00" });
+      const justBefore = user("go", { cwd: dot, timestamp: "2026-12-09T23:59:59+09:00" });
       expect(analyzeSession([justBefore, ...plan, ...push]).autonomous).toBe(true);
     });
 
@@ -351,7 +351,7 @@ describe("git helpers", () => {
   });
 
   test("a trailing (#N) is an issue ref in dotfiles before the cutover but a PR suffix in shguard", () => {
-    const before = "2026-12-08T23:59:59+09:00";
+    const before = "2026-12-09T23:59:59+09:00";
     const stats = countGuardCommits([
       { repo: "dotfiles", message: "fix(x): y (#133)", date: before },
       { repo: "shguard", message: "fix(x): y (#133)", date: before },
@@ -361,10 +361,10 @@ describe("git helpers", () => {
 
   test("a trailing (#N) in dotfiles is a PR suffix from the cutover on", () => {
     const stats = countGuardCommits([
-      { repo: "dotfiles", message: "fix(x): y (#133)", date: "2026-12-09T00:00:00+09:00" },
-      { repo: "dotfiles", message: "fix(x): z (#134)", date: "2026-12-08T23:59:59+09:00" },
+      { repo: "dotfiles", message: "fix(x): y (#133)", date: "2026-12-10T00:00:00+09:00" },
+      { repo: "dotfiles", message: "fix(x): z (#134)", date: "2026-12-09T23:59:59+09:00" },
       { repo: "dotfiles", message: "fix(x): w (#135)" },
-      { repo: "dotfiles", message: "fix(x): v\n\nrefs #5 (#136)", date: "2026-12-10T10:00:00+09:00" },
+      { repo: "dotfiles", message: "fix(x): v\n\nrefs #5 (#136)", date: "2026-12-11T10:00:00+09:00" },
     ]);
     expect(stats.unreferenced).toEqual([{ repo: "dotfiles", subject: "fix(x): y (#133)" }]);
   });
@@ -405,17 +405,15 @@ describe("dotfiles cutover split", () => {
   });
 
   test("a window after the cutover is all merged PRs", () => {
-    expect(splitAtDotfilesCutover(win("2027-01"))).toEqual({
-      commits: null,
-      prs: { fromDay: "2027-01-01", toDay: "2027-01-31" },
-    });
+    const w = win("2027-01");
+    expect(splitAtDotfilesCutover(w)).toEqual({ commits: null, prs: { from: w.startIso, to: w.endIso } });
   });
 
   test("a window spanning the cutover is split at it", () => {
     const w = win("2026-12");
     expect(splitAtDotfilesCutover(w)).toEqual({
-      commits: { sinceIso: w.startIso, untilIso: "2026-12-09T00:00:00+09:00" },
-      prs: { fromDay: "2026-12-09", toDay: "2026-12-31" },
+      commits: { sinceIso: w.startIso, untilIso: "2026-12-10T00:00:00+09:00" },
+      prs: { from: "2026-12-10T00:00:00+09:00", to: w.endIso },
     });
   });
 });

@@ -142,7 +142,7 @@ async function repoRow(repo: string, w: MonthWindow): Promise<RepoRow> {
       ? { commits: { sinceIso: w.startIso, untilIso: w.endIso }, prs: null }
       : name === "dotfiles"
         ? splitAtDotfilesCutover(w)
-        : { commits: null, prs: { fromDay: w.startIso.slice(0, 10), toDay: lastDayOfMonth(w) } };
+        : { commits: null, prs: { from: w.startIso.slice(0, 10), to: lastDayOfMonth(w) } };
 
   let titles: string[] = [];
   if (split.commits) {
@@ -161,7 +161,7 @@ async function repoRow(repo: string, w: MonthWindow): Promise<RepoRow> {
   const r = await run(
     [
       "gh", "pr", "list", "--state", "merged",
-      "--search", `merged:${split.prs.fromDay}..${split.prs.toDay}`,
+      "--search", `merged:${split.prs.from}..${split.prs.to}`,
       "--json", "title", "--limit", "200",
     ],
     repo,
@@ -173,7 +173,12 @@ async function repoRow(repo: string, w: MonthWindow): Promise<RepoRow> {
   try {
     const parsed: unknown = JSON.parse(r.value);
     const prTitles = Array.isArray(parsed) ? parsed.map((p: unknown) => stringField(p, "title")) : [];
-    return { ...empty, ...countFeatFix([...titles, ...prTitles]), mergedPrs: prTitles.length };
+    // A window spanning the cutover has PRs for only part of the month: N/A, like a pre-cutover one.
+    return {
+      ...empty,
+      ...countFeatFix([...titles, ...prTitles]),
+      mergedPrs: split.commits ? null : prTitles.length,
+    };
   } catch {
     warn(`${name}: gh output not JSON`);
     return empty;

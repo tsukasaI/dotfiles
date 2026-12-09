@@ -160,9 +160,11 @@ interface ToolUse {
   command: string;
 }
 
-// dotfiles switched from committing straight to main to squash-merged PRs on this day (JST).
-// Anything dated before it keeps the old rules; on or after it dotfiles is a PR repo like the rest.
-export const DOTFILES_PR_CUTOVER_ISO = "2026-12-09T00:00:00+09:00";
+// dotfiles switched from committing straight to main to squash-merged PRs on 2026-12-09 (JST), but
+// committed to main all that day; this is the first full day under PRs (the switching PR merged on
+// 12-09 and is counted once via git log). Anything dated before it keeps the old rules; on or after
+// it dotfiles is a PR repo like the rest.
+export const DOTFILES_PR_CUTOVER_ISO = "2026-12-10T00:00:00+09:00";
 const DOTFILES_PR_CUTOVER_MS = new Date(DOTFILES_PR_CUTOVER_ISO).getTime();
 
 const OPS_REPO = /(^|\/)ops(\/|$)/;
@@ -502,10 +504,12 @@ export function inWindow(ts: string, w: MonthWindow): boolean {
 }
 
 // How to count dotfiles in a window: main commits up to the cutover, merged PRs from it on.
-// A null side means the window has no days on that side of the cutover.
+// A null side means the window has no days on that side of the cutover. `prs` bounds are bare
+// dates for other repos and ISO timestamps with offset for dotfiles, so the PR search starts exactly
+// where git log stops (GitHub reads bare dates in UTC).
 export interface DotfilesSplit {
   commits: { sinceIso: string; untilIso: string } | null;
-  prs: { fromDay: string; toDay: string } | null;
+  prs: { from: string; to: string } | null;
 }
 
 export function splitAtDotfilesCutover(w: MonthWindow): DotfilesSplit {
@@ -517,10 +521,7 @@ export function splitAtDotfilesCutover(w: MonthWindow): DotfilesSplit {
         : null,
     prs:
       w.endMs > cut
-        ? {
-            fromDay: w.startMs < cut ? DOTFILES_PR_CUTOVER_ISO.slice(0, 10) : w.startIso.slice(0, 10),
-            toDay: lastDayOfMonth(w),
-          }
+        ? { from: w.startMs < cut ? DOTFILES_PR_CUTOVER_ISO : w.startIso, to: w.endIso }
         : null,
   };
 }
