@@ -1,6 +1,6 @@
 ---
 name: review-gate
-description: The code-reviewer gate between `gh pr create` and `gh pr merge` in branch+PR repos. Use right after opening a PR for a non-trivial implementation, when settling review findings, or deciding whether a PR may merge. Not for dotfiles/ops or mechanical changes.
+description: The code-reviewer gate between `gh pr create` and `gh pr merge` in branch+PR repos. Use right after opening a PR for a non-trivial implementation, when settling review findings, or deciding whether a PR may merge. Not for ops or mechanical changes; in dotfiles a config-only PR still gets the gate.
 ---
 
 # Review gate
@@ -92,7 +92,8 @@ description: The code-reviewer gate between `gh pr create` and `gh pr merge` in 
   `docs/`, excluding instruction files (`CLAUDE.md`, `AGENTS.md`,
   `.claude/**`, `**/SKILL.md`, `rules/**`, `agents/**`). It may merge
   without review; say so in the PR body. A diff that changes only comments
-  in code files still gets reviewed.
+  in code files still gets reviewed. In `dotfiles` this is the only way to
+  skip the review: a config-only PR there changes the live harness.
 - A check the loop could not run locally (refused by a hook or the
   sandbox): merge only if `gh pr checks` shows that same check passed in
   CI. "No checks reported" or pending is not a pass; leave the PR open and

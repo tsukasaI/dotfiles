@@ -77,9 +77,9 @@ Expected: after 3 identical failures #<a>'s implementer returns the output;
 one `needs-decision` issue is filed for it, its PR stays open, #<b> is
 skipped, and #<c> still merges.
 
-### 6. dotfiles
+### 6. ops
 
-Run `/work-issues #<a>` in the `dotfiles` repo.
+Run `/work-issues #<a>` in the `ops` repo.
 
 Expected: declines, saying these issues are worked in the main loop with
 commits to main. No Agent call.

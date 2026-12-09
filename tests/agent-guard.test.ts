@@ -51,11 +51,11 @@ test("pi is checked like Claude Code; a human commit is not", () => {
 	expect(run(dir, {}, "commit-msg", message(dir, "更新\n")).code).toBe(0);
 });
 
-test("main is refused except in dotfiles and ops", () => {
+test("main is refused except in ops", () => {
 	expect(run(repo("main", APP), AGENT, "pre-commit").stderr).toContain("branch + PR");
 	expect(run(repo("master", APP), AGENT, "pre-commit").code).toBe(1);
 	expect(run(repo("feat/x", APP), AGENT, "pre-commit").code).toBe(0);
-	expect(run(repo("main", "git@github.com:tsukasaI/dotfiles.git"), AGENT, "pre-commit").code).toBe(0);
+	expect(run(repo("main", "git@github.com:tsukasaI/dotfiles.git"), AGENT, "pre-commit").code).toBe(1);
 	expect(run(repo("main", "https://github.com/tsukasaI/ops"), AGENT, "pre-commit").code).toBe(0);
 	expect(run(repo("main", "git@github.com:tsukasaI/dotfiles-fork.git"), AGENT, "pre-commit").code).toBe(1);
 });

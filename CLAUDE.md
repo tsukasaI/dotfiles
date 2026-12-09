@@ -4,14 +4,16 @@ Personal macOS (Apple Silicon) configuration for a single machine
 (`Ino-macbook-air`, user `inouetsukasa`), managed by nix-darwin plus a
 symlink script. Public repo: `tsukasaI/dotfiles`.
 
-**This repo is live.** Most directories are symlinked into `$HOME` by
-`setup.sh`, and the Claude Code hooks/statusline are referenced from
-`settings.json` by absolute `$HOME/dotfiles/...` paths. An edit here
-immediately changes the running system — the shell, this repo's own git
-hooks (lefthook), and the guardrails of the very Claude Code session doing
-the editing.
-There is no staging or deploy step (hooks apply on the next tool call,
-`settings.json` on the next session).
+**The main checkout is live.** Most directories are symlinked into `$HOME`
+by `setup.sh`, and the Claude Code hooks/statusline are referenced from
+`settings.json` by absolute `$HOME/dotfiles/...` paths. A file in
+`~/dotfiles` is the running system — the shell, this repo's own git hooks
+(lefthook), and the guardrails of the very Claude Code session doing the
+editing.
+Changes go through a branch and PR in a worktree under `.claude/worktrees/`,
+like any other repo. They go live when the PR is merged and the main
+checkout pulls `origin/main` (the `worktree-flow` skill has the pull steps);
+then hooks apply on the next tool call, `settings.json` on the next session.
 
 ## Map
 
@@ -23,7 +25,7 @@ There is no staging or deploy step (hooks apply on the next tool call,
 | `nix-darwin/pstack-skills.{nix,txt}` | Third-party pstack skills (`cursor/plugins`, flake input `pstack`, pinned by rev in the URL). The listed ones go to `/etc/pstack-skills`; `setup.sh` links each into `claude-code/skills/` (gitignored via a generated `claude-code/skills/.gitignore`) and pi reads the directory. Re-audit the pin quarterly, and read upstream's diff before bumping it (steps: `docs/pstack-adoption.md`). |
 | `.claude/` | Project-scoped Claude state for *this repo only* (plans, memory, local settings, skills, rules, worktrees). Not the same thing as `claude-code/`. |
 | `nvim/` | lazy.nvim: a plugin's keymaps live inside its own spec in `lua/plugins/`, not in `init.lua`. |
-| `git/` | Global gitconfig; `gitconfig-oss` swaps `user.email` for `~/oss/**` via `includeIf`. `agent-guard` checks agent commits (Conventional Commits, English, no main outside dotfiles/ops) in every repo through config-based hooks (`hook.*`, git 2.54+), not `core.hooksPath` (see Pitfalls). |
+| `git/` | Global gitconfig; `gitconfig-oss` swaps `user.email` for `~/oss/**` via `includeIf`. `agent-guard` checks agent commits (Conventional Commits, English, no main outside ops) in every repo through config-based hooks (`hook.*`, git 2.54+), not `core.hooksPath` (see Pitfalls). |
 | `docs/` | Investigation memos specific to this repo (see Personal knowledge store in Concepts). |
 | `ghostty/`, `wezterm/` | Terminals: ghostty primary, wezterm fallback, deliberately identical theme/font. |
 | `pi/` | Pi coding agent on API-key billing, kept off Claude Code's subscription (details: `.claude/rules/pi.md`, loaded when working under `pi/`). |
@@ -57,7 +59,7 @@ Claude Code on the web loads no `~/.claude` from this machine, so the
 environment's setup script installs the shared config instead. Details are in
 `claude-code/cloud/CLAUDE.md`, which loads when working under that directory.
 A new cloud session installs whatever is on `main` when it is set up; a change
-needs no further step once it is pushed.
+needs no further step once its PR is merged.
 
 ## Concepts
 
@@ -87,7 +89,8 @@ needs no further step once it is pushed.
   `block-config-edit.sh`, `slop-guard.ts`, `agent-browser-guard.ts`,
   `shguard/config.toml` and `git/agent-guard` into the store; hooks, gitconfig
   and pi call them under `/run/current-system/sw/bin/`. Claude edits the repo
-  copies freely, and nothing changes until the user runs
+  copies freely, and nothing changes, even after the merge and pull, until
+  the user runs
   `sudo darwin-rebuild switch` after reading `guard-diff`. Testing a change
   before then means running the repo script directly (or `SHGUARD_CONFIG=`
   for shguard), not the installed command.
@@ -97,17 +100,28 @@ needs no further step once it is pushed.
   for session worktrees (`.claude/worktrees/**/`), as do the `pi/` rows of
   `block-config-edit.sh`: rules keyed on the main checkout's absolute paths
   miss a worktree copy, which reaches the live repo on merge and pull.
-- **Skills run live through the `~/.claude/skills` symlink**: an edit is in
-  production immediately, committed or not. Check `git status` before assuming
-  committed state equals running state.
+- **Skills run live through the `~/.claude/skills` symlink**, which points
+  at the main checkout: an edit there is in production immediately,
+  committed or not, while a worktree edit is not live until merge and pull.
+  Check `git status` in `~/dotfiles` before assuming `main` equals running
+  state.
+- **Make worktrees only under `.claude/worktrees/`** (what `EnterWorktree`
+  does). The sandbox's denyWrite and the worktree copies of the
+  `permissions.ask` and `block-config-edit.sh` rules cover only that path,
+  so a worktree elsewhere loses the guards. Accepted gap: inside a
+  worktree, an Edit to `claude-code/mod/` is stopped only for the files in
+  the `mod/` rows of `block-config-edit.sh`; any other `mod/` change is
+  left to the PR review.
+  Never run `setup.sh` inside a
+  worktree: it repoints the `$HOME` symlinks at the worktree, which
+  `ExitWorktree remove` then deletes.
 - **Never reintroduce a global `core.hooksPath`.** lefthook (and Python
   `pre-commit`) refuse to `install` while one is set, which breaks every
   other repo on this machine. Each repo carries its own lefthook config.
 - **Trust files over docs.** When any doc — including this one — disagrees
   with reality, reality wins. Unlike the global report-only default
   (*Clarify before acting* in the global CLAUDE.md), fix the doc in the
-  same commit: this repo commits straight to main and its docs are part of
-  the live config.
+  same PR: this repo's docs are part of the live config.
 - **Live config is write-protected from Bash.** `sandbox.filesystem.denyWrite`
   in `claude-code/settings.json` covers every path an unsandboxed process
   runs or evaluates (lefthook config, `setup.sh`, `tests/`, `git/`, `ssh/`,

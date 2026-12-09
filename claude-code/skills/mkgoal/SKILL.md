@@ -363,9 +363,9 @@ Rules:
   first-turn directive.
 - Every unbracketed clause of the template is required; its wording may be
   tightened, its content never dropped. The one
-  exception is a `dotfiles` or `ops` target: those repos commit straight
-  to main with no review gate, and their config/doc edits stay in the main
-  loop (global AGENTS.md and CLAUDE.md), so replace the
+  exception is an `ops` target: it commits straight to main with no review
+  gate, and its config/doc edits stay in the main loop (global AGENTS.md
+  and CLAUDE.md), so replace the
   sonnet/reviewer/squash-merge and review-gate reference clauses with
   "edit in the main loop, commit to main and push after each issue"; keep
   the standard-constraint, needs-decision cap, stuck-rule, final re-run,

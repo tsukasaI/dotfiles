@@ -28,7 +28,7 @@ pre-commit)
   branch=$(git symbolic-ref --quiet --short HEAD) || exit 0
   case $branch in main | master) ;; *) exit 0 ;; esac
   case $origin in
-  *[:/]tsukasaI/dotfiles | *[:/]tsukasaI/dotfiles.git | *[:/]tsukasaI/ops | *[:/]tsukasaI/ops.git) exit 0 ;;
+  *[:/]tsukasaI/ops | *[:/]tsukasaI/ops.git) exit 0 ;;
   esac
   echo "agent-guard: this repo commits through a branch + PR, but HEAD is $branch: create <type>/<short-slug> first" >&2
   exit 1
