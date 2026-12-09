@@ -42,9 +42,42 @@
 - 当初の方針「既存が正、重なる pstack スキルは入れない」は撤回した。重なるものも一括で入れ、1か月後にどちらを残すか、どちらを直すかを決める。
 - principle-* と coding-guidelines の重なりは、動かして比べるのではなく、中身を文書として突き合わせて判断する。
 - coding-guidelines は今は直さない。直すときは coding-guidelines リポジトリの別の PR で行う。
+  - 方向性（2026-12-09 の本人の考え、まだ決定ではない）: スタックを揃えることはやめ、coding-guidelines は「迷ったときの初期値」として扱う。共通にするのは言語に依存しない原則だけにする。検査や linter は、使うツールだけを固定し、何を検査するかは pstack の原則に沿わせる。
 - 既存スキルの削除は、両方を読んで pstack 側が既存の機能をすべて含むと確認できたものに限る。
   - 削除すると、クラウドセッションではその機能が無くなる。クラウドには pstack が入らないため。
 - /triage と /work-issues は残す。
+
+### 突き合わせの結果（2026-12-09）
+
+57件の SKILL.md、自作スキル17件、coding-guidelines 9ファイル、AGENTS.md と `rules/` を、サブエージェント2体で読み合わせた。
+
+- 削除できる既存スキル: 0件。pstack が既存スキルの機能をすべて含む組はない。重なりはすべて部分的で、既存側にしかない手順が残る。
+
+  | 自作スキル | 重なる pstack | pstack に無いもの |
+  |---|---|---|
+  | review-gate | interrogate、blast-radius | ゲートの位置、tier 表、マージ、docs-only の例外。interrogate は報告するだけ |
+  | work-issues | swarm | Triage コメントの解析、lane、worktree、レビューゲート。swarm はクラウドエージェントが前提 |
+  | maintain-sweep | swarm、interrogate | sweep エージェントの構成、日本語での issue 起票 |
+  | handover | ketchup、recall | 新しいセッションへ渡すブロック。ketchup は同じ会話の中での報告、recall は過去の transcript を読む |
+  | commit-format | technical-writing | Conventional Commits、Contextual Commits、英語で書く規則 |
+  | ja-lint | unslop | unslop は英語用で、文章を書き換える。ja-lint は決まった規則で検査し、書き換えない |
+  | diagram-explain | how、teach、statechart | HTML の図、`file:line` の引用、日本語での出力 |
+  | browser-test | create-verification-skill | agent-browser のツールとガード、a11y と性能の測定手順 |
+
+  mkgoal、grill、reflect-dotfiles も、figure-it-out、correct、automate-me などとの重なりは名目だけ。
+- principle-* と coding-guidelines: type-system-discipline、boundary-discipline、model-the-domain、test-behavior-not-implementation、laziness-protocol、prove-it-works は、`principles.md` と `languages-*.md` に同じ内容がある。ガイドラインは常に読み込まれ、pstack は手で呼んだときだけ効くので、ガイドラインは削らない。test-behavior-not-implementation のうち次の3点はガイドラインに無い。
+  - 期待値をテスト対象のコードではなく要件から導く。
+  - 「起きない」と書いたケースに、起きるケースを対にする。
+  - メッセージではなく、呼び出し側が分岐に使うエラーの型を確かめる。
+- 既存の規則と衝突するもの（どれも手で呼んだときだけ効く）:
+  1. principle-never-block-on-the-human、poteto-mode: AGENTS.md の「迷ったら聞く」「計画を示して承認を待つ」（§2 で承知済み）。
+  2. principle-outcome-oriented-execution: 途中で壊れた状態を許す。AGENTS.md の「pre-commit が落ちたまま次の作業に進まない」と衝突する。
+  3. principle-subtract-before-you-add、principle-redesign-from-first-principles、principle-experience-first: 変更の範囲を広げる。`rules/surgical-changes.md` と衝突する。
+  4. principle-migrate-callers-then-delete-legacy-apis: 実装の詳細だけを守るテストを消す。mkgoal の「消すアサーション行より多く足す」と衝突する。
+  5. typescript-best-practices: ブランド型を `as` で作ることを禁じる。`languages-typescript.md` は、ブランドごとに1つだけ置くコンストラクタでの `as` を認めている。Fable の案（未決）は、ブランドごとに1つのコンストラクタを置く構造は残し、中身を検証する型ガードで絞り込む形にして `Result` を返す、というもの。実行時に確かめる中身が無いブランドだけ `as` を残す。ガイドライン自身の43行目と333行目（`as` は narrowing できない場合だけ認める、`as` はすべて穴）とも矛盾が解ける。
+  6. automate-me の手順6: worktree を切って PR を出す。今の dotfiles は main に直接 commit する。
+  7. teach、unslop、poteto-mode: 英語で返す前提。`rules/response-language.md` と衝突する。
+- §2 の「一部しか動かないもの」に加えて、Cursor 専用の部品を前提にするもの: arena、swarm、interrogate、poteto-mode はモデルの指定を `~/.cursor/rules/pstack-models.mdc` から読む。swarm は `environment: "cloud"` のエージェントを使う。create-verification-skill は `.cursor/skills/` に書き出す。arena は `/tmp` を使う。
 
 ## 4. 仕組み
 
