@@ -120,13 +120,19 @@ needs no further step once it is pushed.
   created with `security add-*`) without a prompt. `gh`'s keyring failure in
   the sandbox is a different mechanism. shguard denies the direct calls; a
   script file calling `security` is not caught.
-- **`sandbox.filesystem.denyRead` stops Bash only.** The Read tool checks
-  `permissions.deny`, so a path listed only in `denyRead` stays readable:
-  transcripts under `~/.claude/projects` were until commit `2985a12`. When
-  adding a path to `denyRead`, add the matching `Read(...)` rule to
-  `permissions.deny` too (a `Read` rule also reaches the sandbox). Keep the
+- **Deny a read with a `Read(...)` rule in `permissions.deny`, not with
+  `sandbox.filesystem.denyRead`.** `denyRead` stops Bash only, so a path
+  listed only there stays open to the Read tool: transcripts under
+  `~/.claude/projects` were until commit `2985a12`. A `Read` rule covers
+  both, because Claude Code adds it to the sandbox's read denials (checked
+  2026-12-09 with a rule on a dummy path: `EPERM` from a sandboxed process).
+  `denyRead` keeps only what a `Read` rule does not express the same way:
+  `~/.kube` and `~/.claude/projects` (wider than their `Read` rules) and the
+  `**/` globs (the two lists anchor a bare pattern differently). Keep the
   transcript rule narrowed to `**/*.jsonl`: large Bash output is saved under
-  `tool-results/` in the same directory and has to stay readable.
+  `tool-results/` in the same directory and has to stay readable. A settings
+  edit takes a moment to reach the sandbox: a Bash call sent in the same
+  turn as the edit still ran under the old policy.
 - **shguard is the PreToolUse Bash enforcer** (wiring:
   `claude-code/hooks/README.md`; what a command may contain: `shell-tools`
   skill). It fails closed: anything it can't parse or match is denied, and

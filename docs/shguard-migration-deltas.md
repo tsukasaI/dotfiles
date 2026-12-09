@@ -257,6 +257,10 @@ readable. So the rules stay, and `~/.ssh`, `~/.pgpass` and
 `~/.config/gcloud` were added to `sandbox.filesystem.denyRead` as literal
 paths. A project `.env` is still only covered by these rules.
 
+Update 2026-12-09: those three literal entries, and the other `denyRead`
+paths that repeat a `Read(...)` rule, were removed from `denyRead`. The
+`Read` rule carries them into the sandbox (Round 4 below has the check).
+
 ## 10. `--no-verify` on non-git commands
 
 The old rule (`*--no-verify*`) was a command-agnostic substring match —
@@ -1038,6 +1042,17 @@ also copied `Read()` denies into the sandbox read policy, but listing both
 doesn't depend on that. `~/.gnupg` as a whole stays readable because sandboxed signing
 needs it; `logs.db` was left readable for the self-improve skill, which
 has since been removed (2026-10-17).
+
+Update 2026-12-09: the dual listing was dropped for the 23 literal paths
+that had an identical `Read(...)` rule. The settings reference now states
+that `Read(...)` deny rules are added to `denyRead`, and a check that day
+confirmed it: with a `Read` rule on a dummy directory and a dummy file, and
+no `denyRead` entry, a sandboxed `bun` script got `EPERM` on both (it read
+them before the rule was added). `denyRead` keeps `~/.kube` and
+`~/.claude/projects`, which are wider than their `Read` rules, and the
+`**/` globs, because the two lists anchor a bare pattern differently. A
+file named `*secret*` outside the working directory was still readable
+from sandboxed Bash, as in the 2026-10-06 check.
 
 Sandbox escape: `sandbox.allowUnsandboxedCommands: false`, so a
 `dangerouslyDisableSandbox` retry is refused instead of classifier-gated,
