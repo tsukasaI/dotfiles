@@ -18,7 +18,7 @@ Patterns that the sandbox or shguard denies by mechanism, not by policy:
   `.gitleaksignore` and `.git/hooks` in every repo under `~`. A sandboxed
   `git switch`, `merge`, `rebase` or `cherry-pick` that has to rewrite one of
   them fails partway; give the user the command, or use the unsandboxed
-  `git pull --rebase origin main` for that case. Outside `dotfiles`/`ops`,
+  `git pull --rebase origin main` for that case. Outside `ops`,
   avoid the switch altogether with the `worktree-flow` skill.
   The Write guardrail for these files matches the file name, not the
   directory: a scratchpad copy named `lefthook.yaml` is refused too. Give a

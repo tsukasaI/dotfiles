@@ -15,6 +15,7 @@ import {
   quotaClustering,
   renderLocal,
   renderPublic,
+  splitAtDotfilesCutover,
   topDenied,
   topHandoffs,
   type ReportInput,
@@ -201,6 +202,22 @@ describe("autonomous completion", () => {
       expect(m.planAccepted).toBe(true);
     });
 
+    test("a push in dotfiles on or after the PR cutover does not, but its gh pr merge does", () => {
+      const after = (cwd: string) => user("go", { cwd, timestamp: "2026-12-10T00:00:00+09:00" });
+      const dot = "/Users/me/dotfiles";
+      expect(analyzeSession([after(dot), ...plan, ...push]).autonomous).toBe(false);
+      expect(analyzeSession([after(dot), ...plan, ...merge]).autonomous).toBe(true);
+      const justBefore = user("go", { cwd: dot, timestamp: "2026-12-09T23:59:59+09:00" });
+      expect(analyzeSession([justBefore, ...plan, ...push]).autonomous).toBe(true);
+    });
+
+    test("ops pushes count both before and after the cutover", () => {
+      for (const timestamp of ["2026-11-02T01:00:00Z", "2026-12-20T01:00:00Z"]) {
+        const m = analyzeSession([user("go", { cwd: "/Users/me/ops", timestamp }), ...plan, ...push]);
+        expect(m.autonomous).toBe(true);
+      }
+    });
+
     test("the same push in a branch+PR repo does not", () => {
       const m = analyzeSession([user("go", { cwd: "/Users/me/app" }), ...plan, ...push]);
       expect(m.autonomous).toBe(false);
@@ -333,12 +350,23 @@ describe("git helpers", () => {
     ).toEqual({ total: 2, withoutIssueRef: 1, unreferenced: [{ repo: "shguard", subject: "b" }] });
   });
 
-  test("a trailing (#N) is an issue ref in dotfiles but a PR suffix in shguard", () => {
+  test("a trailing (#N) is an issue ref in dotfiles before the cutover but a PR suffix in shguard", () => {
+    const before = "2026-12-09T23:59:59+09:00";
     const stats = countGuardCommits([
-      { repo: "dotfiles", message: "fix(x): y (#133)" },
-      { repo: "shguard", message: "fix(x): y (#133)" },
+      { repo: "dotfiles", message: "fix(x): y (#133)", date: before },
+      { repo: "shguard", message: "fix(x): y (#133)", date: before },
     ]);
     expect(stats.unreferenced).toEqual([{ repo: "shguard", subject: "fix(x): y (#133)" }]);
+  });
+
+  test("a trailing (#N) in dotfiles is a PR suffix from the cutover on", () => {
+    const stats = countGuardCommits([
+      { repo: "dotfiles", message: "fix(x): y (#133)", date: "2026-12-10T00:00:00+09:00" },
+      { repo: "dotfiles", message: "fix(x): z (#134)", date: "2026-12-09T23:59:59+09:00" },
+      { repo: "dotfiles", message: "fix(x): w (#135)" },
+      { repo: "dotfiles", message: "fix(x): v\n\nrefs #5 (#136)", date: "2026-12-11T10:00:00+09:00" },
+    ]);
+    expect(stats.unreferenced).toEqual([{ repo: "dotfiles", subject: "fix(x): y (#133)" }]);
   });
 
   test("lists unreferenced guard commits by repo and subject", () => {
@@ -358,6 +386,35 @@ describe("git helpers", () => {
     expect(parseReviewDate("hypothesis\nreview: 2026-12-01\n")).toBe("2026-12-01");
     expect(parseReviewDate("no date")).toBeUndefined();
     expect(countOverdue(["review: 2026-10-01", "review: 2026-12-01", "x"], "2026-11-15")).toBe(1);
+  });
+});
+
+describe("dotfiles cutover split", () => {
+  const win = (month: string) => {
+    const r = monthWindow(month, new Date());
+    if (!r.ok) throw new Error(r.error);
+    return r.value;
+  };
+
+  test("a window before the cutover is all main commits", () => {
+    const w = win("2026-11");
+    expect(splitAtDotfilesCutover(w)).toEqual({
+      commits: { sinceIso: w.startIso, untilIso: w.endIso },
+      prs: null,
+    });
+  });
+
+  test("a window after the cutover is all merged PRs", () => {
+    const w = win("2027-01");
+    expect(splitAtDotfilesCutover(w)).toEqual({ commits: null, prs: { from: w.startIso, to: w.endIso } });
+  });
+
+  test("a window spanning the cutover is split at it", () => {
+    const w = win("2026-12");
+    expect(splitAtDotfilesCutover(w)).toEqual({
+      commits: { sinceIso: w.startIso, untilIso: "2026-12-10T00:00:00+09:00" },
+      prs: { from: "2026-12-10T00:00:00+09:00", to: w.endIso },
+    });
   });
 });
 

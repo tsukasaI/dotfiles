@@ -19,8 +19,10 @@ import {
   renderLocal,
   renderPublic,
   sampleSessions,
+  splitAtDotfilesCutover,
   topDenied,
   topHandoffs,
+  type DotfilesSplit,
   type GuardStats,
   type MonthWindow,
   type RateSnapshot,
@@ -133,21 +135,33 @@ async function repoRow(repo: string, w: MonthWindow): Promise<RepoRow> {
   const name = basename(repo);
   const kind = name === "dotfiles" || name === "shguard" ? "harness" : "product";
   const empty: RepoRow = { repo: name, kind, feat: null, fix: null, mergedPrs: null };
-  if (name === "dotfiles" || name === "ops") {
+  // ops commits straight to main. dotfiles did until the cutover and merges PRs after it, so a
+  // window spanning it counts the days before via git log and the days from it on via merged PRs.
+  const split: DotfilesSplit =
+    name === "ops"
+      ? { commits: { sinceIso: w.startIso, untilIso: w.endIso }, prs: null }
+      : name === "dotfiles"
+        ? splitAtDotfilesCutover(w)
+        : { commits: null, prs: { from: w.startIso.slice(0, 10), to: lastDayOfMonth(w) } };
+
+  let titles: string[] = [];
+  if (split.commits) {
     const r = await run(
-      ["git", "log", `--since=${w.startIso}`, `--until=${w.endIso}`, "--format=%s"],
+      ["git", "log", `--since=${split.commits.sinceIso}`, `--until=${split.commits.untilIso}`, "--format=%s"],
       repo,
     );
     if (!r.ok) {
       warn(`${name}: ${r.error}`);
       return empty;
     }
-    return { ...empty, ...countFeatFix(r.value.split("\n")) };
+    titles = r.value.split("\n");
   }
+  if (!split.prs) return { ...empty, ...countFeatFix(titles) };
+
   const r = await run(
     [
       "gh", "pr", "list", "--state", "merged",
-      "--search", `merged:${w.startIso.slice(0, 10)}..${lastDayOfMonth(w)}`,
+      "--search", `merged:${split.prs.from}..${split.prs.to}`,
       "--json", "title", "--limit", "200",
     ],
     repo,
@@ -158,8 +172,13 @@ async function repoRow(repo: string, w: MonthWindow): Promise<RepoRow> {
   }
   try {
     const parsed: unknown = JSON.parse(r.value);
-    const titles = Array.isArray(parsed) ? parsed.map((p: unknown) => stringField(p, "title")) : [];
-    return { ...empty, ...countFeatFix(titles), mergedPrs: titles.length };
+    const prTitles = Array.isArray(parsed) ? parsed.map((p: unknown) => stringField(p, "title")) : [];
+    // A window spanning the cutover has PRs for only part of the month: N/A, like a pre-cutover one.
+    return {
+      ...empty,
+      ...countFeatFix([...titles, ...prTitles]),
+      mergedPrs: split.commits ? null : prTitles.length,
+    };
   } catch {
     warn(`${name}: gh output not JSON`);
     return empty;
@@ -167,7 +186,7 @@ async function repoRow(repo: string, w: MonthWindow): Promise<RepoRow> {
 }
 
 async function guardStats(w: MonthWindow): Promise<GuardStats | null> {
-  const commits: { repo: string; message: string }[] = [];
+  const commits: { repo: string; message: string; date: string }[] = [];
   const sources: { dir: string; paths: string[] }[] = [
     {
       dir: join(home, "dotfiles"),
@@ -178,7 +197,7 @@ async function guardStats(w: MonthWindow): Promise<GuardStats | null> {
   let failed = false;
   for (const s of sources) {
     const r = await run(
-      ["git", "log", `--since=${w.startIso}`, `--until=${w.endIso}`, "--format=%B%x00", ...s.paths],
+      ["git", "log", `--since=${w.startIso}`, `--until=${w.endIso}`, "--format=%cI%x01%B%x00", ...s.paths],
       s.dir,
     );
     if (!r.ok) {
@@ -192,7 +211,10 @@ async function guardStats(w: MonthWindow): Promise<GuardStats | null> {
         .split("\0")
         .map((m) => m.trim())
         .filter((m) => m !== "")
-        .map((message) => ({ repo, message })),
+        .map((entry) => {
+          const [date = "", ...body] = entry.split("\x01");
+          return { repo, date: date.trim(), message: body.join("\x01").trim() };
+        }),
     );
   }
   return failed ? null : countGuardCommits(commits);

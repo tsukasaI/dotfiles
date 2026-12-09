@@ -1,6 +1,6 @@
 ---
 name: worktree-flow
-description: Branch → PR → merge → cleanup in a git worktree, for every repo except dotfiles and ops (those commit to main). Load before starting branch work there, before resuming a branch from an earlier session, and when merging a PR or cleaning up worktrees and branches afterwards.
+description: Branch → PR → merge → cleanup in a git worktree, for every repo except ops (it commits to main). Load before starting branch work there, before resuming a branch from an earlier session, and when merging a PR or cleaning up worktrees and branches afterwards.
 ---
 
 # Branch work in a worktree
@@ -47,6 +47,19 @@ After review-gate approves:
 4. In the main checkout: `git pull --rebase origin main`, then
    `git remote prune origin` to drop tracking refs of deleted remote
    branches.
+
+In `dotfiles` the main checkout is the live config, so the merge is not
+live until step 4, and step 4 has two limits:
+
+- First run `git status --short` in `~/dotfiles`. If any line other than
+  `??` shows (a tracked file changed), stop and report it instead of
+  pulling: the pull's autostash could leave conflict markers in a live
+  file.
+- Pull `origin main` only, never another remote or branch.
+
+Then tell the user when the merged diff touches a file that runs from a
+store copy (the `nix-darwin/claude-guards.nix` list): that change waits for
+`guard-diff` and `sudo darwin-rebuild switch`.
 
 Observed (slotfinder #129, #127, #131): step 1 run inside a worktree
 merges and deletes the remote branch without error. For a worktree entered

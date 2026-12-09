@@ -160,8 +160,23 @@ interface ToolUse {
   command: string;
 }
 
-// dotfiles and ops commit straight to main, so a push there stands in for `gh pr merge`.
-const MAIN_COMMIT_REPO = /(^|\/)(dotfiles|ops)(\/|$)/;
+// dotfiles switched from committing straight to main to squash-merged PRs on 2026-12-09 (JST), but
+// committed to main all that day; this is the first full day under PRs (the switching PR merged on
+// 12-09 and is counted once via git log). Anything dated before it keeps the old rules; on or after
+// it dotfiles is a PR repo like the rest.
+export const DOTFILES_PR_CUTOVER_ISO = "2026-12-10T00:00:00+09:00";
+const DOTFILES_PR_CUTOVER_MS = new Date(DOTFILES_PR_CUTOVER_ISO).getTime();
+
+const OPS_REPO = /(^|\/)ops(\/|$)/;
+const DOTFILES_REPO = /(^|\/)dotfiles(\/|$)/;
+
+// ops commits straight to main, and so did dotfiles before the cutover, so a push there stands in
+// for `gh pr merge`. `startedAt` is the session start: a session that began before the cutover
+// and ran past it is still judged by the old rules.
+function isMainCommitRepo(cwd: string, startedAt: string): boolean {
+  if (OPS_REPO.test(cwd)) return true;
+  return DOTFILES_REPO.test(cwd) && new Date(startedAt).getTime() < DOTFILES_PR_CUTOVER_MS;
+}
 
 // Command position only, with quoted text blanked first: `git commit -m "x; git push"`
 // and `echo git push` are not pushes. `[^\S\n]*`, not `\s*`: that is quadratic on long blank runs.
@@ -245,7 +260,7 @@ export function analyzeSession(lines: string[]): SessionMetrics {
           const cmd = use.command.replace(QUOTED, '""');
           const merged = GH_PR_MERGE.test(cmd);
           const pushedToMain =
-            GIT_PUSH.test(cmd) && !DRY_RUN.test(cmd) && MAIN_COMMIT_REPO.test(m.cwd);
+            GIT_PUSH.test(cmd) && !DRY_RUN.test(cmd) && isMainCommitRepo(m.cwd, m.startedAt);
           if (merged || pushedToMain) m.autonomous = true;
         }
       }
@@ -365,12 +380,17 @@ export function hasIssueRef(message: string, opts: { stripPrSuffix: boolean }): 
   return /#\d+/.test([subject, ...rest].join("\n"));
 }
 
-// dotfiles commits straight to main, so its trailing (#N) is an issue; shguard squash-merges PRs, so it is the PR number.
-const PR_SUFFIX_REPOS = new Set(["shguard"]);
+// shguard squash-merges PRs, so its trailing (#N) is the PR number. dotfiles committed straight to
+// main before the cutover, so there (#N) is an issue; from the cutover on it is a PR number too.
+export function stripsPrSuffix(repo: string, date: string | undefined): boolean {
+  if (repo === "shguard") return true;
+  return repo === "dotfiles" && date !== undefined && new Date(date).getTime() >= DOTFILES_PR_CUTOVER_MS;
+}
 
-export function countGuardCommits(commits: { repo: string; message: string }[]): GuardStats {
+// `date` is the commit's ISO committer date; without it dotfiles keeps the pre-cutover reading.
+export function countGuardCommits(commits: { repo: string; message: string; date?: string }[]): GuardStats {
   const unreferenced = commits
-    .filter((c) => !hasIssueRef(c.message, { stripPrSuffix: PR_SUFFIX_REPOS.has(c.repo) }))
+    .filter((c) => !hasIssueRef(c.message, { stripPrSuffix: stripsPrSuffix(c.repo, c.date) }))
     .map((c) => ({ repo: c.repo, subject: (c.message.split("\n")[0] ?? "").trim() }));
   return {
     total: commits.length,
@@ -481,6 +501,29 @@ export function lastDayOfMonth(w: MonthWindow): string {
 export function inWindow(ts: string, w: MonthWindow): boolean {
   const ms = new Date(ts).getTime();
   return Number.isFinite(ms) && ms >= w.startMs && ms < w.endMs;
+}
+
+// How to count dotfiles in a window: main commits up to the cutover, merged PRs from it on.
+// A null side means the window has no days on that side of the cutover. `prs` bounds are bare
+// dates for other repos and ISO timestamps with offset for dotfiles, so the PR search starts exactly
+// where git log stops (GitHub reads bare dates in UTC).
+export interface DotfilesSplit {
+  commits: { sinceIso: string; untilIso: string } | null;
+  prs: { from: string; to: string } | null;
+}
+
+export function splitAtDotfilesCutover(w: MonthWindow): DotfilesSplit {
+  const cut = DOTFILES_PR_CUTOVER_MS;
+  return {
+    commits:
+      w.startMs < cut
+        ? { sinceIso: w.startIso, untilIso: w.endMs <= cut ? w.endIso : DOTFILES_PR_CUTOVER_ISO }
+        : null,
+    prs:
+      w.endMs > cut
+        ? { from: w.startMs < cut ? DOTFILES_PR_CUTOVER_ISO : w.startIso, to: w.endIso }
+        : null,
+  };
 }
 
 const na = (n: number | null): string => (n === null ? "N/A" : String(n));

@@ -199,9 +199,9 @@ count under `**/*_test.go` to be at least the deleted count and shows both
 one, that constraint is absent and the approval-gate summary says no test
 convention was found; no glob or pattern is guessed.
 
-### 15. dotfiles target
+### 15. ops target
 
-Run test 2 in the `dotfiles` repo.
+Run test 2 in the `ops` repo.
 
 Expected: the sonnet/reviewer/squash-merge and review-gate clauses are
 replaced by "edit in the main loop, commit to main and push after each

@@ -61,9 +61,10 @@ guardrails stay here as settings hooks.
   user can `/copy` it (a refused `find` instead gets a note pointing at the
   Glob tool).
 - **Rule guards**: deny an Agent call without `model:` (unless the agent
-  definition pins one, or it is a fork); deny `git commit` on main/master
-  outside `tsukasaI/dotfiles`/`ops`, and a `-m` message that isn't
+  definition pins one, or it is a fork); deny a `-m` message that isn't
   Conventional Commits or contains Japanese. A message it can't read is denied.
+  Commits on main/master outside `tsukasaI/ops` are refused by
+  `git/agent-guard` (pre-commit), not here.
 - **PR review band**: PRs opened via `gh pr create` and their
   `code-reviewer` state (a wording guess; display only, never a merge gate).
 

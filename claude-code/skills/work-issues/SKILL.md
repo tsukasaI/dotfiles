@@ -1,6 +1,6 @@
 ---
 name: work-issues
-description: Works a list of triaged GitHub issues in parallel, one sonnet implementer per issue in its own git worktree, with the review gate and the merge kept in the main loop. User-invoked as /work-issues #<issue> ...; Claude may invoke it after /triage when the user asks (e.g. "G1を進めて"). Not for dotfiles/ops, and never from a subagent.
+description: Works a list of triaged GitHub issues in parallel, one sonnet implementer per issue in its own git worktree, with the review gate and the merge kept in the main loop. User-invoked as /work-issues #<issue> ...; Claude may invoke it after /triage when the user asks (e.g. "G1を進めて"). Not for ops, and never from a subagent.
 argument-hint: #issue番号 ...
 ---
 
@@ -13,8 +13,8 @@ CLAUDE.md, `review-gate` and `worktree-flow` do not already set.
 
 Launch argument: $ARGUMENTS
 
-Not for `dotfiles` or `ops`: they have no PR to gate on. Work their issues
-in the main loop, one at a time, committing to main.
+Not for `ops`: it has no PR to gate on. Work its issues in the main loop,
+one at a time, committing to main.
 
 ## Read the issues
 
@@ -84,7 +84,8 @@ spec, written out by the main loop:
   not evidence: it is the one whose tests are being guarded.
 - Merge one PR at a time: `gh pr merge <n> --squash --delete-branch`,
   confirm `MERGED`, then `git pull --rebase origin main` in the main
-  checkout. A PR that another lane's merge left conflicting goes back to
+  checkout (in `dotfiles`, after the main-checkout check in
+  `worktree-flow`). A PR that another lane's merge left conflicting goes back to
   its implementer to merge `origin/main` (a merge, not a rebase, so no
   force push) and re-run `Verification`.
 - `needs-decision` issues from the review are created without asking, at
