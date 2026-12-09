@@ -17,7 +17,8 @@
     "~/.claude/skills/shell-tools",
     "~/.claude/skills/user-handoff",
     "~/.claude/skills/goal-loop",
-    "~/.claude/skills/commit-format"
+    "~/.claude/skills/commit-format",
+    "/etc/pstack-skills"
   ],
   "prompts": [
     "~/dotfiles/pi/prompts"
