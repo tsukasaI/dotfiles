@@ -104,11 +104,24 @@
 
 ## 5. 案だけ出して、決めないもの
 
-- サブエージェントに頼るスキルの一覧と、pi 側の扱い。pi はたまにしか使わず、API 課金なので、最小限にする。
-- decisions.tsv をリポジトリの外のどこに置くか。architect / why に「既存の ADR を先に読む」を足す案。
-- setup-pstack が担っている役割ごとのモデル指定を、Claude Code の agents 定義と pi の設定でどう置き換えるか。
-- /work-issues から architect / interrogate / show-me-your-work を呼ぶ案。
-- transcript を読むスキルを動かす案。commit 2985a12 の拒否は外さないことが前提。例えば、現在のセッションの transcript だけを読める場所へ書き出す。
+各項目の「案」は 2026-12-09 時点の提案で、どれもまだ実装していない。1か月後の見直し（§1）で、呼び出し回数と合わせて採否を決める。
+
+- サブエージェントに頼るスキルと、pi 側の扱い。pi はたまにしか使わず、API 課金なので、最小限にする。
+  - 頼るもの: arena、interrogate、swarm、how、no-comments、no-prose、maintain-verification-skill、automate-me、recall、show-me-your-work（監査）、blast-radius（arena を使うとき）、poteto-mode。上流は Cursor の `Task` ツールと `subagent_type`（`poteto-agent`、`generalPurpose`、`comment-sicko`）を前提に書かれている。
+  - 案: Claude Code では手を入れず、`Agent` ツールで読み替えて動かす。pi では、`subagent.ts` の4役（scout、research、worker、reviewer）に収まる how と interrogate だけを使う。arena と swarm は並列数がそのまま課金に効くので、pi では使わない。
+- decisions.tsv の置き場所。上流の既定は作業ディレクトリの `decisions.tsv`（並行時は `.audit/<task-slug>.tsv`）で、commit しない。
+  - 案: 上流の既定のまま使い、各リポジトリの `.gitignore` に `decisions.tsv` と `.audit/` を足す。リポジトリの外（`~/.local/share/` など）に置くと、`scripts/log.sh` の書き込み先を変えることになり、上流を書き換える。
+  - architect と why に「既存の ADR を先に読む」を足す案: 自作の `<skill>-local` を作る必要がある。1か月後に architect と why が実際に使われていたら考える。
+- setup-pstack が担うモデルの割り当て。上流は `~/.cursor/rules/pstack-models.mdc` を読む。このファイルが無いときは、各スキルに書かれた既定（Cursor のスラッグ、例 `claude-opus-5-5-high-fast`、`gemini-4-neon-xhigh`）を使う。スラッグが拒否されたら、近い系統に読み替えるよう書かれている。
+  - 案: mdc は作らない。上流の読み替えの規則に任せ、Claude Code では `fable`、`opus`、`sonnet` に落ちる。グローバル CLAUDE.md の「`model:` を明示し、既定は sonnet」とは衝突するが、pstack は手で呼んだときだけ効くので、呼んだ時点で上流の既定（opus と fable が中心）を受け入れたとみなす。
+  - 残る問題: arena と interrogate の cross-judge は、「親と別のベンダー」を条件にしている。この Mac には Claude 以外のモデルが無いので、judge は飛ぶか、同じベンダーで代える。上流は、この場合は飛ばしたと報告するよう書いている。
+- /work-issues から architect、interrogate、show-me-your-work を呼ぶ案。
+  - 案: 今は繋がない。/work-issues は実装役が sonnet で、レビューは review-gate が持つ。まず interrogate を手で何回か呼び、review-gate が拾えなかった指摘が出るかを見る（§1 の「成果物を疑う」）。効果があれば、review-gate の前に置く段として足す。
+- transcript を読むスキル（recall、automate-me の手順1、show-me-your-work の監査）。commit 2985a12 の拒否は外さないことが前提。
+  - 案: 動かさない。代わりの経路は2つある。どちらも採るなら別の作業として行う。
+    - 現在のセッションの transcript だけを、本人が書き出して渡す。
+    - logs.db から本人が抜き出して渡す（`docs/pstack-usage.sql` と同じ運用）。
+  - recall の役は、今は handover と cc-memory が担っている。
 
 ## 6. 事前検証
 
@@ -116,3 +129,22 @@
   - rev で固定しているので、勝手に壊れることはない。
   - 撤退するときは、`flake.nix` の input と outputs の引数、`environment.etc."pstack-skills"`、`nix-darwin/pstack-skills.{nix,txt}`、setup.sh のブロック、`pi/settings.json` の1行を消す。`darwin-rebuild switch`（`/etc` のリンクが消える）のあと、`claude-code/skills/` に残ったリンクと `.gitignore` を消す。自分の修正版は `claude-code/skills/` に残る。
 - 「一覧が2箇所になる」（本人の答え）への対策: pi をディレクトリ指定にし、一覧を1ファイルにまとめる。
+
+## 7. 導入時点の状態（2026-12-09）
+
+- 固定: `cursor/plugins` の rev `e8c120c934bfba4e95da2644a9fa573181c92bff`。一覧は57件（上流の60件から setup-pstack、reflect、make-bot-ui を除いた数）。
+- リンクの構成:
+
+  ```
+  /nix/store/…-pstack-skills/<name>/      （テストファイルを除いたコピー）
+    ← /etc/pstack-skills                  （environment.etc）
+       ← pi が直接読む                    （pi/settings.json の skills）
+       ← claude-code/skills/<name>        （setup.sh のリンク、.gitignore は自動生成）
+            ← ~/.claude/skills            （ディレクトリごとの symlink）
+  ```
+
+  `~/.claude/skills/poteto-mode/playbooks/` の補助ファイルは、Read ツールで確認なしに読めた（2026-12-09、auto モードで確認）。
+- 常に読み込まれる量:
+  - pi: 増えない。pi 1.7.0 の `dist/core/skills.js` は、`disable-model-invocation: true` のスキルをシステムプロンプトから外している。
+  - Claude Code: ほぼ増えない（推測）。Claude Code の文書では、このフラグを付けたスキルは説明文もコンテキストに入らない。このセッションに渡されたスキル一覧にも pstack は無かった。ただし、このセッションが導入後に読み込み直したものかは確かめていない。
+- クラウドセッション: pstack は入らない。クラウドの設定は `claude-code/cloud/` の setup script が入れ、`/etc/pstack-skills` も setup.sh のリンクも無いため。自作スキルは1件も消していないので、クラウドで使えなくなった機能は無い。pstack をクラウドでも使いたくなったら、setup script で上流を同じ rev で取得する形になる（未着手）。
