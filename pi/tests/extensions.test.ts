@@ -7,6 +7,11 @@ import { join } from "node:path";
 import gitCheckpoint, { createCheckpoint } from "../extensions/git-checkpoint.ts";
 import usageLog, { costTotals, monthFile, readMonth, summarize, toRecord } from "../extensions/usage-log.ts";
 
+// A git hook (lefthook pre-push) exports GIT_DIR and friends; run from a worktree they point at
+// the real repo, so `git init` in the temp dir would write the real .git/config. Drop them here,
+// before any git call by the test or by the extensions under test.
+for (const key of Object.keys(process.env)) if (key.startsWith("GIT_")) delete process.env[key];
+
 const sh = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
 
 function fakePi() {
