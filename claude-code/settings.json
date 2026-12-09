@@ -114,7 +114,11 @@
       "Edit(~/dotfiles/nix-darwin/**)",
       "Edit(~/dotfiles/git/**)",
       "Edit(~/dotfiles/.github/**)",
-      "Edit(~/dotfiles/claude-code/settings.json)"
+      "Edit(~/dotfiles/claude-code/settings.json)",
+      "Edit(~/dotfiles/.claude/worktrees/**/nix-darwin/**)",
+      "Edit(~/dotfiles/.claude/worktrees/**/git/**)",
+      "Edit(~/dotfiles/.claude/worktrees/**/.github/**)",
+      "Edit(~/dotfiles/.claude/worktrees/**/claude-code/settings.json)"
     ],
     "defaultMode": "auto"
   },

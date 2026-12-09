@@ -1,6 +1,7 @@
 {
   "claudeMdExcludes": [
     "**/coding-guidelines/**",
-    "/Users/inouetsukasa/dotfiles/claude-code/CLAUDE.md"
+    "/Users/inouetsukasa/dotfiles/claude-code/CLAUDE.md",
+    "/Users/inouetsukasa/dotfiles/.claude/worktrees/**/claude-code/CLAUDE.md"
   ]
 }

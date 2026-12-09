@@ -63,6 +63,9 @@ check_path() {
   # hook, slop-guard, agent-browser-guard, shguard config.toml, agent-guard):
   # the repo copies run only after the user's darwin-rebuild switch.
   # save-transcript.ts and lib/ still run from the repo, outside the sandbox.
+  # The dotfiles/pi rows repeat for session worktrees (.claude/worktrees/<n>/):
+  # a change made there reaches the live repo on merge and pull, with no
+  # other prompt on the way. The claude-code/ suffix rows already match there.
   case "$path" in
     */.claude/hooks/block-config-edit.sh | \
     */claude-code/hooks/save-transcript.ts | \
@@ -82,6 +85,12 @@ check_path() {
     */dotfiles/pi/extensions/file-guard.ts | \
     */dotfiles/pi/extensions/shguard.ts | \
     */dotfiles/pi/extensions/style-guards.ts | \
+    */dotfiles/.claude/worktrees/*/pi/pi-factory | \
+    */dotfiles/.claude/worktrees/*/pi/Dockerfile.pi | \
+    */dotfiles/.claude/worktrees/*/pi/settings.json | \
+    */dotfiles/.claude/worktrees/*/pi/extensions/file-guard.ts | \
+    */dotfiles/.claude/worktrees/*/pi/extensions/shguard.ts | \
+    */dotfiles/.claude/worktrees/*/pi/extensions/style-guards.ts | \
     */lefthook.* | */lefthook-local.* | */.lefthook* | \
     */.githooks/*)
       printf '[BLOCKED: GUARDRAIL_PROTECTION] "%s" defines the PreToolUse guardrails and must not be edited by Claude.\nAsk the user to apply the change manually.\n' "$basename" >&2

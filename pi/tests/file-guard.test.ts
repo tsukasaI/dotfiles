@@ -106,6 +106,13 @@ describe("pi guard files", () => {
 		expect(isPiGuardFile("/r/pi/extensions/statusline.ts", "/r/pi")).toBe(false);
 		expect(isPiGuardFile("/r/pi/AGENTS.md", "/r/pi")).toBe(false);
 	});
+	test("a session worktree's copies of the own guards are protected", () => {
+		expect(isPiGuardFile("/r/.claude/worktrees/wt/pi/settings.json", "/r/pi")).toBe(true);
+		expect(isPiGuardFile("/r/.claude/worktrees/wt/pi/extensions/file-guard.ts", "/r/pi")).toBe(true);
+		expect(isPiGuardFile("/r/.claude/worktrees/a/b/pi/Dockerfile.pi", "/r/pi")).toBe(true);
+		expect(isPiGuardFile("/r/.claude/worktrees/wt/pi/extensions/statusline.ts", "/r/pi")).toBe(false);
+		expect(isPiGuardFile("/other/.claude/worktrees/wt/pi/settings.json", "/r/pi")).toBe(false);
+	});
 	test("a PI_CODING_AGENT_DIR agent dir is protected too", () => {
 		expect(isPiGuardFile("/x/agent/settings.json", "/r/pi", "/x/agent")).toBe(true);
 		expect(isPiGuardFile("/x/agent/extensions/a.ts", "/r/pi", "/x/agent")).toBe(true);

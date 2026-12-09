@@ -93,7 +93,10 @@ needs no further step once it is pushed.
   for shguard), not the installed command.
 - **`permissions.ask` covers `nix-darwin/`, `git/`, `.github/` and
   `claude-code/settings.json`**: an Edit there prompts with the diff. pi
-  cannot prompt, so its file-guard blocks the same paths.
+  cannot prompt, so its file-guard blocks the same paths. The rules repeat
+  for session worktrees (`.claude/worktrees/**/`), as do the `pi/` rows of
+  `block-config-edit.sh`: rules keyed on the main checkout's absolute paths
+  miss a worktree copy, which reaches the live repo on merge and pull.
 - **Skills run live through the `~/.claude/skills` symlink**: an edit is in
   production immediately, committed or not. Check `git status` before assuming
   committed state equals running state.

@@ -76,8 +76,17 @@ describe("guardrail files", () => {
     "/x/proj/lefthook.yml",
     "/x/proj/.lefthook-local.yml",
     "/x/proj/.githooks/pre-push",
+    "/x/dotfiles/pi/settings.json",
+    "/x/dotfiles/.claude/worktrees/wt/pi/settings.json",
+    "/x/dotfiles/.claude/worktrees/wt/pi/extensions/file-guard.ts",
+    "/x/dotfiles/.claude/worktrees/wt/pi/pi-factory",
+    "/x/dotfiles/.claude/worktrees/wt/claude-code/lib/a.ts",
   ])("%s", (path) => {
     expectBlocked(run("Edit", path), "GUARDRAIL_PROTECTION");
+  });
+
+  test("other pi files in a worktree stay editable", () => {
+    expect(run("Edit", "/x/dotfiles/.claude/worktrees/wt/pi/extensions/format.ts").code).toBe(0);
   });
 });
 
