@@ -120,6 +120,13 @@ needs no further step once it is pushed.
   created with `security add-*`) without a prompt. `gh`'s keyring failure in
   the sandbox is a different mechanism. shguard denies the direct calls; a
   script file calling `security` is not caught.
+- **`sandbox.filesystem.denyRead` stops Bash only.** The Read tool checks
+  `permissions.deny`, so a path listed only in `denyRead` stays readable:
+  transcripts under `~/.claude/projects` were until commit `2985a12`. When
+  adding a path to `denyRead`, add the matching `Read(...)` rule to
+  `permissions.deny` too (a `Read` rule also reaches the sandbox). Keep the
+  transcript rule narrowed to `**/*.jsonl`: large Bash output is saved under
+  `tool-results/` in the same directory and has to stay readable.
 - **shguard is the PreToolUse Bash enforcer** (wiring:
   `claude-code/hooks/README.md`; what a command may contain: `shell-tools`
   skill). It fails closed: anything it can't parse or match is denied, and
