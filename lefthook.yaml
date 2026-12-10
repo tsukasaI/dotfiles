@@ -34,6 +34,7 @@ pre-push:
         - "claude-code/hooks/block-config-edit.sh"
         - "tests/*.ts"
         - "git/agent-guard"
+        - "claude-code/scripts/push-to-turso.sh"
       run: prepush-sandbox bun test claude-code/hooks claude-code/lib claude-code/scripts/harness-metrics ./tests
     skill-test:
       glob: "claude-code/skills/**/*.ts"

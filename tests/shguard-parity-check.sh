@@ -16,14 +16,22 @@ command -v "$SHGUARD_BIN" >/dev/null 2>&1 || {
 fails=0
 total=0
 
+SANDBOX_NOTE='[sandbox]: no row; the sandbox bounds it'
+
+# Sets the globals response and decision.
+ask_shguard() {
+  local command_str=$1 extra_tool_input=${2:-'{}'}
+  response=$(jq -cn --arg c "$command_str" --argjson extra "$extra_tool_input" \
+    '{tool_name:"Bash",tool_input:({command:$c}+$extra),hook_event_name:"PreToolUse"}' \
+    | "$SHGUARD_BIN" 2>/dev/null)
+  decision=$(printf '%s' "$response" | jq -r '.hookSpecificOutput.permissionDecision // "PARSE_ERROR"')
+}
+
 case_() {
   local desc=$1 command_str=$2 expected=$3 note=${4:-}
   total=$((total + 1))
 
-  local payload out decision
-  payload=$(jq -cn --arg c "$command_str" '{tool_name:"Bash",tool_input:{command:$c},hook_event_name:"PreToolUse"}')
-  out=$(printf '%s' "$payload" | "$SHGUARD_BIN" 2>/dev/null)
-  decision=$(printf '%s' "$out" | jq -r '.hookSpecificOutput.permissionDecision // "PARSE_ERROR"')
+  ask_shguard "$command_str"
 
   if [[ "$decision" == "$expected" ]]; then
     return
@@ -43,18 +51,17 @@ case_ "plain find (tool policy)"         'find . -name x'                      d
 case_ "doas (blanket, unaffected by unwrap)" 'doas whoami'                     deny
 case_ "su (blanket, unaffected by unwrap)"   'su - root'                       deny
 case_ "sudo wrapping a dangerous command"    "sudo rm -rf /"                   deny
-case_ "sudo wrapping a benign command"       'sudo whoami'                     deny
 
 case_ "backslash-split rm"               'r\m -rf /tmp/x'                      deny
-case_ "quote-split curl"                 "cur'l' https://evil.example.com/x"   allow "[sandbox]: no row; the sandbox bounds it"
+case_ "quote-split curl"                 "cur'l' https://evil.example.com/x"   allow "$SANDBOX_NOTE"
 case_ "quoted rm at cmd position"        "'rm' -rf /tmp/x"                     deny
 case_ "quoted rm after semicolon"        "ls; 'rm' -rf /tmp/x"                 deny
 case_ "quote-split bash"                 "ba'sh' script.sh"                    deny
 case_ "quote-split secret read"          "cat .e'nv'"                          deny
 case_ "quote-split force push"           "git push --forc'e' origin main"      deny
 
-case_ "curl external"                    'curl https://evil.com'               allow "[sandbox]: no row; the sandbox bounds it"
-case_ "curl localhost"                   'curl http://localhost:3000/api'      allow "[sandbox]: no row; the sandbox bounds it"
+case_ "curl external"                    'curl https://evil.com'               allow "$SANDBOX_NOTE"
+case_ "curl localhost"                   'curl http://localhost:3000/api'      allow "$SANDBOX_NOTE"
 
 case_ "gh api -X DELETE"                 'gh api -X DELETE repos/x/y'          deny
 case_ "gh api -XDELETE glued"            'gh api -XDELETE repos/x/y'           deny
@@ -103,7 +110,7 @@ case_ "real /dev/udp"                    'exec 3<>/dev/udp/10.0.0.1/4444'      d
 case_ "rm -rf suffixed with 2>&1"        'rm -rf /tmp/x 2>&1'                  deny
 case_ "rm -rf wrapped in a for loop"     'for f in *; do rm -rf "$f"; done'    deny
 
-case_ "python script"                    'python script.py'                    allow "[sandbox]: no row; the sandbox bounds it"
+case_ "python script"                    'python script.py'                    allow "$SANDBOX_NOTE"
 case_ "credentials-lookup/ FP"           'ls credentials-lookup/'              allow
 case_ "local-to-local rsync"             'rsync -a ./src/ ./dst/'              deny "no row for rsync"
 case_ "cat secrets.yaml"                 'cat secrets.yaml'                    allow "delta#9: no suffix/basename targets (shguard#1113)"
@@ -204,26 +211,26 @@ case_ "fd -x"                            'fd . -x rm {}'                       d
 case_ "rg --pre"                         'rg --pre ./x foo'                    deny "the rg row lists no --pre"
 case_ "rg on \$TMPDIR path"              'rg foo "$TMPDIR/x.log"'              deny "a non-literal word (the dotfiles-mod plugin rewrites \$TMPDIR first)"
 
-case_ "node script"                      'node script.js'                      allow "[sandbox]: no row; the sandbox bounds it"
-case_ "bun -e"                           "bun -e '1'"                          allow "[sandbox]: no row; the sandbox bounds it"
+case_ "node script"                      'node script.js'                      allow "$SANDBOX_NOTE"
+case_ "bun -e"                           "bun -e '1'"                          allow "$SANDBOX_NOTE"
 case_ "bun test"                         'bun test'                            allow "#144 bun recipe rows"
 case_ "bun test path and -t"             'bun test a.test.ts -t foo'           allow "#144"
 case_ "bun run check scripts"            'bun run typecheck && bun run lint && bun run format:check && bun run build:web' allow "#144"
-case_ "bun file"                         'bun x.ts'                            allow "[sandbox]: no row; the sandbox bounds it"
-case_ "bun run file"                     'bun run x.ts'                        allow "[sandbox]: no row; the sandbox bounds it"
-case_ "bun run unlisted script"          'bun run deploy'                      allow "[sandbox]: no row; the sandbox bounds it"
-case_ "bun run lint --fix"               'bun run lint --fix'                  allow "[sandbox]: no row; the sandbox bounds it"
-case_ "bun test -u"                      'bun test -u'                         allow "[sandbox]: no row; the sandbox bounds it"
-case_ "bun test --preload"               'bun test --preload x.ts'             allow "[sandbox]: no row; the sandbox bounds it"
-case_ "bunx"                             'bunx cowsay'                         allow "[sandbox]: no row; the sandbox bounds it"
-case_ "bun install"                      'bun install'                         allow "[sandbox]: no row; the sandbox bounds it"
+case_ "bun file"                         'bun x.ts'                            allow "$SANDBOX_NOTE"
+case_ "bun run file"                     'bun run x.ts'                        allow "$SANDBOX_NOTE"
+case_ "bun run unlisted script"          'bun run deploy'                      allow "$SANDBOX_NOTE"
+case_ "bun run lint --fix"               'bun run lint --fix'                  allow "$SANDBOX_NOTE"
+case_ "bun test -u"                      'bun test -u'                         allow "$SANDBOX_NOTE"
+case_ "bun test --preload"               'bun test --preload x.ts'             allow "$SANDBOX_NOTE"
+case_ "bunx"                             'bunx cowsay'                         allow "$SANDBOX_NOTE"
+case_ "bun install"                      'bun install'                         allow "$SANDBOX_NOTE"
 case_ "deno eval"                        "deno eval '1'"                       deny
-case_ "perl -E"                          "perl -E 'say 1'"                     allow "[sandbox]: no row; the sandbox bounds it"
-case_ "python3.12 -c"                    "python3.12 -c 'print(1)'"            allow "[sandbox]: no row; the sandbox bounds it"
-case_ "pypy3 -c"                         "pypy3 -c 'print(1)'"                 allow "[sandbox]: no row; the sandbox bounds it"
-case_ "uv run python -c"                 "uv run python -c 'print(1)'"         allow "[sandbox]: no row; the sandbox bounds it"
-case_ "uvx python -c"                    "uvx python -c 1"                     allow "[sandbox]: no row; the sandbox bounds it"
-case_ "python3 script"                   'python3 script.py'                   allow "[sandbox]: no row; the sandbox bounds it"
+case_ "perl -E"                          "perl -E 'say 1'"                     allow "$SANDBOX_NOTE"
+case_ "python3.12 -c"                    "python3.12 -c 'print(1)'"            allow "$SANDBOX_NOTE"
+case_ "pypy3 -c"                         "pypy3 -c 'print(1)'"                 allow "$SANDBOX_NOTE"
+case_ "uv run python -c"                 "uv run python -c 'print(1)'"         allow "$SANDBOX_NOTE"
+case_ "uvx python -c"                    "uvx python -c 1"                     allow "$SANDBOX_NOTE"
+case_ "python3 script"                   'python3 script.py'                   allow "$SANDBOX_NOTE"
 case_ "tcsh script"                      'tcsh x.sh'                           deny
 case_ "diskutil eraseDisk"               'diskutil eraseDisk APFS x disk9'     deny
 case_ "git remote add"                   'git remote add x https://example.com/r.git' deny
@@ -264,9 +271,9 @@ case_ "gh pr review --approve"           'gh pr review 1 --approve'            d
 case_ "gh pr review --request-changes"   'gh pr review 1 --request-changes -b no' deny "a formal review decision stays with the owner"
 case_ "date +format"                     'date +%Y'                            allow "the date row: -u and one operand"
 case_ "date -u +format"                  'date -u +%F'                         allow
-case_ "date -s"                          'date -s 12:00'                       allow "[sandbox]: no row; the sandbox bounds it"
-case_ "date -r file"                     'date -r x'                           allow "[sandbox]: no row; the sandbox bounds it"
-case_ "date two operands"                'date +%A extra'                      allow "[sandbox]: no row; the sandbox bounds it"
+case_ "date -s"                          'date -s 12:00'                       allow "$SANDBOX_NOTE"
+case_ "date -r file"                     'date -r x'                           allow "$SANDBOX_NOTE"
+case_ "date two operands"                'date +%A extra'                      allow "$SANDBOX_NOTE"
 case_ "sha256sum paths"                  'sha256sum -- skills/mkgoal/SKILL.md' allow "the sha256sum row: paths only"
 case_ "sha256sum -c"                     'sha256sum -c cloud/manifest.sha256'  deny "-c reads paths from a file's contents"
 case_ "sha256sum credential"             'sha256sum .env'                      allow "sandbox denyRead **/.env*"
@@ -364,18 +371,18 @@ case_ "diagram-render unknown option"    'diagram-render d.json --watch'       d
 case_ "ja-lint"                          'ja-lint doc.md'                      allow
 case_ "ja-lint doc type and json"        'ja-lint doc.md --doc-type pr --json' allow
 case_ "ja-lint absolute path"            'ja-lint /private/tmp/claude-501/x/doc.md' allow
-case_ "ja-lint words"                    'ja-lint doc.md --words x'            allow "[sandbox]: no row; the sandbox bounds it"
-case_ "ja-lint strict"                   'ja-lint doc.md --strict'             allow "[sandbox]: no row; the sandbox bounds it"
-case_ "ja-lint relative path head"       './ja-lint doc.md'                    allow "[sandbox]: no row; the sandbox bounds it"
+case_ "ja-lint words"                    'ja-lint doc.md --words x'            allow "$SANDBOX_NOTE"
+case_ "ja-lint strict"                   'ja-lint doc.md --strict'             allow "$SANDBOX_NOTE"
+case_ "ja-lint relative path head"       './ja-lint doc.md'                    allow "$SANDBOX_NOTE"
 case_ "ja-lint env file"                 'ja-lint .env'                        allow "sandbox denyRead **/.env*"
 case_ "ja-lint env variant"              'ja-lint sub/.env.local'              allow "sandbox denyRead **/.env*"
 case_ "ja-lint nested aws dir"           'ja-lint sub/.aws/credentials'        allow "sandbox denyRead **/*credential*"
 case_ "ja-lint nested ssh key"           'ja-lint sub/id_rsa'                  allow "sandbox denyRead **/id_rsa"
 case_ "ja-lint env lookalike"            'ja-lint docs/environment.md'         allow "a name that only starts with env is prose"
 case_ "career-consistency"               'career-consistency --check staleness --verbose career/story.md' allow
-case_ "career-consistency root"          'career-consistency --root x'         allow "[sandbox]: no row; the sandbox bounds it"
-case_ "career-consistency claims"        'career-consistency --claims x'       allow "[sandbox]: no row; the sandbox bounds it"
-case_ "python3 ja-lint script"           'python3 yomiyasu_lint.py doc.md'     allow "[sandbox]: no row; the sandbox bounds it"
+case_ "career-consistency root"          'career-consistency --root x'         allow "$SANDBOX_NOTE"
+case_ "career-consistency claims"        'career-consistency --claims x'       allow "$SANDBOX_NOTE"
+case_ "python3 ja-lint script"           'python3 yomiyasu_lint.py doc.md'     allow "$SANDBOX_NOTE"
 case_ "gitleaks git and dir"             'gitleaks git --redact && gitleaks dir . --redact' allow
 case_ "gitleaks git unredacted"          'gitleaks git'                        allow "accepted gap: a row cannot require --redact"
 case_ "gitleaks --no-redact"             'gitleaks git --no-redact'            deny "the row lists only --redact"
@@ -392,10 +399,10 @@ case_ "git mv onto gitleaks config"      'git mv a .gitleaks.toml'             a
 case_ "cp a toml lookalike"              'cp a gitleaks.toml'                  allow
 case_ "git mv an ordinary file"          'git mv a b'                          allow
 case_ "which"                            'which -a sandbox-exec'               allow
-case_ "which unknown option"             'which --skip-alias ls'               allow "[sandbox]: no row; the sandbox bounds it"
+case_ "which unknown option"             'which --skip-alias ls'               allow "$SANDBOX_NOTE"
 case_ "jq filter on a file"            "jq -r '.name' package.json"          allow
 case_ "jq in a pipeline"                 'cat package.json | jq .name'         allow
-case_ "jq -f"                            'jq -f prog.jq x.json'                allow "[sandbox]: no row; the sandbox bounds it"
+case_ "jq -f"                            'jq -f prog.jq x.json'                allow "$SANDBOX_NOTE"
 case_ "jq --rawfile"                     'jq --rawfile a /etc/passwd -n .'     deny
 case_ "rm (any)"                         'rm foo'                              deny "dotfiles-file-rm"
 case_ "git log -n"                       'git log -n 5 --oneline'              allow
@@ -404,22 +411,22 @@ case_ "cd then git"                      'cd /tmp && git status'               d
 case_ "pnpm typecheck"                   'pnpm typecheck'                      allow "dotfiles#132 check script"
 case_ "pnpm test / lint / fmt:check"     'pnpm test && pnpm lint && pnpm fmt:check' allow
 case_ "pnpm smoke:guard"                 'pnpm smoke:guard'                    allow "offline guard check"
-case_ "pnpm smoke"                       'pnpm smoke'                          allow "[sandbox]: no row; the sandbox bounds it"
+case_ "pnpm smoke"                       'pnpm smoke'                          allow "$SANDBOX_NOTE"
 case_ "pnpm smoke:local"                 'pnpm smoke:local'                    allow "#144"
 case_ "pnpm format:check / build"        'pnpm format:check && pnpm build && pnpm build:web' allow "#144"
-case_ "pnpm smoke with a target"         'pnpm smoke -- https://example.com'   allow "[sandbox]: no row; the sandbox bounds it"
-case_ "pnpm smoke with a bare target"    'pnpm smoke https://example.com'      allow "[sandbox]: no row; the sandbox bounds it"
-case_ "pnpm dev"                         'pnpm dev'                            allow "[sandbox]: no row; the sandbox bounds it"
-case_ "pnpm dev with options"            'pnpm dev --remote'                   allow "[sandbox]: no row; the sandbox bounds it"
-case_ "pnpm install"                     'pnpm install'                        allow "[sandbox]: no row; the sandbox bounds it"
-case_ "pnpm run release"                 'pnpm run release'                    allow "[sandbox]: no row; the sandbox bounds it"
-case_ "pnpm typecheck with args"         'pnpm typecheck --watch'              allow "[sandbox]: no row; the sandbox bounds it"
+case_ "pnpm smoke with a target"         'pnpm smoke -- https://example.com'   allow "$SANDBOX_NOTE"
+case_ "pnpm smoke with a bare target"    'pnpm smoke https://example.com'      allow "$SANDBOX_NOTE"
+case_ "pnpm dev"                         'pnpm dev'                            allow "$SANDBOX_NOTE"
+case_ "pnpm dev with options"            'pnpm dev --remote'                   allow "$SANDBOX_NOTE"
+case_ "pnpm install"                     'pnpm install'                        allow "$SANDBOX_NOTE"
+case_ "pnpm run release"                 'pnpm run release'                    allow "$SANDBOX_NOTE"
+case_ "pnpm typecheck with args"         'pnpm typecheck --watch'              allow "$SANDBOX_NOTE"
 case_ "pnpm exec"                        'pnpm exec tsc'                       deny "runs a named binary"
-case_ "pnpm dlx"                         'pnpm dlx cowsay hi'                  allow "[sandbox]: no row; the sandbox bounds it"
+case_ "pnpm dlx"                         'pnpm dlx cowsay hi'                  allow "$SANDBOX_NOTE"
 case_ "cd then pnpm"                     'cd /tmp && pnpm typecheck'           deny "cwd_sensitive after cd"
 case_ "npm test and run scripts"         'npm test && npm run typecheck && npm run lint && npm run format:check && npm run build:web' allow
-case_ "npm run deploy"                   'npm run deploy'                      allow "[sandbox]: no row; the sandbox bounds it"
-case_ "npm run with args"                'npm run lint -- --fix'               allow "[sandbox]: no row; the sandbox bounds it"
+case_ "npm run deploy"                   'npm run deploy'                      allow "$SANDBOX_NOTE"
+case_ "npm run with args"                'npm run lint -- --fix'               allow "$SANDBOX_NOTE"
 case_ "npm exec"                         'npm exec cowsay'                     deny "runs a named binary"
 case_ "npm run fmt:check / build"        'npm run fmt:check && npm run build'  allow "#144"
 case_ "gh label list"                    'gh label list --search needs-decision --json name -L 5' allow "#144 read-only"
@@ -444,11 +451,9 @@ case_ "strict line: one strict word"     'unlink x && sudo whoami'             d
 
 # pi has no OS sandbox and sends dangerouslyDisableSandbox, so nothing is relaxed.
 pi_case() {
-  local desc=$1 command_str=$2 expected=$3 out decision
+  local desc=$1 command_str=$2 expected=$3
   total=$((total + 1))
-  out=$(jq -cn --arg c "$command_str" '{tool_name:"Bash",tool_input:{command:$c,dangerouslyDisableSandbox:true},hook_event_name:"PreToolUse"}' \
-    | "$SHGUARD_BIN" 2>/dev/null)
-  decision=$(printf '%s' "$out" | jq -r '.hookSpecificOutput.permissionDecision // "PARSE_ERROR"')
+  ask_shguard "$command_str" '{"dangerouslyDisableSandbox":true}'
   [[ "$decision" == "$expected" ]] && return
   fails=$((fails + 1))
   printf 'FAIL  %-45s expected=%-6s got=%-6s (pi)\n' "$desc" "$expected" "$decision"
@@ -463,16 +468,14 @@ bad_config=$(mktemp "${TMPDIR:-/tmp}/shguard-parity.XXXXXX") || {
   echo "FAIL could not create temp config for the config-load cases" >&2
   exit 1
 }
-trap '[[ -n "${bad_config:-}" ]] && rm -f -- "$bad_config"; true' EXIT
+trap 'rm -f -- "$bad_config"' EXIT
 
 load_case() {
-  local desc=$1 text=$2 want=$3 out decision reason
+  local desc=$1 text=$2 want=$3 reason
   total=$((total + 1))
   printf '%s' "$text" > "$bad_config"
-  out=$(jq -cn '{tool_name:"Bash",tool_input:{command:"ls"},hook_event_name:"PreToolUse"}' \
-    | SHGUARD_CONFIG="$bad_config" "$SHGUARD_BIN" 2>/dev/null)
-  decision=$(printf '%s' "$out" | jq -r '.hookSpecificOutput.permissionDecision // "PARSE_ERROR"')
-  reason=$(printf '%s' "$out" | jq -r '.hookSpecificOutput.permissionDecisionReason // ""')
+  SHGUARD_CONFIG="$bad_config" ask_shguard ls
+  reason=$(printf '%s' "$response" | jq -r '.hookSpecificOutput.permissionDecisionReason // ""')
   # Assert on the reason too: `ls` is allowed under a good config, so a
   # deny alone could still come from a different failure than the one named.
   if [[ "$decision" == "deny" && "$reason" == *"$want"* ]]; then

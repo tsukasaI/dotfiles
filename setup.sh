@@ -37,9 +37,9 @@ link_with_backup "$DOTFILES/git/gitconfig" ~/.gitconfig
 mkdir -p ~/.config/git
 link_with_backup "$DOTFILES/git/ignore" ~/.config/git/ignore
 link_with_backup "$DOTFILES/git/gitconfig-oss" ~/.config/git/gitconfig-oss
-# shguard's own default config lookup path (it does not read XDG_CONFIG_HOME).
-# The settings.json PreToolUse hook runs `shguard` without SHGUARD_CONFIG,
-# relying on this symlink instead.
+# For a plain `shguard`, which reads this path and not XDG_CONFIG_HOME. The
+# PreToolUse hook runs `shguard-hook`, which reads a store copy of the config
+# (nix-darwin/claude-guards.nix), not this link.
 mkdir -p ~/.config/shguard
 link_with_backup "$DOTFILES/claude-code/shguard/config.toml" ~/.config/shguard/config.toml
 # decision_log in that config; the log holds raw command lines.
@@ -60,7 +60,6 @@ link_with_backup "$DOTFILES/claude-code/themes" ~/.claude/themes
 link_with_backup "$DOTFILES/claude-code/settings.json" ~/.claude/settings.json
 link_with_backup "$DOTFILES/claude-code/CLAUDE.md" ~/.claude/CLAUDE.md
 link_with_backup "$DOTFILES/claude-code/AGENTS.md" ~/.claude/AGENTS.md
-chmod +x "$DOTFILES/claude-code/hooks/"*.sh 2>/dev/null || true
 
 CODING_GUIDELINES=${CODING_GUIDELINES:-$HOME/engineer/coding-guidelines}
 if [[ -d $CODING_GUIDELINES ]]; then
@@ -81,12 +80,7 @@ if [[ -d $CODING_GUIDELINES ]]; then
     fi
     ln -sfn "$CODING_GUIDELINES/$f" "$cg_rules/${f//\//-}"
   done <"$cg_list"
-  # Before the whole-repo link this was a directory of per-file links, which
-  # `ln -sfn` would link into instead of replacing.
-  if [[ -d ~/.claude/coding-guidelines && ! -L ~/.claude/coding-guidelines ]]; then
-    mv ~/.claude/coding-guidelines ~/.claude/coding-guidelines.backup."$(date +%Y%m%d-%H%M%S)"
-  fi
-  ln -sfn "$CODING_GUIDELINES" ~/.claude/coding-guidelines
+  link_with_backup "$CODING_GUIDELINES" ~/.claude/coding-guidelines
 else
   echo "WARNING: $CODING_GUIDELINES not found; coding-guidelines rules NOT linked." >&2
   echo "Clone tsukasaI/coding-guidelines there (or set CODING_GUIDELINES) and re-run setup.sh." >&2

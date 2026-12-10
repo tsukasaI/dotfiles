@@ -21,7 +21,7 @@ CARGO_AUDIT_SHA256=7fb9497f8594b389e5fce5ef9b92db08432996895b2e0c5a0167a69ed445c
 TOOL_DIR=/usr/local/bin
 
 SRC=${1-}
-CLAUDE_DIR=${HOME:-/root}/.claude
+CLAUDE_DIR=$HOME/.claude
 STATE=$CLAUDE_DIR/.dotfiles-cloud-files
 
 log() { echo "dotfiles-cloud: $*" >&2; }
@@ -32,10 +32,13 @@ die() {
 }
 
 warnings=0
-if ! { git config --global commit.gpgsign false && git config --global tag.gpgsign false; }; then
-  log "WARN: turning git signing off failed; commits will be signed with the platform's key"
+warn() {
+  log "WARN: $*"
   warnings=1
-fi
+}
+
+git config --global commit.gpgsign false && git config --global tag.gpgsign false ||
+  warn "turning git signing off failed; commits will be signed with the platform's key"
 
 [[ -n $SRC && -f $SRC/claude-code/AGENTS.md ]] || die "arg 1 must be a dotfiles checkout, got '$SRC'"
 CC=$SRC/claude-code
@@ -56,7 +59,7 @@ paths=()
 while IFS= read -r path; do
   excluded "$path" || paths+=("$path")
 done < <(git -C "$CC" ls-files -- AGENTS.md rules skills agents gitleaks/gitleaks.toml)
-printf '%s\n' "${paths[@]}" | grep -Fxq AGENTS.md || die "the checkout lacks AGENTS.md, which CLAUDE.md imports"
+[[ " ${paths[*]} " == *" AGENTS.md "* ]] || die "the checkout lacks AGENTS.md, which CLAUDE.md imports"
 
 git clone -q --depth 1 "$CG_URL" "$stage/cg" || die "could not clone $CG_URL"
 cg_list=$stage/cg/install/autoload.txt
@@ -102,19 +105,16 @@ done
 # from our own state file are touched: ~/.claude/skills also holds the
 # platform's own skills.
 if [[ -f $STATE ]]; then
+  declare -A is_installed
+  for path in "${installed[@]}"; do is_installed[$path]=1; done
   while IFS= read -r old; do
     [[ $old =~ ^(rules|skills|agents)/[A-Za-z0-9._/-]+$ && /$old/ != */../* ]] || continue
-    printf '%s\n' "${installed[@]}" | grep -Fxq -- "$old" && continue
+    [[ -n ${is_installed[$old]-} ]] && continue
     rm -f -- "${CLAUDE_DIR:?}/$old"
     rmdir -p --ignore-fail-on-non-empty -- "$(dirname "$CLAUDE_DIR/$old")" 2>/dev/null
   done <"$STATE"
 fi
 printf '%s\n' "${installed[@]}" >"$STATE" || die "write $STATE"
-
-warn() {
-  log "WARN: $*"
-  warnings=1
-}
 
 # Pass-through: on the Mac prepush-sandbox runs a repo's pre-push commands
 # under srt because git push runs outside Claude Code's sandbox; here the
@@ -143,12 +143,16 @@ printf '%s\n' 2.54 "$git_version" | sort -V -C ||
 GOBIN=$TOOL_DIR go install "github.com/zricethezav/gitleaks/v8@v$GITLEAKS_VERSION" ||
   warn "gitleaks was not installed"
 
+fetch_verified() {
+  local url=$1 sha=$2 dest=$3
+  curl -fsSL --proto '=https' --retry 3 --max-time 120 -o "$dest" "$url" &&
+    echo "$sha  $dest" | sha256sum -c --quiet -
+}
+
 # Not go install: atlas's command module has a replace directive, which go
 # install refuses. Needs atlasbinaries.com in the environment's allowed domains.
 {
-  curl -fsSL --proto '=https' --retry 3 --max-time 120 -o "$stage/atlas" \
-    "https://atlasbinaries.com/atlas/atlas-linux-amd64-v$ATLAS_VERSION" &&
-    echo "$ATLAS_SHA256  $stage/atlas" | sha256sum -c --quiet - &&
+  fetch_verified "https://atlasbinaries.com/atlas/atlas-linux-amd64-v$ATLAS_VERSION" "$ATLAS_SHA256" "$stage/atlas" &&
     install -m 755 "$stage/atlas" "$TOOL_DIR/atlas"
 } || warn "atlas was not installed"
 
@@ -156,8 +160,7 @@ GOBIN=$TOOL_DIR go install "github.com/zricethezav/gitleaks/v8@v$GITLEAKS_VERSIO
 # time limit on every snapshot rebuild.
 install_cargo_tool() {
   local name=$1 url=$2 sha=$3
-  curl -fsSL --proto '=https' --retry 3 --max-time 120 -o "$stage/$name.tar.gz" "$url" &&
-    echo "$sha  $stage/$name.tar.gz" | sha256sum -c --quiet - &&
+  fetch_verified "$url" "$sha" "$stage/$name.tar.gz" &&
     mkdir -p "$stage/$name" &&
     tar -xzf "$stage/$name.tar.gz" -C "$stage/$name" --strip-components=1 &&
     install -m 755 "$stage/$name/$name" "$TOOL_DIR/$name"
