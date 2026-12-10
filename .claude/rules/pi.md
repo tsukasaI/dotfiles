@@ -77,7 +77,9 @@ Pi coding agent on API-key billing, kept off Claude Code's subscription.
   guards and the files that run unsandboxed (`file-guard.ts`, `shguard.ts`,
   `style-guards.ts`, `settings.json`, `pi-factory`, `Dockerfile.pi`, `.pi`
   extension dirs), so changing those is a manual edit, as on the Claude
-  Code side.
+  Code side. It strips a leading `/System/Volumes/Data` before matching and
+  blocks `/.vol`, `/.nofollow` and `/.resolve` paths outright: macOS opens
+  the same files under them.
   Known gaps: grep/find/ls on a parent of a denied path still reach it,
   and a new file in `extensions/` can register its own tools.
   `compact-diff.ts` (`registerToolRenderer`, display only) collapses edit

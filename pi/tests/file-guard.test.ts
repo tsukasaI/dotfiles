@@ -107,6 +107,29 @@ describe("edit rules", () => {
 		expect(matchesAny(`/Users/me/.aw${longS}/config`, loadReadDeny(CLAUDE_SETTINGS, HOME))).toBe(true);
 		expect(isPiGuardFile(`/r/pi/exten${longS}ions/${fi}le-guard.ts`, "/r/pi")).toBe(true);
 	});
+	test("the data volume prefix does not hide a guarded path", () => {
+		const data = "/System/Volumes/Data";
+		const edit = loadEditBlock(CLAUDE_SETTINGS, HOME);
+		const read = loadReadDeny(CLAUDE_SETTINGS, HOME);
+		expect(matchesAny(`${data}/Users/me/dotfiles/claude-code/settings.json`, edit)).toBe(true);
+		expect(matchesAny(`${data}/Users/me/dotfiles/nix-darwin/flake.nix`, edit)).toBe(true);
+		expect(matchesAny(`${data}${data}/Users/me/dotfiles/nix-darwin/flake.nix`, edit)).toBe(true);
+		expect(matchesAny(`${data}/Users/me/.aws/config`, read)).toBe(true);
+		expect(matchesAny(`/SYSTEM/Volume${String.fromCodePoint(0x17f)}/data/Users/me/.aws/config`, read)).toBe(true);
+		expect(isPiGuardFile(`${data}/r/pi/settings.json`, "/r/pi")).toBe(true);
+		expect(matchesAny(`${data}/Users/me/dotfiles/README.md`, edit)).toBe(false);
+		expect(matchesAny(`${data}.env`, read)).toBe(false);
+		expect(matchesAny(data, read)).toBe(false);
+	});
+	test("paths that name a file by inode or resolver flag are blocked whatever they point at", async () => {
+		const allow = async () => ({ code: 0, stderr: "" });
+		for (const p of ["/.vol/16777234/2", "/.nofollow/w/a.ts", "/.resolve/1/w/a.ts", "/.VOL/1/2", "/System/Volumes/Data/.vol/1/2"]) {
+			expect(checkRead(p, [])?.block).toBe(true);
+			expect((await checkWrite(p, allow, "/r/pi"))?.block).toBe(true);
+		}
+		expect(checkRead("/w/.vol/a.ts", [])).toBeUndefined();
+		expect(checkRead("/.volume/a.ts", [])).toBeUndefined();
+	});
 	test("an unreadable settings file fails closed", async () => {
 		expect(() => loadEditBlock("/nonexistent/settings.json")).toThrow();
 		const v = await checkWrite("/w/a.ts", async () => ({ code: 0, stderr: "" }), "/r/pi", new Error("boom"));
@@ -170,6 +193,13 @@ describe("filesystem", () => {
 		mkdirSync(hooks, { recursive: true });
 		symlinkSync(hooks, join(dir, "hlink"));
 		expect((await checkWrite(join(dir, "hlink", "new.sh"), allow, join(dir, "pi"), loadEditBlock(CLAUDE_SETTINGS, HOME)))?.block).toBe(true);
+	});
+	// macOS only: /.vol does not exist elsewhere, so the link would be dangling.
+	test.if(process.platform === "darwin")("a symlink to an inode path prefix is blocked", async () => {
+		symlinkSync("/.vol", join(dir, "vlink"));
+		const p = join(dir, "vlink", "1", "2");
+		expect(checkRead(p, [])?.block).toBe(true);
+		expect((await checkWrite(p, allow, join(dir, "pi")))?.reason).toContain("hides which file it names");
 	});
 	test("hook verdicts: exit 2 carries stderr, a crash or timeout blocks", async () => {
 		const v = await checkWrite(join(dir, "ok.ts"), async () => ({ code: 2, stderr: "[BLOCKED: X] no" }), join(dir, "pi"));
