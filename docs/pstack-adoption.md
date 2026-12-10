@@ -47,6 +47,7 @@
 - 既存スキルの削除は、両方を読んで pstack 側が既存の機能をすべて含むと確認できたものに限る。
   - 削除すると、クラウドセッションではその機能が無くなる。クラウドには pstack が入らないため。
 - /triage と /work-issues は残す。
+  - その後（2026-12-10 追記）: 開発の手順を pstack に寄せるため、本人の判断で /work-issues を削除した。上の「すべて含むと確認できたものに限る」の例外で、複数の issue を並列で進める機能は無くなった。pstack には issue を整理するスキルが無いので、/triage は残す。triage 済みの issue は、番号と「Triage コメントに従う」ことを書いて /poteto-mode に渡し、レビューとマージは review-gate で行う（この流れはまだ試していない）。
 
 ### 突き合わせの結果（2026-12-09）
 
@@ -121,6 +122,7 @@
   - 残る問題: arena と interrogate の cross-judge は、「親と別のベンダー」を条件にしている。この Mac には Claude 以外のモデルが無いので、judge は飛ぶか、同じベンダーで代える。上流は、この場合は飛ばしたと報告するよう書いている。
 - /work-issues から architect、interrogate、show-me-your-work を呼ぶ案。
   - 案: 今は繋がない。/work-issues は実装役が sonnet で、レビューは review-gate が持つ。まず interrogate を手で何回か呼び、review-gate が拾えなかった指摘が出るかを見る（§1 の「成果物を疑う」）。効果があれば、review-gate の前に置く段として足す。
+  - その後（2026-12-10 追記）: /work-issues を削除したので、繋ぐ案は無くなった。interrogate を手で試して review-gate と比べることは変わらない。
 - transcript を読むスキル（recall、automate-me の手順1、show-me-your-work の監査）。commit 2985a12 の拒否は外さないことが前提。
   - 案: 動かさない。代わりの経路は2つある。どちらも採るなら別の作業として行う。
     - 現在のセッションの transcript だけを、本人が書き出して渡す。
@@ -152,3 +154,4 @@
   - pi: 増えない。pi 1.7.0 の `dist/core/skills.js` は、`disable-model-invocation: true` のスキルをシステムプロンプトから外している。
   - Claude Code: ほぼ増えない（推測）。Claude Code の文書では、このフラグを付けたスキルは説明文もコンテキストに入らない。このセッションに渡されたスキル一覧にも pstack は無かった。ただし、このセッションが導入後に読み込み直したものかは確かめていない。
 - クラウドセッション: pstack は入らない。クラウドの設定は `claude-code/cloud/` の setup script が入れ、`/etc/pstack-skills` も setup.sh のリンクも無いため。自作スキルは1件も消していないので、クラウドで使えなくなった機能は無い。pstack をクラウドでも使いたくなったら、setup script で上流を同じ rev で取得する形になる（未着手）。
+  - その後（2026-12-10 追記）: /work-issues を削除したので、クラウドでも使えなくなった。
