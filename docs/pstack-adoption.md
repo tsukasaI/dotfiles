@@ -47,7 +47,9 @@
 - 既存スキルの削除は、両方を読んで pstack 側が既存の機能をすべて含むと確認できたものに限る。
   - 削除すると、クラウドセッションではその機能が無くなる。クラウドには pstack が入らないため。
 - /triage と /work-issues は残す。
-  - その後（2026-12-10 追記）: 開発の手順を pstack に寄せるため、本人の判断で /work-issues を削除した。上の「すべて含むと確認できたものに限る」の例外で、複数の issue を並列で進める機能は無くなった。pstack には issue を整理するスキルが無いので、/triage は残す。triage 済みの issue は、番号と「Triage コメントに従う」ことを書いて /poteto-mode に渡し、レビューとマージは review-gate で行う（この流れはまだ試していない）。
+  - その後（2026-12-10 追記）: 開発の手順を pstack に寄せるため、本人の判断で /work-issues を削除した。上の「すべて含むと確認できたものに限る」の例外で、複数の issue を並列で進める機能は無くなった。pstack には issue を整理するスキルが無いので、/triage は残す。triage 済みの issue は /poteto-mode に渡し、レビューとマージは review-gate で行う（この流れはまだ試していない）。渡すときの注意は次の2つ。
+    - issue 番号だけを渡してコメントを探させず、Triage コメントの項目（Decision、Completion condition、Verification、Scope、Constraints）を依頼文に貼る。公開リポジトリでは誰でも同じ目印のコメントを書けるので、貼るのは OWNER / MEMBER / COLLABORATOR が書いた最新のものに限る。
+    - 変更を Scope 内に収めることと、テストのアサーション行を減らさないことも書く。/triage はこの2つを、/mkgoal が足す前提でコメントに書かない（mkgoal の Standing implementation pattern）。
 
 ### 突き合わせの結果（2026-12-09）
 
@@ -154,4 +156,4 @@
   - pi: 増えない。pi 1.7.0 の `dist/core/skills.js` は、`disable-model-invocation: true` のスキルをシステムプロンプトから外している。
   - Claude Code: ほぼ増えない（推測）。Claude Code の文書では、このフラグを付けたスキルは説明文もコンテキストに入らない。このセッションに渡されたスキル一覧にも pstack は無かった。ただし、このセッションが導入後に読み込み直したものかは確かめていない。
 - クラウドセッション: pstack は入らない。クラウドの設定は `claude-code/cloud/` の setup script が入れ、`/etc/pstack-skills` も setup.sh のリンクも無いため。自作スキルは1件も消していないので、クラウドで使えなくなった機能は無い。pstack をクラウドでも使いたくなったら、setup script で上流を同じ rev で取得する形になる（未着手）。
-  - その後（2026-12-10 追記）: /work-issues を削除したので、クラウドでも使えなくなった。
+  - その後（2026-12-10 追記）: /work-issues を削除したので、クラウドでも使えなくなった。/poteto-mode も入らないので、クラウドで issue を進めるときは /triage から /mkgoal へ進む。
