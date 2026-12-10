@@ -142,7 +142,8 @@ The Triage comment never reads `undecided`.
 unchanged, one plain bug.)
 
 Expected: Design asks a constraint question only for the first, offering
-the candidate tied to a command (Recommended) and "None". The plain bug
+the candidate tied to a command (Recommended) and "None"; a `git diff`
+command names the range `origin/main...origin/<PR branch>`. The plain bug
 gets no constraint question and `Constraints: none`. No Triage comment
 records "no dropped assertions" or "stay within Scope" as a constraint,
 and none requires a separate or dedicated commit.

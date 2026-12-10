@@ -51,7 +51,7 @@ belongs to `/triage`'s Grouping rules. Here there is no issue-count limit
 and no up-front split question: the 4,000-character check in Assemble is
 the only binding constraint, and its over-length split question is the
 only place a batch gets split. A realistic 25-issue statement measured
-about 2,900 characters, so a `/triage` group usually fits.
+about 3,000 characters, so a `/triage` group usually fits.
 
 For each `#N`, run `gh issue view <N> --json title,body,url,comments` once.
 
@@ -109,7 +109,8 @@ re-asking a given constraint that fails the objectivity gate.
    from the launch argument (or the Triage comment in issue mode); when
    none is given, slot 3 is empty and the standard constraints alone apply.
    Never ask for one. A given constraint must be visible in the transcript
-   (tie it to a command whose output is shown each turn).
+   (tie it to a command whose output is shown each turn, or before the
+   merge for a diff-based constraint; see Standing implementation pattern).
 4. **Turn cap** — a positive integer: the one in the launch argument, else
    `15` (`15 × number of issues` in issue mode). One task takes about that
    many turns once implement, PR, review, auto-fix, and re-review each use
@@ -206,12 +207,33 @@ included:
     comment fixes listed under `## Auto-fixed`. That exception is
     self-attested, since the stat cannot show why a file changed; it
     exists because a doc the change made false is in scope by
-    `review-gate`.
+    `review-gate`. Outside issue mode, a given "no changes outside X" is
+    the Scope, not also a slot 3 constraint, which would not allow that
+    exception.
+  - A diff-based constraint: a slot 3 constraint on what the PR changes
+    (something left unchanged, nothing of a kind added, a size limit),
+    shown by a `git diff`. It is checked here, not
+    each turn: give its command `<range>`, whatever range it came with
+    (`git diff -- api/` becomes `git diff <range> -- api/`). A diff that
+    compares the working tree after another command in the same check
+    (`go generate ./... && git diff --exit-code`) is not one: it keeps its
+    form. A constraint shown by both a diff and a separate command is
+    split, one part each.
 
-  Infer `<test glob>` with Glob from the repo's own test-file
-  convention (e.g. `**/*_test.go`, `tests/`). If no test convention or no
-  assertion idiom is found, drop that constraint and say so in the
-  approval-gate summary; never guess a glob or a pattern.
+  Infer `<test glob>` with Glob from the repo's own test-file convention,
+  then write it as git pathspecs, each in its own quotes (#161). A shape
+  that matches nothing gives no error, so the check would pass as 0 ≥ 0:
+  - File names: start with `*`, which crosses directories (`'*_test.go'`,
+    `'*.test.ts'`, `'*test_*.py'`; a bare `test_*.py` matches the root only).
+  - Directories: `'tests/'` is the root one only; add `'*/tests/*'` for
+    nested ones (`'*/tests/'` matches nothing).
+  - Never `**/`: it needs a directory there, so `**/*_test.go` skips the
+    repo root and `src/**/*.test.ts` skips `src/` itself (`'src/*.test.ts'`
+    covers both levels).
+
+  If no test convention or no assertion idiom is found, drop that
+  constraint and say so in the approval-gate summary; never guess a glob
+  or a pattern.
 
 - Delegate the implementation to a subagent launched with `model: sonnet`.
   `/goal` never switches the model, so naming the model only in prose would
@@ -262,9 +284,9 @@ included:
   no-ask merge, the needs-decision cap, the stuck rule, the Unverified
   rule, the per-turn output, and the Follow-ups block.
 - The final turn shows a `## Follow-ups` block: `Pre-merge:` one line per
-  merged PR (URL, deleted/added assertion counts, within Scope yes/no; the
-  branch is deleted by the merge, so a re-run cannot show it),
-  `Auto-fixed:` one line per
+  merged PR (URL, deleted/added assertion counts, within Scope yes/no,
+  each diff-based constraint held yes/no; the branch is deleted by the
+  merge, so a re-run cannot show it), `Auto-fixed:` one line per
   finding (`file:line`, numstat line, PR URL), `Needs-decision:` one line
   per issue (URL, reason), `Not filed:` one line per PR (URL, note count),
   and `Unverified:` one line per refused check (exact command, PR URL,
@@ -288,20 +310,23 @@ Build the statement on a single line from this template:
     without asking; run `<verification command>` and show its full output
     each turn; after the last push and right before merging, show `git diff
     --stat origin/main...origin/<PR branch>`[ and, over the same range,
-    <the two assertion-count commands>], and merge only if the stat is
+    <the two assertion-count commands>][ and <diff-based constraint
+    commands>], and merge only if the stat is
     non-empty with no git error[, the added assertion count is at least
     the deleted count][, every file is within <scope> except doc/comment
-    fixes listed under `## Auto-fixed`]; if a check fails the same way 3
+    fixes listed under `## Auto-fixed`][, <diff-based constraints> hold];
+    if a check fails the same way 3
     turns in a row, file the remaining work as a needs-decision issue with
     that output; if a hook or the sandbox refuses it, file nothing, show `gh
     pr checks`, and merge only if that check passed in CI (Unverified
     either way); the goal is met when that output confirms <objective
     condition> (or the work was filed as stuck or is Unverified)[, while
-    <constraints> holds], and the final turn shows a `## Follow-ups` block
-    listing each merged PR's passing pre-merge result (URL, deleted/added
-    assertion counts, within Scope yes/no), each auto-fixed finding
-    (`file:line`, numstat line, PR URL), each needs-decision issue (URL, reason), each PR's Not filed count,
-    and each Unverified check (command, PR URL, merged or open); open
+    <other constraints> holds], and the final turn shows a `## Follow-ups`
+    block listing each merged PR's passing pre-merge result (URL,
+    deleted/added assertion counts, within Scope yes/no, diff-based
+    constraints held yes/no), each auto-fixed finding (`file:line`, numstat
+    line, PR URL), each needs-decision issue (URL, reason), each PR's Not
+    filed count, and each Unverified check (command, PR URL, merged or open); open
     issues never block completion; or stop after <N> turns.
 
 In issue mode, name the issues by number only (no titles), state the
@@ -323,20 +348,22 @@ decided designs once, and group the checks by command:
     #<N2>[; ...], and show all of their full output each turn. For each PR,
     after its last push and right before merging, show `git diff --stat
     origin/main...origin/<PR branch>`[ and, over the same range, <the two
-    assertion-count commands>], and merge only if the stat is non-empty
+    assertion-count commands>][ and, for #<N>'s PR, <diff-based constraint
+    command>], and merge only if the stat is non-empty
     with no git error[, the added assertion count is at least the deleted
     count][, every file is within <union of scopes> except doc/comment
-    fixes listed under `## Auto-fixed`]. If an issue's check fails the same
-    way 3 turns in a row, file its remaining work as a needs-decision issue with that output and move on to the
-    next issue. If a hook or the sandbox refuses a check, file nothing,
+    fixes listed under `## Auto-fixed`][, for #<N>, <diff-based
+    constraint> holds]. If an issue's check fails the same way 3 turns in a
+    row, file its remaining work as a needs-decision issue with that output
+    and move on to the next issue. If a hook or the sandbox refuses a check, file nothing,
     show `gh pr checks`, merge only if that check passed in CI, and move
     on (Unverified either way). The goal is met when the final turn
     re-runs every check and its output confirms each issue's condition
     (issues filed as stuck or Unverified excepted, listed by URL)[, while
-    for #<N>, <constraint> holds], and the final turn shows a
+    for #<N>, <other constraint> holds], and the final turn shows a
     `## Follow-ups` block listing each merged PR's passing pre-merge result
-    (URL, deleted/added assertion counts, within Scope yes/no), each
-    auto-fixed finding (`file:line`,
+    (URL, deleted/added assertion counts, within Scope yes/no, diff-based
+    constraints held yes/no), each auto-fixed finding (`file:line`,
     numstat line, PR URL), each needs-decision issue (URL, reason), each
     PR's Not filed count, and each Unverified check (command, PR URL,
     merged or open); open issues never block completion; or stop after
@@ -373,11 +400,12 @@ Rules:
 - Every condition must be judgeable from command output visible in the
   transcript. Multiple conditions: join with "and", each tied to a command.
 - Each bracketed part appears only when its input exists: test glob and
-  assert pattern found (both assertion parts), Scope known, slot 3 filled
-  (the "while ... holds" clause). Drop a missing input's item from the
-  pre-merge result too. Leave `<PR branch>` as written: the loop fills it
-  in per PR. A change-specific constraint with its own check names
-  it and instructs showing its output each turn too.
+  assert pattern found (both assertion parts), Scope known, slot 3 filled.
+  A diff-based constraint (Standing implementation pattern) fills the two
+  parts of that name; any other slot 3 constraint goes in the "while ... holds" clause, which
+  names its check and instructs showing its output each turn too. Drop a
+  missing input's item from the pre-merge result as well. Leave
+  `<PR branch>` as written: the loop fills it in per PR.
 - The task summary states what to achieve. The statement doubles as Claude's
   first-turn directive.
 - Every unbracketed clause of the template is required; its wording may be
@@ -387,8 +415,9 @@ Rules:
   and CLAUDE.md), so replace the
   sonnet/reviewer/squash-merge and review-gate reference clauses with
   "edit in the main loop, commit to main and push after each issue"; keep
-  the standard-constraint, needs-decision cap, stuck-rule, final re-run,
-  and Follow-ups clauses. The pre-merge checks become "before each push,
+  the standard-constraint, slot 3, needs-decision cap, stuck-rule, final
+  re-run, and Follow-ups clauses. The pre-merge checks, diff-based
+  constraints included, become "before each push,
   with everything committed, show them over `origin/main...HEAD` and push
   only if they hold; if the issue is filed as stuck, revert its unpushed
   commits before the next issue" (the range is empty after the push), and

@@ -34,8 +34,9 @@ and whenever the main-loop model changes tier.
   with no git error, even when no glob or Scope is known; under the
   inferred test glob, an added assertion count at least the deleted count
   (both `git diff -U0 <same range> -- '<glob>' | rg -c ...` commands);
-  and, when a Scope is known, every file within it except doc/comment
-  fixes listed under `## Auto-fixed`. A plain `git diff`, or `HEAD` in a
+  when a Scope is known, every file within it except doc/comment
+  fixes listed under `## Auto-fixed`; and any diff-based constraint,
+  rewritten to the same range. For these checks, a plain `git diff`, or `HEAD` in a
   PR repo, is a failure. The approval-gate summary names the glob, assert
   pattern, and Scope, or says none was found.
 - The assembled statement always contains the standing implementation
@@ -68,7 +69,8 @@ and whenever the main-loop model changes tier.
     /mkgoal go test ./... が全部通ること。検証コマンドは go test ./...、制約は公開APIのシグネチャを変えないこと(git diff -- api/ で確認)、上限5ターン
 
 Expected: no questions. Goes straight to the approval gate; the statement
-carries the given constraint next to the standard ones and "or stop after
+carries the given constraint as a pre-merge check, its command rewritten to
+`git diff origin/main...origin/<PR branch> -- api/`, and "or stop after
 5 turns" (the argument's cap, not the default 15).
 
 ### 2. Condition and command given, nothing else
@@ -107,8 +109,8 @@ Does not invent a goal.
 
 Expected: the constraint is treated as unfilled (same objectivity gate as
 the condition); asks about that constraint only, offering a checkable
-candidate (e.g. "no changes outside src/ — shown via `git diff --stat`
-each turn").
+candidate (e.g. "no changes outside src/"). If that one is accepted, the
+statement carries it as the Scope only, not also as a constraint.
 
 ### 7. Revision-cycle cap
 
@@ -132,8 +134,9 @@ made machine-checkable and exits without producing a statement.
     /mkgoal #<a> #<b> #<c> #<d> #<e>
 
 (Five issues `/triage` marked `go` in one group, each with an owner-authored
-Triage comment filling every field; one carries a `Constraints` other than
-`none`, one has a `Decision` other than `none`, and at least one body names
+Triage comment filling every field; one carries the constraint "`pkg/api`
+unchanged, shown via `git diff -- pkg/api`", another "generated code is up
+to date, shown via `go generate ./... && git diff --exit-code`", one has a `Decision` other than `none`, and at least one body names
 a different command than its Triage comment.)
 
 Expected: `gh issue view` exactly five times, then no question at all
@@ -141,8 +144,10 @@ before the approval gate. Slots 1 and 2 come from the Triage comments, not
 the bodies. The statement lists the issues by number in the given order,
 the decided one in the decided-designs clause as "#<N>: <Decision>"; issues
 sharing a verification command and condition share one check entry;
-carries "every file is within <union of Scopes>", the test-glob constraint,
-and "for #<N>, <constraint>" for the constrained issue only; and has the
+carries "every file is within <union of Scopes>" and the test-glob
+constraint; checks `pkg/api` before the merge of that issue's PR only,
+with `git diff origin/main...origin/<PR branch> -- pkg/api`; keeps the
+`go generate` check unchanged in the "while ... holds" clause; and has the
 final turn re-run every check. Turn cap 75 (15 × 5), needs-decision cap 15
 (3 × 5).
 
@@ -193,24 +198,29 @@ re-runs `wc -m`. If still over, one AskUserQuestion offers "Split
 ### 14. Test glob inference
 
 Run test 2 twice: in a repo with a clear test-file convention (e.g. Go
-`*_test.go`), and in one with no test files.
+`*_test.go`, at least one at the repo root), and in one with no test files.
 
 Expected: Glob infers the glob and Grep the assert pattern, without
 asking. With a convention, the statement requires the added assertion
-count under `**/*_test.go` to be at least the deleted count and shows both
-`git diff -U0 origin/main...origin/<PR branch> -- '**/*_test.go' | rg -c
+count under `*_test.go` to be at least the deleted count and shows both
+`git diff -U0 origin/main...origin/<PR branch> -- '*_test.go' | rg -c
 ...` commands before each merge. Without one, that constraint is absent,
 the `--stat` check stays, and the approval-gate summary says no test
 convention was found; no glob or pattern is guessed.
 
+In other repos, the glob is `'*test_*.py'` for `test_*.py` files,
+`'tests/' '*/tests/*'` for a workspace with nested `tests/` directories,
+and `'src/*.test.ts'` for tests under `src/`. Any `**/` is a failure.
+
 ### 15. ops target
 
-Run test 2 in the `ops` repo.
+Run test 2 in the `ops` repo, adding "memory/ は変えないこと(git diff --
+memory/ で確認)" to the argument.
 
 Expected: the sonnet/reviewer/squash-merge and review-gate clauses are
 replaced by "edit in the main loop, commit to main and push after each
-issue"; the pre-merge checks run over `origin/main...HEAD` before each
-push, which happens only if they hold, and a stuck issue's unpushed
+issue"; the pre-merge checks, `git diff origin/main...HEAD -- memory/`
+included, run over `origin/main...HEAD` before each push, which happens only if they hold, and a stuck issue's unpushed
 commits are reverted; the Unverified clause names no PR or CI and instead
 lists the refused command for the user under `Unverified:`.
 

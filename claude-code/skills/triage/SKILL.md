@@ -92,8 +92,9 @@ For each issue, read the code it concerns (Read/Grep/Glob) and determine:
 - **Constraint candidates**: something that must not change for this issue
   specifically, with the command whose output would show a violation
   (e.g. "exported signatures in `pkg/api` unchanged, shown via `git diff
-  -- pkg/api`"). Only what the issue body or code makes specific to this
-  change; never the standard constraints `/mkgoal` applies to every goal
+  origin/main...origin/<PR branch> -- pkg/api`"; a plain `git diff` is
+  empty once the work is committed and would always pass). Only what the
+  issue body or code makes specific to this change; never the standard constraints `/mkgoal` applies to every goal
   (test assertion count does not drop, changes stay within Scope). Most issues have
   none; do not invent one.
 
