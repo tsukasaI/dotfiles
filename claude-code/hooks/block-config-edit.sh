@@ -49,6 +49,11 @@ check_path() {
   # pre-push hooks outside the Bash sandbox.
   # Not settings.json: an edit to it gets a diff prompt from the
   # permissions.ask rule and Claude Code's protected-path check instead.
+  # Not .claude/hooks/, though ~/.claude/hooks/herdr-agent-state.sh runs outside
+  # the sandbox: the user chose to rely on that protected-path check alone
+  # (#159). In auto, the defaultMode here, that means a classifier decides, not
+  # a prompt; default and acceptEdits prompt, bypassPermissions allows the edit.
+  # pi runs this script too and has no such check, so it allows the edit.
   # Not the guards nix-darwin/claude-guards.nix copies into the store (this
   # hook, slop-guard, agent-browser-guard, shguard config.toml, agent-guard):
   # the repo copies run only after the user's darwin-rebuild switch.
