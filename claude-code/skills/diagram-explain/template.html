@@ -72,7 +72,6 @@
   svg text { font-size: 12px; pointer-events: none; fill: var(--ink); }
   .node rect { fill: var(--surface); stroke: var(--base); stroke-width: 1.5; cursor: pointer; }
   .node.proposed rect, .node.proposed .shape { stroke-dasharray: 6 3; }
-  .node.deep rect { stroke-width: 4; }
   .node .life { stroke: var(--line); stroke-dasharray: 4 4; }
   .node .shape { fill: var(--surface); stroke: var(--base); stroke-width: 1.5; cursor: pointer; }
   .c4-int .shape { fill: var(--c4-int-bg); stroke: var(--c4-int); }
@@ -105,7 +104,6 @@
   .badge { fill: var(--removed); } .badge-text { fill: var(--on-badge); font-weight: 700; }
   .nodebtn { padding: 4px 10px; text-align: left; border-color: var(--base); }
   .nodebtn.proposed { border-style: dashed; }
-  .nodebtn.deep { border-width: 3px; }
   .nodebtn.c-added { border-color: var(--added); background: var(--added-bg); }
   .nodebtn.c-changed { border-color: var(--changed); background: var(--changed-bg); }
   .nodebtn.c-removed { border-color: var(--removed); background: var(--removed-bg); }
@@ -193,7 +191,6 @@
       <span><i style="background:var(--removed)"></i>障害パス</span>
     </span>
     <span id="leg-proposed" hidden>破線 = 提案（未実装）</span>
-    <span id="leg-deep" hidden>太枠 = 深掘り</span>
     <span id="leg-c4" hidden></span>
   </div>
   <div id="stage">
@@ -212,10 +209,6 @@
   <div id="recall-summary" role="status"></div>
 </section>
 <section id="more"></section>
-<section id="boundaries-sec" hidden>
-  <h2>深掘り対象外と判断した境界</h2>
-  <ul id="boundaries"></ul>
-</section>
 <aside id="sheet" role="dialog" aria-label="部品の詳細" hidden>
   <button id="sheet-close" type="button">閉じる</button>
   <div id="sheet-body"></div>
@@ -225,10 +218,6 @@
 "use strict";
 const { diagram: D, checks, layouts } = JSON.parse(document.getElementById("data").textContent);
 const SVG = "http://www.w3.org/2000/svg";
-const CATEGORY = {
-  "input-validation": "外部入力の検証", auth: "認証・権限", secrets: "秘密情報", "process-exec": "シェル・プロセス実行",
-  "guard-sandbox": "ガード・サンドボックス", crypto: "暗号", destructive: "破壊的操作",
-};
 const STATUS = {
   ok: "照合OK", moved: "行ずれ", mismatch: "不一致: 抜粋がファイル内に見つからない",
   missing: "ファイルがない、または読めない", outside: "repo 外のパス（照合を拒否）",
@@ -236,16 +225,15 @@ const STATUS = {
 const VIEW_LABEL = { structure: "構成図", calltree: "呼び出しツリー", sequence: "シーケンス", dataflow: "データ変形", c4: "C4 図" };
 const C4_LABEL = { person: "人", system: "システム", external: "外部システム", container: "コンテナ", database: "DB", queue: "キュー" };
 const FIELDS = [["role", "役割"], ["actor", "誰が・どこで"], ["trigger", "いつ"], ["failure", "失敗時"]];
-const IS_PLAN = D.mode === "plan";
 const checkById = new Map(checks.map(c => [c.id, c]));
 const nodeById = new Map(D.nodes.map(n => [n.id, n]));
-const edges = D.edges || [];
+const edges = D.edges;
 const edgeById = new Map(edges.map(e => [e.id, e]));
-const steps = D.steps || [];
-const scenarios = D.scenarios || [];
-const stateDefs = D.state || [];
+const steps = D.steps;
+const scenarios = D.scenarios;
+const stateDefs = D.state;
 const scenarioMode = scenarios.length > 0;
-const glossary = D.glossary || [];
+const glossary = D.glossary;
 const hasAnyRef = [...D.nodes, ...edges].some(x => x.ref);
 const mq = matchMedia("(max-width: 719px)");
 const canvas = document.getElementById("canvas");
@@ -306,7 +294,7 @@ function cardFields(parent, card) {
 }
 
 document.getElementById("title").textContent = D.title;
-setRich(document.getElementById("summary"), D.summary || "");
+setRich(document.getElementById("summary"), D.summary);
 
 const bad = checks.filter(c => c.status !== "ok");
 if (bad.length > 0) {
@@ -326,7 +314,6 @@ if (scenarioMode) {
   document.getElementById("leg-scenario").hidden = false;
 }
 document.getElementById("leg-proposed").hidden = ![...D.nodes, ...edges].some(x => x.kind === "proposed");
-document.getElementById("leg-deep").hidden = !D.nodes.some(n => n.deepDive);
 const legC4 = document.getElementById("leg-c4");
 
 const allIds = [...D.nodes, ...edges].map(x => x.id);
@@ -353,7 +340,7 @@ function loadFrames(sc) {
   if (!sc) {
     frames = steps.length > 0
       ? [{ title: "現状", description: D.summary || "変更前の状態", changes: {} }, ...steps]
-      : [{ title: "全体像", description: D.summary || "", changes: {} }];
+      : [{ title: "全体像", description: D.summary, changes: {} }];
     frameStates = replay(frames);
     return;
   }
@@ -503,7 +490,7 @@ function buildLaid(view, drawNode, under) {
   for (const n of D.nodes) {
     if (!Object.hasOwn(L.nodes, n.id)) continue;
     const b = L.nodes[n.id];
-    const g = svgEl("g", { class: `node ${n.kind}${n.deepDive ? " deep" : ""}` });
+    const g = svgEl("g", { class: `node ${n.kind}` });
     const title = svgEl("title");
     title.textContent = n.label;
     g.append(title);
@@ -589,7 +576,7 @@ function buildSequence(view) {
   for (const id of participants) {
     const node = nodeById.get(id);
     const x = cx(id);
-    const g = svgEl("g", { class: `node ${node.kind}${node.deepDive ? " deep" : ""}` });
+    const g = svgEl("g", { class: `node ${node.kind}` });
     const title = svgEl("title");
     title.textContent = node.label;
     g.append(title, svgEl("line", { x1: x, y1: HEAD, x2: x, y2: height, class: "life" }));
@@ -632,7 +619,7 @@ function buildCalltree(view) {
   const shapes = new Map();
   const make = id => {
     const node = nodeById.get(id);
-    const btn = el("button", { type: "button", class: `nodebtn ${node.kind}${node.deepDive ? " deep" : ""}` }, node.label);
+    const btn = el("button", { type: "button", class: `nodebtn ${node.kind}` }, node.label);
     if (node.sub) btn.append(el("span", { class: "nsub" }, node.sub));
     const c = checkById.get(id);
     if (c && c.status !== "ok") btn.append(el("span", { class: "bang" }, " !"));
@@ -684,7 +671,7 @@ function buildDataflow(view) {
     const node = nodeById.get(it.node);
     const box = el("div");
     if (i > 0) box.append(el("div", { class: "flow-arrow", "aria-hidden": "true" }, "↓"));
-    const card = el("button", { type: "button", class: `flowcard nodebtn ${node.kind}${node.deepDive ? " deep" : ""}` });
+    const card = el("button", { type: "button", class: `flowcard nodebtn ${node.kind}` });
     card.append(el("span", { class: "flow-label" }, node.label));
     if (node.sub) card.append(el("span", { class: "flow-sub" }, node.sub));
     card.append(el("span", { class: "flow-value" }, it.value));
@@ -844,10 +831,6 @@ function fillDetail(target, id) {
     target.append(details);
   } else if (hasAnyRef && item.kind === "existing") {
     target.append(el("div", { class: "muted" }, "未照合"));
-  }
-  if (item.deepDive) {
-    target.append(el("h2", {}, `深掘り: ${CATEGORY[item.deepDive.category] || item.deepDive.category}`));
-    target.append(el("div", {}, item.deepDive.why));
   }
 }
 
@@ -1062,7 +1045,7 @@ if (D.example) {
   });
 }
 
-const openQuestions = D.openQuestions || [];
+const openQuestions = D.openQuestions;
 if (openQuestions.length > 0) {
   section(`未解説の疑問 (${openQuestions.length})`, body => {
     for (const q of openQuestions) {
@@ -1076,7 +1059,7 @@ if (openQuestions.length > 0) {
   });
 }
 
-const quizzes = D.checks || [];
+const quizzes = D.checks;
 if (quizzes.length > 0) {
   section(`細部クイズ (${quizzes.length})`, body => {
     for (const q of quizzes) {
@@ -1115,7 +1098,7 @@ if (D.explainPrompt) {
   });
 }
 
-const recall = D.recall || [];
+const recall = D.recall;
 if (recall.length > 0) {
   document.getElementById("recall-sec").hidden = false;
   const state = recall.map(() => ({ confident: null, grade: null }));
@@ -1158,12 +1141,6 @@ if (recall.length > 0) {
     card.append(conf, answer, grades);
     list.append(card);
   });
-}
-
-if (IS_PLAN) {
-  document.getElementById("boundaries-sec").hidden = false;
-  for (const b of D.boundaries || []) document.getElementById("boundaries").append(el("li", {}, `${b.label} — ${b.reason}`));
-  if ((D.boundaries || []).length === 0) document.getElementById("boundaries").append(el("li", { class: "muted" }, "なし"));
 }
 
 if (scenarioMode) selectScenario(0);
