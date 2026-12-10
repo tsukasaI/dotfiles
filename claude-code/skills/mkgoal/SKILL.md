@@ -138,7 +138,7 @@ filled).
 A numeric condition with no verification command (slot 2 empty) is still
 incomplete — ask how it will be measured.
 
-Two more ways a condition or constraint fails the gate, even when objective:
+Three more ways a condition or constraint fails the gate, even when objective:
 
 - **Frozen state**: the condition must concern state a later turn can
   still change. A condition on state fixed once the loop moves on (the
@@ -155,6 +155,11 @@ Two more ways a condition or constraint fails the gate, even when objective:
   In issue mode, a Triage comment carrying such a condition is re-asked
   for that issue, with "drop it; the assertion-count constraint applies"
   as the "(Recommended)" option.
+- **Missing path**: a diff-based constraint (Standing implementation
+  pattern) on a path that matches no file always reads as unchanged, so it
+  passes whatever the PR does. Confirm each such path with Glob; if it
+  matches nothing, re-ask that constraint, offering the closest existing
+  path. A constraint that the path must stay absent is fine as is.
 
 ## Dialogue rules
 
