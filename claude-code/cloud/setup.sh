@@ -21,7 +21,7 @@ CARGO_AUDIT_SHA256=7fb9497f8594b389e5fce5ef9b92db08432996895b2e0c5a0167a69ed445c
 TOOL_DIR=/usr/local/bin
 
 SRC=${1-}
-CLAUDE_DIR=$HOME/.claude
+CLAUDE_DIR=${HOME:?HOME is not set}/.claude
 STATE=$CLAUDE_DIR/.dotfiles-cloud-files
 
 log() { echo "dotfiles-cloud: $*" >&2; }
@@ -56,10 +56,13 @@ excluded() {
 }
 
 paths=()
+has_agents_md=0
 while IFS= read -r path; do
-  excluded "$path" || paths+=("$path")
+  excluded "$path" && continue
+  paths+=("$path")
+  [[ $path == AGENTS.md ]] && has_agents_md=1
 done < <(git -C "$CC" ls-files -- AGENTS.md rules skills agents gitleaks/gitleaks.toml)
-[[ " ${paths[*]} " == *" AGENTS.md "* ]] || die "the checkout lacks AGENTS.md, which CLAUDE.md imports"
+((has_agents_md)) || die "the checkout lacks AGENTS.md, which CLAUDE.md imports"
 
 git clone -q --depth 1 "$CG_URL" "$stage/cg" || die "could not clone $CG_URL"
 cg_list=$stage/cg/install/autoload.txt
