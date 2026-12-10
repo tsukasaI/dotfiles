@@ -207,10 +207,12 @@ included:
     comment fixes listed under `## Auto-fixed`. That exception is
     self-attested, since the stat cannot show why a file changed; it
     exists because a doc the change made false is in scope by
-    `review-gate`. A given "no changes outside X" is the Scope, not also a
-    slot 3 constraint, which would not allow that exception.
-  - A diff-based constraint: a slot 3 constraint that the PR leaves
-    something unchanged, shown by a `git diff`. It is checked here, not
+    `review-gate`. Outside issue mode, a given "no changes outside X" is
+    the Scope, not also a slot 3 constraint, which would not allow that
+    exception.
+  - A diff-based constraint: a slot 3 constraint on what the PR changes
+    (something left unchanged, nothing of a kind added, a size limit),
+    shown by a `git diff`. It is checked here, not
     each turn: give its command `<range>`, whatever range it came with
     (`git diff -- api/` becomes `git diff <range> -- api/`). A diff that
     compares the working tree after another command in the same check
