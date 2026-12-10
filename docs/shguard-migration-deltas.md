@@ -1061,8 +1061,9 @@ from sandboxed commands by default (`sandbox.credentials.preset`), all of
 the `Read(...)` rules still deny `private-keys-v1.d` and `openpgp-revocs.d`
 (per the sandboxing docs' overlap table, a narrower deny holds inside a
 wider allow), and the directory stays unwritable. The other preset
-locations stay hidden. Neither the deny nor signing was checked live when
-this was written, since the setting applies only after merge and pull.
+locations stay hidden. Checked live the same day, after merge and pull: a
+sandboxed `bun` script could list `~/.gnupg` but got `EPERM` on both denied
+directories, and a sandboxed `git commit` with `commit.gpgsign` on succeeded.
 
 Sandbox escape: `sandbox.allowUnsandboxedCommands: false`, so a
 `dangerouslyDisableSandbox` retry is refused instead of classifier-gated,
