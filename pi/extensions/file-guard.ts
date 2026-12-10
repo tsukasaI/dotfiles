@@ -14,8 +14,9 @@ export const CONFIG_EDIT_HOOK = "/run/current-system/sw/bin/block-config-edit";
 
 const READ_TOOLS = new Set(["read", "grep", "find", "ls"]);
 const WRITE_TOOLS = new Set(["write", "edit"]);
-// Claude Code prompts on these as protected paths without a rule in settings.json.
-const EXTRA_EDIT_BLOCK = ["**/.claude/settings.json", "**/.claude/settings.local.json"];
+// Claude Code covers these with its own protected-path check, which pi lacks, so settings.json has no rule to reuse.
+// hooks/: Claude Code runs ~/.claude/hooks/herdr-agent-state.sh outside its sandbox.
+const EXTRA_EDIT_BLOCK = ["**/.claude/settings.json", "**/.claude/settings.local.json", "**/.claude/hooks/**"];
 const UNICODE_SPACES = /[\u00A0\u2000-\u200A\u202F\u205F\u3000]/g;
 
 // Not path.resolve alone: pi's file tools also expand ~ and strip a leading @ before touching the path.
@@ -44,7 +45,8 @@ export function canonicalPath(abs: string): string | undefined {
 		tail = tail ? join(basename(probe), tail) : basename(probe);
 		probe = parent;
 	}
-	const real = realpathSync(probe);
+	// native: node's own realpathSync keeps the caller's spelling, native returns the one on disk.
+	const real = realpathSync.native(probe);
 	return tail ? join(real, tail) : real;
 }
 
@@ -100,8 +102,11 @@ export function loadEditBlock(settingsPath = CLAUDE_SETTINGS, home = homedir()):
 	return [...globs, ...EXTRA_EDIT_BLOCK].map((g) => globToRegex(g, home));
 }
 
+// Not toLowerCase alone, nor the regex i flag: APFS also folds U+017F to s, U+212A to k and U+FB01 to fi.
+const fold = (s: string) => s.toUpperCase().toLowerCase();
+
 export function matchesAny(path: string, rules: RegExp[]): boolean {
-	for (let p = path; ; p = dirname(p)) {
+	for (let p = fold(path); ; p = dirname(p)) {
 		if (rules.some((r) => r.test(p))) return true;
 		if (dirname(p) === p) return false;
 	}
@@ -109,7 +114,7 @@ export function matchesAny(path: string, rules: RegExp[]): boolean {
 
 // The agent dir by its PI_CODING_AGENT_DIR location as well as by the usual .pi/agent shape.
 export function isPiGuardFile(path: string, piDir = PI_DIR, agentDir = piAgentDir()): boolean {
-	const lower = path.toLowerCase();
+	const lower = fold(path);
 	const ownFiles = ["extensions/file-guard.ts", "extensions/shguard.ts", "extensions/style-guards.ts", "settings.json", "pi-factory", "dockerfile.pi"];
 	const own = ownFiles.map((f) => join(piDir, f).toLowerCase());
 	if (own.includes(lower)) return true;
@@ -145,7 +150,7 @@ export async function checkWrite(abs: string, run: HookRunner = runConfigEditHoo
 		return { block: true, reason: `file-guard: "${abs}" defines pi's guardrails; ask the user to change it by hand` };
 	if (editRules instanceof Error) return { block: true, reason: `file-guard: edit rule list unavailable (${editRules.message})` };
 	if (matchesAny(abs, editRules) || matchesAny(real, editRules))
-		return { block: true, reason: `file-guard: "${abs}" needs the user's approval in Claude Code (an Edit ask/deny rule or a settings file), which pi cannot ask for; ask the user to change it by hand` };
+		return { block: true, reason: `file-guard: "${abs}" is protected in Claude Code (an Edit ask/deny rule, a settings file or a .claude/hooks file) and pi has no prompt for it; ask the user to change it by hand` };
 	const { code, stderr } = await run(abs);
 	if (code === 0) return undefined;
 	return { block: true, reason: stderr.trim() || `file-guard: block-config-edit.sh exited ${code ?? "abnormally"}` };

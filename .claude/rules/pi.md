@@ -72,8 +72,8 @@ Pi coding agent on API-key billing, kept off Claude Code's subscription.
   `file-guard.ts` gates read/grep/find/ls by the `Read(...)` rules in
   `claude-code/settings.json` (plus `~/.pi/agent/auth.json`) and write/edit
   by the `Edit(...)` deny and ask rules there (ask blocks, since pi cannot
-  prompt; plus any project's `.claude/settings*.json`) and the store copy
-  of `block-config-edit.sh`, and also protects pi's own
+  prompt; plus `settings.json`, `settings.local.json` and `hooks/` in any
+  `.claude/`) and the store copy of `block-config-edit.sh`, and also protects pi's own
   guards and the files that run unsandboxed (`file-guard.ts`, `shguard.ts`,
   `style-guards.ts`, `settings.json`, `pi-factory`, `Dockerfile.pi`, `.pi`
   extension dirs), so changing those is a manual edit, as on the Claude
