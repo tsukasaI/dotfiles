@@ -66,7 +66,7 @@
   | browser-test | create-verification-skill | agent-browser のツールとガード、a11y と性能の測定手順 |
 
   mkgoal、grill、reflect-dotfiles も、figure-it-out、correct、automate-me などとの重なりは名目だけ。
-- principle-* と coding-guidelines: type-system-discipline、boundary-discipline、model-the-domain、test-behavior-not-implementation、laziness-protocol、prove-it-works は、`principles.md` と `languages-*.md` に同じ内容がある。ガイドラインは、Claude Code では `paths:` に合うファイルを開いたときに自動で読み込まれる（例: `principles.md` は TypeScript や Go では読み込まれ、shell、Nix、Lua、Markdown では読み込まれない）。pstack は手で呼んだときだけ効く。そのため、ガイドラインは削らない。test-behavior-not-implementation のうち次の3点はガイドラインに無い。
+- principle-* と coding-guidelines: type-system-discipline、boundary-discipline、model-the-domain、test-behavior-not-implementation、laziness-protocol、prove-it-works は、`principles.md` と `languages-*.md` に同じ内容がある。ガイドラインは、Claude Code では `paths:` に合うファイルを開いたときに自動で読み込まれる（例: `principles.md` は TypeScript や Go では読み込まれ、shell、Nix、Lua、Markdown では読み込まれない。dotfiles だけは `claudeMdExcludes` で外している）。pstack は手で呼んだときだけ効く。そのため、ガイドラインは削らない。test-behavior-not-implementation のうち次の3点はガイドラインに無い。
   - 期待値をテスト対象のコードではなく要件から導く。
   - 「起きない」と書いたケースに、起きるケースを対にする。
   - メッセージではなく、呼び出し側が分岐に使うエラーの型を確かめる。
