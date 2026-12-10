@@ -65,8 +65,7 @@
       "mcp__claude_ai_cc-memory__get_last_retro",
       "mcp__claude_ai_cc-memory__list_facts",
       "mcp__claude_ai_cc-memory__process_inbox",
-      "mcp__claude_ai_cc-memory__record_retro_run",
-      "mcp__claude_ai_staygreen__*"
+      "mcp__claude_ai_cc-memory__record_retro_run"
     ],
     "deny": [
       "Read(**/*secret*)",
