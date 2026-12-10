@@ -86,11 +86,9 @@ async function statusOf($: EngineInterface, gitPath: string): Promise<string> {
 
 async function refresh($: EngineInterface): Promise<void> {
   const list = await read($, edits)
-  const statuses = await Promise.all(list.map(({ gitPath }) => statusOf($, gitPath)))
-  const next: Record<string, string> = {}
-  list.forEach(({ gitPath }, i) => {
-    next[gitPath] = statuses[i]
-  })
+  const next = Object.fromEntries(
+    await Promise.all(list.map(async ({ gitPath }) => [gitPath, await statusOf($, gitPath)] as const)),
+  )
   await update($, status, () => next)
 }
 
