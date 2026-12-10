@@ -331,6 +331,7 @@
         "**/*credential*"
       ],
       "allowRead": [
+        "~/.gnupg",
         "~/engineer/cc-memory/.wrangler/state",
         "~/engineer/staygreen/.wrangler/state",
         "~/engineer/cc-memory/.wrangler/tmp"

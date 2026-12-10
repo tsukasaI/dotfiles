@@ -1054,6 +1054,14 @@ them before the rule was added). `denyRead` keeps `~/.kube` and
 file named `*secret*` outside the working directory was still readable
 from sandboxed Bash, as in the 2026-10-06 check.
 
+Update 2026-12-10: Claude Code 2.1.341 hides common credential locations
+from sandboxed commands by default (`sandbox.credentials.preset`), all of
+`~/.gnupg` included, so sandboxed `git commit` failed with `No secret key`.
+`allowRead` now lists `~/.gnupg`, which restores the state described above:
+the `Read(...)` rules still deny `private-keys-v1.d` and `openpgp-revocs.d`
+(a narrower deny holds inside a wider allow), and the directory stays
+unwritable. The other preset locations stay hidden.
+
 Sandbox escape: `sandbox.allowUnsandboxedCommands: false`, so a
 `dangerouslyDisableSandbox` retry is refused instead of classifier-gated,
 and `excludedCommands` is the only unsandboxed path. Cost: commands that
