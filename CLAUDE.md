@@ -132,10 +132,11 @@ needs no further step once its PR is merged.
   rewrite the worktree (`stash`, `checkout <branch>`, `merge`) fail on those
   paths, and `git log --show-signature` can't verify inside the sandbox;
   both are expected, not a broken sandbox.
-- **More pitfalls load by path.** Those for `nix-darwin/` and for the
-  sandbox, `permissions` and shguard files are in `.claude/rules/`, loaded
-  when a matching file is read. Read them first when a task touches those
-  areas through Bash alone.
+- **More pitfalls load by path.** Those for `nix-darwin/` (flake.nix,
+  Homebrew taps) and for the sandbox, `permissions` and shguard files
+  (Keychain access, `Read` rule vs `denyRead`, shguard) are in
+  `.claude/rules/`, loaded when a matching file is read. Read them first
+  when a task touches those areas through Bash alone.
 - **Known debt is catalogued.** Closed GitHub issues (security /
   architecture / quality / claude-config) document past structural
   problems, in Japanese. Run `gh issue list --state all` before filing a

@@ -5,6 +5,17 @@ paths:
   - "claude-code/hooks/**"
   - ".claude/settings*.json"
   - "tests/shguard-*"
+  - "nix-darwin/shguard.nix"
+  - "nix-darwin/claude-guards.nix"
+  - "nix-darwin/prepush-sandbox/**"
+  - "pi/extensions/shguard.ts"
+  - "pi/extensions/file-guard.ts"
+  - "pi/pi-factory"
+  - "claude-code/mod/hooks/**"
+  - "claude-code/skills/shell-tools/**"
+  - "claude-code/skills/git-sandbox/**"
+  - "claude-code/skills/hooks-guardrails/**"
+  - "docs/shguard-migration-deltas.md"
 ---
 
 # Sandbox, permissions and shguard
