@@ -182,11 +182,16 @@ Every statement this skill drafts bakes in the same fixed agent/review
 pattern. This is not a slot, it is never asked about, and it is always
 included:
 
-- Standard constraints, shown via their command each turn: under `<test
+- Standard constraints, shown via their command on each PR's branch right
+  before its merge, with everything committed: under `<test
   glob>`, the diff adds at least as many assertion lines as it deletes,
-  shown by `git diff -U0 -- '<test glob>' | rg -c '^-[^-].*(<assert
-  pattern>)'` (deleted) and the same with `'^\+[^+].*(<assert
-  pattern>)'` (added), no output counting as 0. This blocks weakening
+  shown by `git diff -U0 origin/main...HEAD -- '<test glob>' | rg -c
+  '^-[^-].*(<assert pattern>)'` (deleted) and the same with
+  `'^\+[^+].*(<assert pattern>)'` (added), no output counting as 0. Use
+  the repo's default branch if it is not `main`. Never a plain `git diff`:
+  it is empty once the work is committed, so the check would pass as
+  0 ≥ 0, and so would the branch form after the merge (#158). A PR that
+  fails one is not merged; the stuck rule below covers it. This blocks weakening
   tests to pass, while a call-shape fix to an existing assertion line
   (one line deleted, one added) still holds; a plain no-deleted-lines
   check would fail every API change that touches tests. Infer `<assert
@@ -194,7 +199,8 @@ included:
   Rust or Python, `expect\(` in JS, `t\.(Error|Fatal)|require\.|assert\.`
   in Go). And, when a Scope is known (Triage comments, or
   a scope stated in the launch argument), changes stay within it (`git diff
-  --stat`), except doc or comment fixes listed under `## Auto-fixed`. That
+  --stat origin/main...HEAD`), except doc or comment fixes listed under
+  `## Auto-fixed`. That
   exception is self-attested, since `git diff --stat` cannot show why a
   file changed; it exists because a doc the change made false is in scope
   by `review-gate`. Infer `<test glob>` with Glob from the repo's own test-file
@@ -227,8 +233,8 @@ included:
   the number of issues in the goal (3 outside issue mode); past the cap,
   the rest go as a checklist into one parent `needs-decision` issue. The
   cap stops a runaway loop from flooding the tracker.
-- Stuck rule: when the same verification command fails the same way 3
-  turns in a row, file that issue's remaining work as a `needs-decision`
+- Stuck rule: when the same verification command or pre-merge check fails
+  the same way 3 turns in a row, file that issue's remaining work as a `needs-decision`
   issue (reason: stuck, with the failing output) and move on to the next
   issue. A raised turn cap is safe only because this stops a loop that has
   stopped converging.
@@ -271,16 +277,17 @@ Build the statement on a single line from this template:
     needs-decision issues without asking, at most 3, the rest as a
     checklist in one parent issue; once the reviewer approves (or the PR is
     docs-only), squash-merge via `gh pr merge --squash --delete-branch`
-    without asking; run `<verification command>`[, the two assertion-count
-    commands][, `git diff --stat`] and show their full output each
-    turn; if the verification command fails the same way 3 turns in a
-    row, file the remaining work as a needs-decision issue with that
+    without asking; run `<verification command>` and show its full output
+    each turn[; on the PR branch right before merging, with everything
+    committed, also show <the two assertion-count commands>[ and] [`git
+    diff --stat origin/main...HEAD`], and merge only if they hold]; if a
+    check fails the same way 3 turns in a row, file the remaining work as a needs-decision issue with that
     output; if a hook or the sandbox refuses it, file nothing, show `gh
     pr checks`, and merge only if that check passed in CI (Unverified
     either way); the goal is met when that output confirms <objective
     condition> (or the work was filed as stuck or is Unverified), while
-    [the added assertion count under <test glob> is at least the deleted
-    count][, changes stay within <scope>
+    [the added assertion count under <test glob> before the merge is at
+    least the deleted count][, changes stay within <scope>
     except doc/comment fixes listed under `## Auto-fixed`][,
     <constraints>] holds, and the final turn shows a `## Follow-ups` block
     listing each auto-fixed finding (`file:line`, numstat line, PR URL),
@@ -304,8 +311,10 @@ decided designs once, and group the checks by command:
     squash-merge via `gh pr merge --squash --delete-branch` without
     asking. Checks (each must exit 0 unless a condition is given):
     `<command A>` for #<N1> #<N3> [...]; `<command B>` <condition B> for
-    #<N2>[; ...][; also run the two assertion-count commands][ and
-    `git diff --stat`], and show all of their full output each turn. If an
+    #<N2>[; ...], and show all of their full output each turn.[ On each PR
+    branch right before merging, with everything committed, also show <the
+    two assertion-count commands>[ and] [`git diff --stat
+    origin/main...HEAD`], and merge only if they hold.] If an
     issue's check fails the same way 3 turns in a row, file its remaining
     work as a needs-decision issue with that output and move on to the
     next issue. If a hook or the sandbox refuses a check, file nothing,
@@ -313,8 +322,8 @@ decided designs once, and group the checks by command:
     on (Unverified either way). The goal is met when the final turn
     re-runs every check and its output confirms each issue's condition
     (issues filed as stuck or Unverified excepted, listed by URL), while
-    [the added assertion count under <test glob> is at least the deleted
-    count][, changes stay within <union
+    [the added assertion count under <test glob> before each merge is at
+    least the deleted count][, changes stay within <union
     of scopes> except doc/comment fixes listed under `## Auto-fixed`][,
     for #<N>, <constraint>] holds, and the final turn shows a
     `## Follow-ups` block listing each auto-fixed finding (`file:line`,
@@ -369,7 +378,8 @@ Rules:
   sonnet/reviewer/squash-merge and review-gate reference clauses with
   "edit in the main loop, commit to main and push after each issue"; keep
   the standard-constraint, needs-decision cap, stuck-rule, final re-run,
-  and Follow-ups clauses. There is no PR or CI there, so the Unverified
+  and Follow-ups clauses. The pre-merge checks run before each push there,
+  since `origin/main...HEAD` is empty after it. There is no PR or CI there, so the Unverified
   clause becomes "if a hook or the sandbox refuses a check, file nothing,
   list the exact command for the user under `Unverified:`, and move on".
 

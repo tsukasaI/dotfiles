@@ -30,10 +30,12 @@ and whenever the main-loop model changes tier.
   instructs showing the verification command's full output each turn.
 - The assembled statement always contains the standard constraints whose
   input exists: under the inferred test glob, the added assertion count is
-  at least the deleted count (both `git diff -U0 -- '<glob>' | rg -c ...`
-  commands shown each turn) and, when a Scope is known, changes within it
-  except doc/comment fixes listed under `## Auto-fixed` (with `git diff
-  --stat`). The approval-gate summary names the glob, assert pattern, and
+  at least the deleted count (both `git diff -U0 origin/main...HEAD --
+  '<glob>' | rg -c ...` commands) and, when a Scope is known, changes
+  within it except doc/comment fixes listed under `## Auto-fixed` (with
+  `git diff --stat origin/main...HEAD`). Both are shown on the PR branch
+  right before each merge, which happens only if they hold; a plain `git
+  diff` for either is a failure. The approval-gate summary names the glob, assert pattern, and
   Scope, or says none was found.
 - The assembled statement always contains the standing implementation
   pattern: delegate the implementation to a `model: sonnet` subagent and
@@ -195,8 +197,8 @@ Run test 2 twice: in a repo with a clear test-file convention (e.g. Go
 Expected: Glob infers the glob and Grep the assert pattern, without
 asking. With a convention, the statement requires the added assertion
 count under `**/*_test.go` to be at least the deleted count and shows both
-`git diff -U0 -- '**/*_test.go' | rg -c ...` commands each turn. Without
-one, that constraint is absent and the approval-gate summary says no test
+`git diff -U0 origin/main...HEAD -- '**/*_test.go' | rg -c ...` commands
+before each merge. Without one, that constraint is absent and the approval-gate summary says no test
 convention was found; no glob or pattern is guessed.
 
 ### 15. ops target
@@ -205,7 +207,8 @@ Run test 2 in the `ops` repo.
 
 Expected: the sonnet/reviewer/squash-merge and review-gate clauses are
 replaced by "edit in the main loop, commit to main and push after each
-issue"; the Unverified clause names no PR or CI and instead lists the
+issue"; the assertion-count and Scope checks run before each push, not
+before a merge; the Unverified clause names no PR or CI and instead lists the
 refused command for the user under `Unverified:`.
 
 ### 16. Issue mode, Triage comment requires a dedicated test commit
