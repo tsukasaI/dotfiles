@@ -85,6 +85,13 @@ describe("edit rules", () => {
 		expect(matchesAny("/Users/me/dotfiles/README.md", real)).toBe(false);
 		expect(matchesAny("/w/settings.json", real)).toBe(false);
 	});
+	test("the hooks in any .claude directory are blocked, other hooks directories are not", () => {
+		const real = loadEditBlock(CLAUDE_SETTINGS, HOME);
+		expect(matchesAny("/Users/me/.claude/hooks/herdr-agent-state.sh", real)).toBe(true);
+		expect(matchesAny("/w/.claude/hooks/sub/new.ts", real)).toBe(true);
+		expect(matchesAny("/w/.claude/hooks-notes.md", real)).toBe(false);
+		expect(matchesAny("/w/src/hooks/useThing.ts", real)).toBe(false);
+	});
 	test("an unreadable settings file fails closed", async () => {
 		expect(() => loadEditBlock("/nonexistent/settings.json")).toThrow();
 		const v = await checkWrite("/w/a.ts", async () => ({ code: 0, stderr: "" }), "/r/pi", new Error("boom"));
