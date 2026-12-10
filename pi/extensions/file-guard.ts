@@ -105,8 +105,15 @@ export function loadEditBlock(settingsPath = CLAUDE_SETTINGS, home = homedir()):
 // Not toLowerCase alone, nor the regex i flag: APFS also folds U+017F to s, U+212A to k and U+FB01 to fi.
 const fold = (s: string) => s.toUpperCase().toLowerCase();
 
+// macOS opens /Users/x under this prefix too, and realpath keeps it. Folded first, so a variant spelling of the prefix is stripped as well.
+const comparable = (path: string) => fold(path).replace(/^(?:\/system\/volumes\/data)+(?=\/|$)/, "") || "/";
+
+// Blocked outright: an inode path has no name to match, and no ordinary tool call uses any of these.
+const isOpaquePath = (path: string) => /^\/\.(?:vol|nofollow|resolve)(?:\/|$)/.test(comparable(path));
+const opaqueVerdict = (abs: string): Verdict => ({ block: true, reason: `file-guard: "${abs}" hides which file it names; use its ordinary path` });
+
 export function matchesAny(path: string, rules: RegExp[]): boolean {
-	for (let p = fold(path); ; p = dirname(p)) {
+	for (let p = comparable(path); ; p = dirname(p)) {
 		if (rules.some((r) => r.test(p))) return true;
 		if (dirname(p) === p) return false;
 	}
@@ -114,7 +121,7 @@ export function matchesAny(path: string, rules: RegExp[]): boolean {
 
 // The agent dir by its PI_CODING_AGENT_DIR location as well as by the usual .pi/agent shape.
 export function isPiGuardFile(path: string, piDir = PI_DIR, agentDir = piAgentDir()): boolean {
-	const lower = fold(path);
+	const lower = comparable(path);
 	const ownFiles = ["extensions/file-guard.ts", "extensions/shguard.ts", "extensions/style-guards.ts", "settings.json", "pi-factory", "dockerfile.pi"];
 	const own = ownFiles.map((f) => join(piDir, f).toLowerCase());
 	if (own.includes(lower)) return true;
@@ -144,8 +151,10 @@ const runConfigEditHook = hookRunner(CONFIG_EDIT_HOOK);
 export type Verdict = { block: true; reason: string } | undefined;
 
 export async function checkWrite(abs: string, run: HookRunner = runConfigEditHook, piDir = PI_DIR, editRules: RegExp[] | Error = []): Promise<Verdict> {
+	if (isOpaquePath(abs)) return opaqueVerdict(abs);
 	const real = canonicalPath(abs);
 	if (real === undefined) return { block: true, reason: `file-guard: "${abs}" is a dangling symlink` };
+	if (isOpaquePath(real)) return opaqueVerdict(abs);
 	if (isPiGuardFile(abs, piDir) || isPiGuardFile(real, piDir))
 		return { block: true, reason: `file-guard: "${abs}" defines pi's guardrails; ask the user to change it by hand` };
 	if (editRules instanceof Error) return { block: true, reason: `file-guard: edit rule list unavailable (${editRules.message})` };
@@ -164,6 +173,7 @@ export function checkRead(abs: string, rules: RegExp[] | Error): Verdict {
 	} catch {
 		real = undefined;
 	}
+	if (isOpaquePath(abs) || (real !== undefined && isOpaquePath(real))) return opaqueVerdict(abs);
 	if (matchesAny(abs, rules) || (real !== undefined && matchesAny(real, rules)))
 		return { block: true, reason: `file-guard: "${abs}" matches a Read deny rule in claude-code/settings.json` };
 	return undefined;
