@@ -1,0 +1,38 @@
+---
+paths:
+  - "claude-code/settings.json"
+  - "claude-code/shguard/**"
+  - "claude-code/hooks/**"
+  - ".claude/settings*.json"
+  - "tests/shguard-*"
+---
+
+# Sandbox, permissions and shguard
+
+- **Sandboxed Bash can read the Keychain.** The sandbox profile allows
+  `com.apple.SecurityServer`, so `security find-generic-password -w` returns
+  any item whose ACL trusts `/usr/bin/security` (the default for items
+  created with `security add-*`) without a prompt. `gh`'s keyring failure in
+  the sandbox is a different mechanism. shguard denies the direct calls; a
+  script file calling `security` is not caught.
+- **Deny a read with a `Read(...)` rule in `permissions.deny`, not with
+  `sandbox.filesystem.denyRead`.** `denyRead` stops Bash only, so a path
+  listed only there stays open to the Read tool: transcripts under
+  `~/.claude/projects` were until commit `2985a12`. A `Read` rule covers
+  both, because Claude Code adds it to the sandbox's read denials (checked
+  2026-12-09 with a rule on a dummy path: `EPERM` from a sandboxed process).
+  `denyRead` keeps only what a `Read` rule does not express the same way:
+  `~/.kube` and `~/.claude/projects` (wider than their `Read` rules) and the
+  `**/` globs (the two lists anchor a bare pattern differently). Keep the
+  transcript rule narrowed to `**/*.jsonl`: large Bash output is saved under
+  `tool-results/` in the same directory and has to stay readable. A settings
+  edit takes a moment to reach the sandbox: a Bash call sent in the same
+  turn as the edit still ran under the old policy.
+- **shguard is the PreToolUse Bash enforcer** (wiring:
+  `claude-code/hooks/README.md`; what a command may contain: `shell-tools`
+  skill). It fails closed: anything it can't parse or match is denied, and
+  so is every call when the config fails to load. Allow is not a claim that
+  a command is safe. A strict head in `[sandbox]` also matches by prefix, so
+  `sh` covers `sha256sum`. `ask` verdicts are not a reliable control under
+  `bypassPermissions` mode (`docs/shguard-migration-deltas.md`, "Cutover
+  caveat"); re-audit before switching.
