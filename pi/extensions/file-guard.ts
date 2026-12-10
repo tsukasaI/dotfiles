@@ -16,7 +16,7 @@ const READ_TOOLS = new Set(["read", "grep", "find", "ls"]);
 const WRITE_TOOLS = new Set(["write", "edit"]);
 // Claude Code prompts on these as protected paths without a rule in settings.json.
 const EXTRA_EDIT_BLOCK = ["**/.claude/settings.json", "**/.claude/settings.local.json"];
-const UNICODE_SPACES = /[  -   　]/g;
+const UNICODE_SPACES = /[\u00A0\u2000-\u200A\u202F\u205F\u3000]/g;
 
 // Not path.resolve alone: pi's file tools also expand ~ and strip a leading @ before touching the path.
 export function resolveToolPath(p: string, cwd: string, home = homedir()): string {

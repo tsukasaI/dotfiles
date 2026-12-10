@@ -5,9 +5,11 @@ return {
   opts = {
     signs = false, -- signcolumn を圧迫しない
     highlight = {
-      pattern = [[.*<(KEYWORDS)\s*:]], -- `// TODO(owner): ...` も拾う
-      keyword = 'wide',
+      pattern = [[.*<((KEYWORDS)%(\([^)]*\))?)\s*:]], -- `// TODO(owner): ...` も拾う
       multiline = false,
+    },
+    search = {
+      pattern = [[\b(KEYWORDS)(\([^)]*\))?:]], -- 既定値は `TODO(owner):` を拾わない
     },
   },
   keys = {

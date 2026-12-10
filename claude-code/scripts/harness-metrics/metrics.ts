@@ -1,4 +1,4 @@
-import { isPlainObject, localDay } from "../../lib/transcript-parse";
+import { isPlainObject, isToolResultOnly, localDay } from "../../lib/transcript-parse";
 
 export type Result<T, E> = { ok: true; value: T } | { ok: false; error: E };
 
@@ -94,14 +94,6 @@ const NON_HUMAN_PREFIXES = [
   "<local-command",
   "<bash-",
 ];
-
-function isToolResultOnly(content: unknown): boolean {
-  return (
-    Array.isArray(content) &&
-    content.length > 0 &&
-    content.every((b) => isPlainObject(b) && b.type === "tool_result")
-  );
-}
 
 function contentBlocks(content: unknown): Record<string, unknown>[] {
   return Array.isArray(content) ? content.filter(isPlainObject) : [];

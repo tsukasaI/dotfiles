@@ -183,7 +183,8 @@ export function sessionTotals(entries: readonly any[]): { input: number; output:
 export default function statusline(pi: ExtensionAPI) {
 	let costs = { today: 0, month: 0 };
 	let rateLimit: RateLimit | undefined;
-	const running = new Map<string, string>();	let requestRender: (() => void) | undefined;
+	const running = new Map<string, string>();
+	let requestRender: (() => void) | undefined;
 
 	const refreshToday = () => {
 		try {

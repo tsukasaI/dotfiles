@@ -99,10 +99,13 @@ describe("statusline", () => {
 		st.paint("quiet", "x");
 		st.arrow("cwd", "quiet");
 		st.arrow("quiet2", undefined);
-		expect(calls[0]).toMatchObject({ fg: { r: 16, g: 18, b: 22 }, bg: piTheme.colors.mdLink });		expect(calls[1]).toMatchObject({ fg: { r: 255, g: 255, b: 255 }, bg: piTheme.colors.error });		expect(calls[2]).toMatchObject({ fg: piTheme.colors.text, bg: piTheme.colors.toolPendingBg });
+		expect(calls[0]).toMatchObject({ fg: { r: 16, g: 18, b: 22 }, bg: piTheme.colors.mdLink });
+		expect(calls[1]).toMatchObject({ fg: { r: 255, g: 255, b: 255 }, bg: piTheme.colors.error });
+		expect(calls[2]).toMatchObject({ fg: piTheme.colors.text, bg: piTheme.colors.toolPendingBg });
 		expect(calls[3]).toMatchObject({ fg: piTheme.colors.mdLink, bg: piTheme.colors.toolPendingBg });
 		expect(calls[4].bg).toBeUndefined();
-		expect(calls[4].fg).not.toEqual(piTheme.colors.toolPendingBg);	});
+		expect(calls[4].fg).not.toEqual(piTheme.colors.toolPendingBg);
+	});
 
 	test("rate limit picks the most-used bucket and colors by threshold", () => {
 		// Shape captured from a real Anthropic response (values changed).
