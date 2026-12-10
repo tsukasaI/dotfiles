@@ -19,6 +19,10 @@ git/gh commands below: `git-sandbox` skill.
   `origin/<default>` and names the local branch `worktree-<name>`. Name the
   remote branch at push time: `git push -u origin HEAD:<type>/<slug>`, then
   `gh pr create --head <type>/<slug>`.
+- Run `gh pr create` only after the push succeeds, not alongside it. A new
+  branch rejected as `non-fast-forward` or `fetch first` means an old remote
+  branch has that name (coding-guidelines #80 opened on that branch's stale
+  commit): push under another name and use it in `--head`; never pull or force.
 - An existing branch (someone else's PR): `git worktree add` fails in the
   sandbox. Give the user `git worktree add .claude/worktrees/<name> <branch>`,
   then enter it with `EnterWorktree` `path`.

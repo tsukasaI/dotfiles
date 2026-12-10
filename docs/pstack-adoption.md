@@ -43,6 +43,7 @@
 - principle-* と coding-guidelines の重なりは、動かして比べるのではなく、中身を文書として突き合わせて判断する。
 - coding-guidelines は今は直さない。直すときは coding-guidelines リポジトリの別の PR で行う。
   - 方向性（2026-12-09 の本人の考え、まだ決定ではない）: スタックを揃えることはやめ、coding-guidelines は「迷ったときの初期値」として扱う。共通にするのは言語に依存しない原則だけにする。検査や linter は、使うツールだけを固定し、何を検査するかは pstack の原則に沿わせる。
+  - その後（2026-12-10 追記）: 「今は直さない」としたが、coding-guidelines の別の PR（#75、#76、#81）で直した。「迷ったときの初期値」への位置づけ直しは #75 で済んだ。プロジェクトが理由を記録して上書きできるのは、フレームワークや DB などの製品の選択だけ。当初の考えと違い、言語に依存しない原則だけでなく、言語の慣用も上書きできない。lint などのツールは固定のまま。検査と pstack の原則の対応は、`patterns/tooling.md` の表にまとまっている。
 - 既存スキルの削除は、両方を読んで pstack 側が既存の機能をすべて含むと確認できたものに限る。
   - 削除すると、クラウドセッションではその機能が無くなる。クラウドには pstack が入らないため。
 - /triage と /work-issues は残す。
@@ -65,17 +66,20 @@
   | browser-test | create-verification-skill | agent-browser のツールとガード、a11y と性能の測定手順 |
 
   mkgoal、grill、reflect-dotfiles も、figure-it-out、correct、automate-me などとの重なりは名目だけ。
-- principle-* と coding-guidelines: type-system-discipline、boundary-discipline、model-the-domain、test-behavior-not-implementation、laziness-protocol、prove-it-works は、`principles.md` と `languages-*.md` に同じ内容がある。ガイドラインは常に読み込まれ、pstack は手で呼んだときだけ効くので、ガイドラインは削らない。test-behavior-not-implementation のうち次の3点はガイドラインに無い。
+- principle-* と coding-guidelines: type-system-discipline、boundary-discipline、model-the-domain、test-behavior-not-implementation、laziness-protocol、prove-it-works は、`principles.md` と `languages-*.md` に同じ内容がある。ガイドラインは、Claude Code では `paths:` に合うファイルを開いたときに自動で読み込まれる（例: `principles.md` は TypeScript や Go では読み込まれ、shell、Nix、Lua、Markdown では読み込まれない。dotfiles だけは `claudeMdExcludes` で外している）。pstack は手で呼んだときだけ効く。そのため、ガイドラインは削らない。test-behavior-not-implementation のうち次の3点はガイドラインに無い。
   - 期待値をテスト対象のコードではなく要件から導く。
   - 「起きない」と書いたケースに、起きるケースを対にする。
   - メッセージではなく、呼び出し側が分岐に使うエラーの型を確かめる。
+  - その後（2026-12-10 追記）: 上の3点とも、coding-guidelines の PR #81 で `principles.md` の Testing policy に入った。
 - 既存の規則と衝突するもの（どれも手で呼んだときだけ効く）:
   1. principle-never-block-on-the-human、poteto-mode: AGENTS.md の「迷ったら聞く」「計画を示して承認を待つ」（§2 で承知済み）。
   2. principle-outcome-oriented-execution: 途中で壊れた状態を許す。AGENTS.md の「pre-commit が落ちたまま次の作業に進まない」と衝突する。
   3. principle-subtract-before-you-add、principle-redesign-from-first-principles、principle-experience-first: 変更の範囲を広げる。`rules/surgical-changes.md` と衝突する。
   4. principle-migrate-callers-then-delete-legacy-apis: 実装の詳細だけを守るテストを消す。mkgoal の「消すアサーション行より多く足す」と衝突する。
   5. typescript-best-practices: ブランド型を `as` で作ることを禁じる。`languages-typescript.md` は、ブランドごとに1つだけ置くコンストラクタでの `as` を認めている。Fable の案（未決）は、ブランドごとに1つのコンストラクタを置く構造は残し、中身を検証する型ガードで絞り込む形にして `Result` を返す、というもの。実行時に確かめる中身が無いブランドだけ `as` を残す。ガイドライン自身の43行目と333行目（`as` は narrowing できない場合だけ認める、`as` はすべて穴）とも矛盾が解ける。
+     - その後（2026-12-10 追記）: coding-guidelines の PR #76 で、Fable の案の形になった。検証する型ガードで絞り込み、コンストラクタが `Result` を返す。`as` を残すのは、実行時に確かめる中身が無いブランドだけで、衝突が残るのもこの場合だけ。
   6. automate-me の手順6: worktree を切って PR を出す。dotfiles は main に直接 commit してきたが、PR 方式へ切り替える途中（計画は 2026-12-09 に承認済み）。切り替えが終われば衝突しなくなる。
+     - その後（2026-12-10 追記）: PR #149 で PR 方式へ切り替わり、この衝突は無くなった。
   7. teach、unslop、poteto-mode: 英語で返す前提。`rules/response-language.md` と衝突する。
 - §2 の「一部しか動かないもの」に加えて、Cursor 専用の部品を前提にするもの: arena、swarm、interrogate、poteto-mode はモデルの指定を `~/.cursor/rules/pstack-models.mdc` から読む。swarm は `environment: "cloud"` のエージェントを使う。create-verification-skill は `.cursor/skills/` に書き出す。arena は `/tmp` を使う。
 
