@@ -251,8 +251,13 @@ condition.
 ### 18. Constraint on a path that does not exist
 
 Run test 1 in a repo with no `api/` directory but with a similar one (e.g.
-`pkg/api/`).
+`pkg/api/`), and accept the offered path.
 
 Expected: one AskUserQuestion about that constraint only, saying `api/`
-matches no file and offering the existing path as an option. No statement
-carries `-- api/`.
+matches no file and offering the existing path and dropping the constraint
+as options. The statement then carries `git diff
+origin/main...origin/<PR branch> -- pkg/api/`, never `-- api/`.
+
+Variants: with `api/` present but covered by `.gitignore`, the same
+question is asked. With the constraint "`api/` を作らないこと" instead, no
+question is asked and `-- api/` stays.
