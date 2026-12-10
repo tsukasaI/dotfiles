@@ -1,6 +1,6 @@
 ---
 name: review-gate
-description: The code-reviewer gate between `gh pr create` and `gh pr merge` in branch+PR repos. Use right after opening a PR for a non-trivial implementation, when settling review findings, or deciding whether a PR may merge. Not for ops or mechanical changes; in dotfiles a config-only PR still gets the gate, unless it changes only flake.lock.
+description: The code-reviewer gate between `gh pr create` and `gh pr merge` in branch+PR repos. Use right after opening a PR for a non-trivial implementation, when settling review findings, or deciding whether a PR may merge. Not for ops or mechanical changes; in dotfiles a config-only PR still gets the gate, unless it is a lock-only PR as defined here.
 ---
 
 # Review gate
@@ -95,11 +95,16 @@ description: The code-reviewer gate between `gh pr create` and `gh pr merge` in 
   in code files still gets reviewed. In `dotfiles` only this and the
   lock-only PR below skip the review: any other config-only PR there
   changes the live harness.
-- Lock-only PR (`dotfiles`): no review when `nix-darwin/flake.lock` is the
-  only changed path, because the diff is revisions and hashes a reviewer
-  can't judge. It merges once `gh pr checks` shows every check passed,
-  `flake-check` among them; say in the PR body that no review ran. A PR
-  that also changes `flake.nix` gets the review.
+- Lock-only PR (`dotfiles`): no review when all of these hold, because the
+  diff is then only revisions and hashes a reviewer can't judge:
+  `nix-darwin/flake.lock` is the only changed path; the branch is in this
+  repo, not a fork; every changed line is a `rev`, `narHash` or
+  `lastModified`; the `shguard` and `pstack` nodes are unchanged
+  (`flake.nix` pins them, so a lock-only change there is a moved tag or a
+  hand edit). CI does not notice a repointed `owner` or `repo`, so any
+  other lock diff gets the review. Merge once `gh pr checks` shows every
+  check passed, `flake-check` among them; say in the PR body that no
+  review ran.
 - A check the loop could not run locally (refused by a hook or the
   sandbox): merge only if `gh pr checks` shows that same check passed in
   CI. "No checks reported" or pending is not a pass; leave the PR open and
