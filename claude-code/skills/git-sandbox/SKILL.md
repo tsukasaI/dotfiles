@@ -62,8 +62,10 @@ can't resolve `github.com` and `gh` can't read the keychain.
   `git pull --rebase origin main`). Any other form, and any line with a
   redirect or pipe, runs sandboxed and fails SSH, so put other flags after
   `origin`.
-- Every other git command, `git commit` included, runs sandboxed (GPG
-  reaches its agent via `sandbox.network.allowUnixSockets`).
+- Every other git command, `git commit` included, runs sandboxed. GPG
+  signing there needs both `sandbox.network.allowUnixSockets` (the agent
+  sockets) and `~/.gnupg` in `sandbox.filesystem.allowRead`; without the
+  latter it fails with `No secret key`.
 - Run excluded commands standalone, not chained after `cd`/`&&`, because
   every command in a chain must match the exclusion or the whole line runs
   sandboxed.
