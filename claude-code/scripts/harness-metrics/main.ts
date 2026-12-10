@@ -3,6 +3,7 @@
 import { Database } from "bun:sqlite";
 import { existsSync, readdirSync, readFileSync, statSync } from "fs";
 import { basename, join } from "path";
+import { logsDbPath } from "../../lib/logs-db";
 import { isPlainObject } from "../../lib/transcript-parse";
 import {
   aggregate,
@@ -45,9 +46,8 @@ function toLines(text: string): string[] {
 
 function loadDbTranscripts(): Map<string, string[]> {
   const out = new Map<string, string[]>();
-  const path = join(home, ".local", "share", "claude-logs", "logs.db");
   try {
-    const db = new Database(path, { readonly: true });
+    const db = new Database(logsDbPath(home), { readonly: true });
     const rows = db.query("SELECT session_id, transcript_jsonl FROM transcript_raw").all();
     db.close();
     for (const row of rows) {

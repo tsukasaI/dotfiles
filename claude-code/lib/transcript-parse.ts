@@ -57,7 +57,7 @@ export function sumTokens(usage: unknown): { input: number; output: number } {
 }
 
 // A user line carrying only tool results is the tool's reply, not a prompt.
-function isToolResultOnly(content: unknown): boolean {
+export function isToolResultOnly(content: unknown): boolean {
   return (
     Array.isArray(content) &&
     content.length > 0 &&

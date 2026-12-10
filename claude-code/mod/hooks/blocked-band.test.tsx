@@ -1,7 +1,7 @@
 import type { On } from 'claude-code'
 import { expect, mock, test } from 'claude-code/testing'
 
-import { parseShguardDeny } from './blocked-band'
+import { isShguardDeny } from './blocked-band'
 
 const SURFACES = ['terminal', 'desktop'] as const
 const BAND = { hasSurvey: false, isWorking: false, maxRows: 10, bodyColumns: 80 }
@@ -17,21 +17,17 @@ function stubEngine(on: On): void {
   })
 }
 
-test('parseShguardDeny recognizes shguard wording only', async () => {
-  expect(parseShguardDeny('rule `dotfiles-file-rm` hit (item 0, link 0, cmd 0)')).toEqual({ rule: 'dotfiles-file-rm' })
-  expect(parseShguardDeny('rule `git-push-delete-refspec` hit (item 0, link 0, cmd 0) (ask_outcome = deny)')).toEqual({
-    rule: 'git-push-delete-refspec',
-  })
+test('isShguardDeny recognizes shguard wording only', async () => {
+  expect(isShguardDeny('rule `dotfiles-file-rm` hit (item 0, link 0, cmd 0)')).toBe(true)
+  expect(isShguardDeny('rule `git-push-delete-refspec` hit (item 0, link 0, cmd 0) (ask_outcome = deny)')).toBe(true)
   expect(
-    parseShguardDeny('no catalog row matches the command (item 0, link 0, cmd 0, word 0) (ask_outcome = deny)'),
-  ).toEqual({ rule: '' })
-  expect(parseShguardDeny('shguard cannot load its config or catalog: /x/config.toml: invalid TOML or schema')).toEqual({
-    rule: '',
-  })
-  expect(parseShguardDeny('shguard: internal error')).toEqual({ rule: '' })
-  expect(parseShguardDeny('matches blocklist rule "dotfiles-file-rm": rm deletes')).toBeUndefined()
-  expect(parseShguardDeny('Exit code 1\nls: no such file')).toBeUndefined()
-  expect(parseShguardDeny(undefined)).toBeUndefined()
+    isShguardDeny('no catalog row matches the command (item 0, link 0, cmd 0, word 0) (ask_outcome = deny)'),
+  ).toBe(true)
+  expect(isShguardDeny('shguard cannot load its config or catalog: /x/config.toml: invalid TOML or schema')).toBe(true)
+  expect(isShguardDeny('shguard: internal error')).toBe(true)
+  expect(isShguardDeny('matches blocklist rule "dotfiles-file-rm": rm deletes')).toBe(false)
+  expect(isShguardDeny('Exit code 1\nls: no such file')).toBe(false)
+  expect(isShguardDeny(undefined)).toBe(false)
 })
 
 test('a shguard deny tells the model to stop and repeat the command for /copy', async ($, on) => {

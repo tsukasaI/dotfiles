@@ -14,7 +14,6 @@ const REVIEW_LABEL = {
 
 const SHGUARD_DENY =
   /rule `[^`]+` hit \(item |\(ask_outcome = deny\)|shguard cannot load its config or catalog|shguard: internal error/
-const RULE = /rule `([^`]+)` hit/
 const FIND = /^\s*find(?:\s|$)/
 
 const NOTE =
@@ -25,17 +24,15 @@ const FIND_NOTE =
   'dotfiles-mod: shguard refuses find because it cannot check its options, not because this ' +
   'search is unsafe. Retry right away with fd on a path relative to the cwd (no -x), or the Glob tool.'
 
-export function parseShguardDeny(text: string | undefined): { rule: string } | undefined {
-  if (text === undefined || !SHGUARD_DENY.test(text)) return undefined
-  return { rule: RULE.exec(text)?.[1] ?? '' }
+export function isShguardDeny(text: string | undefined): boolean {
+  return text !== undefined && SHGUARD_DENY.test(text)
 }
 
 export function registerDenyNote(on: On): void {
   on('tool.call', { tool: 'Bash' }, async ($, e, next) => {
     const ran = await next(e)
     if (ran.isError !== true) return ran
-    const hit = parseShguardDeny(ran.text)
-    if (hit === undefined) return ran
+    if (!isShguardDeny(ran.text)) return ran
     const note = FIND.test(e.command) ? FIND_NOTE : NOTE
     return { ...ran, context: [...(ran.context ?? []), note] }
   })
