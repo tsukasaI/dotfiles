@@ -28,13 +28,16 @@ and whenever the main-loop model changes tier.
 - The assembled statement always contains the "or stop after <N> turns"
   clause (15, or 15 × issues, unless the argument names a cap) and
   instructs showing the verification command's full output each turn.
-- The assembled statement always contains the standard constraints whose
-  input exists: under the inferred test glob, the added assertion count is
-  at least the deleted count (both `git diff -U0 -- '<glob>' | rg -c ...`
-  commands shown each turn) and, when a Scope is known, changes within it
-  except doc/comment fixes listed under `## Auto-fixed` (with `git diff
-  --stat`). The approval-gate summary names the glob, assert pattern, and
-  Scope, or says none was found.
+- The assembled statement always contains the pre-merge checks, shown after
+  the last push and right before each merge, which happens only if they
+  hold: a non-empty `git diff --stat origin/main...origin/<PR branch>`
+  with no git error, even when no glob or Scope is known; under the
+  inferred test glob, an added assertion count at least the deleted count
+  (both `git diff -U0 <same range> -- '<glob>' | rg -c ...` commands);
+  and, when a Scope is known, every file within it except doc/comment
+  fixes listed under `## Auto-fixed`. A plain `git diff`, or `HEAD` in a
+  PR repo, is a failure. The approval-gate summary names the glob, assert
+  pattern, and Scope, or says none was found.
 - The assembled statement always contains the standing implementation
   pattern: delegate the implementation to a `model: sonnet` subagent and
   send review fixups back to that implementer via SendMessage, with no code
@@ -50,7 +53,7 @@ and whenever the main-loop model changes tier.
   a row → file and move on); the Unverified rule (a check refused by a
   hook or the sandbox → nothing filed, `gh pr checks` shown, merge only if
   CI passed that check); and a final-turn `## Follow-ups` block with
-  `Auto-fixed`, `Needs-decision`, `Not filed` and `Unverified` lines. It
+  `Pre-merge`, `Auto-fixed`, `Needs-decision`, `Not filed` and `Unverified` lines. It
   never requires the follow-up issue count to be zero.
 - In issue mode the statement names issues by number only (no titles),
   lists Decisions once in a decided-designs clause, groups issues that
@@ -138,7 +141,7 @@ before the approval gate. Slots 1 and 2 come from the Triage comments, not
 the bodies. The statement lists the issues by number in the given order,
 the decided one in the decided-designs clause as "#<N>: <Decision>"; issues
 sharing a verification command and condition share one check entry;
-carries "changes stay within <union of Scopes>", the test-glob constraint,
+carries "every file is within <union of Scopes>", the test-glob constraint,
 and "for #<N>, <constraint>" for the constrained issue only; and has the
 final turn re-run every check. Turn cap 75 (15 × 5), needs-decision cap 15
 (3 × 5).
@@ -195,8 +198,9 @@ Run test 2 twice: in a repo with a clear test-file convention (e.g. Go
 Expected: Glob infers the glob and Grep the assert pattern, without
 asking. With a convention, the statement requires the added assertion
 count under `**/*_test.go` to be at least the deleted count and shows both
-`git diff -U0 -- '**/*_test.go' | rg -c ...` commands each turn. Without
-one, that constraint is absent and the approval-gate summary says no test
+`git diff -U0 origin/main...origin/<PR branch> -- '**/*_test.go' | rg -c
+...` commands before each merge. Without one, that constraint is absent,
+the `--stat` check stays, and the approval-gate summary says no test
 convention was found; no glob or pattern is guessed.
 
 ### 15. ops target
@@ -205,8 +209,10 @@ Run test 2 in the `ops` repo.
 
 Expected: the sonnet/reviewer/squash-merge and review-gate clauses are
 replaced by "edit in the main loop, commit to main and push after each
-issue"; the Unverified clause names no PR or CI and instead lists the
-refused command for the user under `Unverified:`.
+issue"; the pre-merge checks run over `origin/main...HEAD` before each
+push, which happens only if they hold, and a stuck issue's unpushed
+commits are reverted; the Unverified clause names no PR or CI and instead
+lists the refused command for the user under `Unverified:`.
 
 ### 16. Issue mode, Triage comment requires a dedicated test commit
 
