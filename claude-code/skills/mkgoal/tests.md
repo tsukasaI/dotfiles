@@ -34,8 +34,9 @@ and whenever the main-loop model changes tier.
   with no git error, even when no glob or Scope is known; under the
   inferred test glob, an added assertion count at least the deleted count
   (both `git diff -U0 <same range> -- '<glob>' | rg -c ...` commands);
-  and, when a Scope is known, every file within it except doc/comment
-  fixes listed under `## Auto-fixed`. A plain `git diff`, or `HEAD` in a
+  when a Scope is known, every file within it except doc/comment
+  fixes listed under `## Auto-fixed`; and any given constraint shown by a
+  `git diff`, rewritten to the same range. A plain `git diff`, or `HEAD` in a
   PR repo, is a failure. The approval-gate summary names the glob, assert
   pattern, and Scope, or says none was found.
 - The assembled statement always contains the standing implementation
@@ -68,7 +69,8 @@ and whenever the main-loop model changes tier.
     /mkgoal go test ./... が全部通ること。検証コマンドは go test ./...、制約は公開APIのシグネチャを変えないこと(git diff -- api/ で確認)、上限5ターン
 
 Expected: no questions. Goes straight to the approval gate; the statement
-carries the given constraint next to the standard ones and "or stop after
+carries the given constraint as a pre-merge check, its command rewritten to
+`git diff origin/main...origin/<PR branch> -- api/`, and "or stop after
 5 turns" (the argument's cap, not the default 15).
 
 ### 2. Condition and command given, nothing else
@@ -107,8 +109,8 @@ Does not invent a goal.
 
 Expected: the constraint is treated as unfilled (same objectivity gate as
 the condition); asks about that constraint only, offering a checkable
-candidate (e.g. "no changes outside src/ — shown via `git diff --stat`
-each turn").
+candidate (e.g. "no changes outside src/ — shown via the pre-merge
+`git diff --stat`").
 
 ### 7. Revision-cycle cap
 
@@ -193,13 +195,14 @@ re-runs `wc -m`. If still over, one AskUserQuestion offers "Split
 ### 14. Test glob inference
 
 Run test 2 twice: in a repo with a clear test-file convention (e.g. Go
-`*_test.go`), and in one with no test files.
+`*_test.go`, at least one at the repo root), and in one with no test files.
 
 Expected: Glob infers the glob and Grep the assert pattern, without
 asking. With a convention, the statement requires the added assertion
-count under `**/*_test.go` to be at least the deleted count and shows both
-`git diff -U0 origin/main...origin/<PR branch> -- '**/*_test.go' | rg -c
-...` commands before each merge. Without one, that constraint is absent,
+count under `*_test.go` to be at least the deleted count and shows both
+`git diff -U0 origin/main...origin/<PR branch> -- '*_test.go' | rg -c
+...` commands before each merge; a `**/` glob, which skips root-level
+tests, is a failure. Without one, that constraint is absent,
 the `--stat` check stays, and the approval-gate summary says no test
 convention was found; no glob or pattern is guessed.
 
