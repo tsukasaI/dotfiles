@@ -17,7 +17,6 @@ const SLUG = /^[a-z0-9][a-z0-9-]{0,59}$/;
 const ID = /^[A-Za-z0-9_-]{1,40}$/;
 
 type Kind = "existing" | "proposed";
-export type Mode = "explain" | "plan";
 export type Ref = { file: string; line: number; excerpt: string };
 const CARD_FIELDS = ["role", "actor", "trigger", "failure"] as const;
 const VIEW_TYPES = ["structure", "calltree", "sequence", "dataflow", "c4"] as const;
@@ -39,7 +38,6 @@ export type DiagramNode = {
   kind: Kind;
   card: Card;
   ref?: Ref;
-  deepDive?: { category: string; why: string };
 };
 export type View = { id: string; type: (typeof VIEW_TYPES)[number]; title?: string } & (
   | { type: "structure" }
@@ -82,7 +80,6 @@ export type Scenario = {
 };
 export type Diagram = {
   version: 2;
-  mode: Mode;
   slug: string;
   title: string;
   summary: string;
@@ -93,7 +90,6 @@ export type Diagram = {
   steps: Step[];
   scenarios: Scenario[];
   state: { key: string; label?: string }[];
-  boundaries: { label: string; reason: string }[];
   recall: { question: string; answer: string }[];
   glossary: { term: string; definition: string }[];
   example?: { title: string; trace: { node: string; text: string }[] };
@@ -490,8 +486,7 @@ export function validate(raw: unknown): { diagram: Diagram } | { errors: string[
   const errors: string[] = [];
   if (!isObj(raw)) return { errors: ["top level must be an object"] };
   if (raw.version !== 2) errors.push("version must be 2");
-  if (raw.mode !== undefined && raw.mode !== "explain" && raw.mode !== "plan") errors.push("mode must be explain or plan");
-  const isPlan = raw.mode === "plan";
+  if (raw.mode !== undefined && raw.mode !== "explain") errors.push('mode must be "explain" (the only accepted value) or omitted');
   if (typeof raw.slug !== "string" || !SLUG.test(raw.slug)) errors.push("slug must match [a-z0-9][a-z0-9-]{0,59}");
   if (!isText(raw.title, 200)) errors.push("title required (<=200 chars)");
   if (raw.summary !== undefined && !(typeof raw.summary === "string" && raw.summary.length <= 2000)) {
@@ -549,13 +544,6 @@ export function validate(raw: unknown): { diagram: Diagram } | { errors: string[
         } else if (typeof n.id === "string") c4Types.set(n.id, c.type as string);
       }
       checkCard(n.card, typeof n.id === "string" ? `${where} (${n.id})` : where, errors);
-      if (n.deepDive !== undefined) {
-        const dd = n.deepDive;
-        if (!isPlan) errors.push(`${where}: deepDive requires mode "plan"`);
-        else if (!isObj(dd) || !isText(dd.category, 60) || !isText(dd.why, 1500)) {
-          errors.push(`${where}: deepDive needs a category and why (<=1500 chars)`);
-        }
-      }
     });
 
   const nodeIds = new Set(kinds.keys());
@@ -581,17 +569,6 @@ export function validate(raw: unknown): { diagram: Diagram } | { errors: string[
       }
     }
 
-  if (raw.boundaries !== undefined) {
-    if (!isPlan) errors.push('boundaries: requires mode "plan"');
-    else if (!Array.isArray(raw.boundaries) || raw.boundaries.length > 30) errors.push("boundaries: at most 30");
-    else
-      raw.boundaries.forEach((b, i) => {
-        if (!isObj(b) || !isText(b.label, 120) || !isText(b.reason, 500)) {
-          errors.push(`boundaries[${i}]: label (<=120) and reason (<=500) required`);
-        }
-      });
-  }
-
   if (raw.recall !== undefined) {
     if (!Array.isArray(raw.recall) || raw.recall.length < 1 || raw.recall.length > 3) errors.push("recall: must be an array of 1-3 items");
     else
@@ -605,9 +582,8 @@ export function validate(raw: unknown): { diagram: Diagram } | { errors: string[
   checkViews(raw.views, nodeIds, endpoints, c4Types, errors);
   checkExtras(raw, nodeIds, errors);
 
-  if (raw.scenarios !== undefined) {
-    if (isPlan) errors.push('scenarios: not allowed in mode "plan"');
-    if (Array.isArray(raw.steps) && raw.steps.length > 0) errors.push("scenarios: cannot be combined with steps");
+  if (raw.scenarios !== undefined && Array.isArray(raw.steps) && raw.steps.length > 0) {
+    errors.push("scenarios: cannot be combined with steps");
   }
   if (raw.state !== undefined && raw.scenarios === undefined) errors.push("state: requires scenarios");
   const stateKeys = checkState(raw.state, errors);
@@ -622,7 +598,6 @@ export function validate(raw: unknown): { diagram: Diagram } | { errors: string[
   return {
     diagram: {
       ...raw,
-      mode: isPlan ? "plan" : "explain",
       summary: raw.summary ?? "",
       lanes: raw.lanes ?? [],
       nodes: (raw.nodes as unknown[]).map(withKind),
@@ -630,7 +605,6 @@ export function validate(raw: unknown): { diagram: Diagram } | { errors: string[
       steps: raw.steps ?? [],
       scenarios: raw.scenarios ?? [],
       state: raw.state ?? [],
-      boundaries: raw.boundaries ?? [],
       recall: raw.recall ?? [],
       glossary: raw.glossary ?? [],
       openQuestions: raw.openQuestions ?? [],
@@ -723,19 +697,9 @@ export function renderHtml(diagram: Diagram, checks: RefCheck[], template: strin
   return template.replace(/__DATA__|__TITLE__/g, m => fill[m]);
 }
 
-export function outputPath(
-  slug: string,
-  env: Record<string, string | undefined> = process.env,
-  dirName = "diagram-explain",
-): string {
-  return join(env.TMPDIR || tmpdir(), dirName, slug, "index.html");
+export function outputPath(slug: string, env: Record<string, string | undefined> = process.env): string {
+  return join(env.TMPDIR || tmpdir(), "diagram-explain", slug, "index.html");
 }
-
-export type MainOptions = {
-  extraValidate?: (raw: unknown, errors: string[]) => void;
-  defaultMode?: Mode;
-  outDirName?: string;
-};
 
 const USAGE = "usage: render.ts <diagram.json> [--root <dir>] [--out <path>]";
 
@@ -748,7 +712,7 @@ function takeFlag(args: string[], name: string): string | undefined | null {
   return value;
 }
 
-export async function main(argv: string[], log = console.log, fail = console.error, opts: MainOptions = {}): Promise<number> {
+export async function main(argv: string[], log = console.log, fail = console.error): Promise<number> {
   const args = [...argv];
   const root = takeFlag(args, "--root");
   const outFlag = takeFlag(args, "--out");
@@ -761,13 +725,10 @@ export async function main(argv: string[], log = console.log, fail = console.err
   } catch (err) {
     return fail(`cannot read diagram.json: ${String(err)}`), 1;
   }
-  if (opts.defaultMode && isObj(raw) && raw.mode === undefined) raw = { ...raw, mode: opts.defaultMode };
 
   const result = validate(raw);
-  const errors = "errors" in result ? [...result.errors] : [];
-  opts.extraValidate?.(raw, errors);
-  if ("errors" in result || errors.length > 0) {
-    return fail(["invalid diagram.json; no HTML written:", ...errors.map(e => `- ${e}`)].join("\n")), 1;
+  if ("errors" in result) {
+    return fail(["invalid diagram.json; no HTML written:", ...result.errors.map(e => `- ${e}`)].join("\n")), 1;
   }
 
   const { diagram } = result;
@@ -787,7 +748,7 @@ export async function main(argv: string[], log = console.log, fail = console.err
     return fail(`cannot lay out the diagram: ${String(err)}`), 1;
   }
   const html = renderHtml(diagram, checks, template, layouts);
-  const out = outFlag ?? outputPath(diagram.slug, process.env, opts.outDirName);
+  const out = outFlag ?? outputPath(diagram.slug);
   mkdirSync(dirname(out), { recursive: true });
   writeFileSync(out, html);
 

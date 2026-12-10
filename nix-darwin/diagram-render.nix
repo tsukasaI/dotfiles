@@ -16,10 +16,8 @@ stdenvNoCC.mkDerivation {
   buildPhase = ''
     runHook preBuild
     export HOME=$TMPDIR
-    for entry in diagram-explain/render.ts:diagram-render; do
-      bun build --compile --no-compile-autoload-dotenv --no-compile-autoload-bunfig \
-        --outfile "''${entry#*:}" "''${entry%%:*}"
-    done
+    bun build --compile --no-compile-autoload-dotenv --no-compile-autoload-bunfig \
+      --outfile diagram-render diagram-explain/render.ts
     runHook postBuild
   '';
   installPhase = ''

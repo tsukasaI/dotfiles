@@ -92,7 +92,7 @@ function full(): Record<string, any> {
 describe("validate", () => {
   test("a bare diagram is accepted and normalized", () => {
     const d = diagramOf(bare());
-    expect(d).toMatchObject({ mode: "explain", summary: "", edges: [], steps: [], boundaries: [] });
+    expect(d).toMatchObject({ summary: "", edges: [], steps: [] });
     expect(d.nodes[0].kind).toBe("existing");
   });
 
@@ -115,14 +115,12 @@ describe("validate", () => {
     expect(errorsOf(d)).toEqual([]);
     const out = diagramOf(d);
     expect(out.views.map(v => v.type)).toEqual(["structure", "calltree", "sequence", "dataflow"]);
-    expect(out.mode).toBe("explain");
   });
 
   test("accepts the bundled system design example", () => {
     const raw = JSON.parse(readFileSync(join(HERE, "example.json"), "utf8"));
     expect(errorsOf(raw)).toEqual([]);
     expect(raw.mode).toBeUndefined();
-    expect(diagramOf(raw).mode).toBe("explain");
   });
 
   test("lanes and lane/order are not needed without a structure view", () => {
@@ -140,7 +138,6 @@ describe("validate", () => {
   test("fills optional arrays on a full diagram", () => {
     const d = diagramOf({ ...base(), edges: undefined, steps: [{ title: "s", description: "d", changes: { b: "added" } }] });
     expect(d.edges).toEqual([]);
-    expect(d.boundaries).toEqual([]);
   });
 
   test.each([
@@ -231,39 +228,20 @@ describe("validate", () => {
     expect(errorsOf(d)).toContain("steps: at most 30 steps");
   });
 
-  test("deepDive and boundaries need mode plan", () => {
-    const d = base();
-    d.nodes[0].deepDive = { category: "secrets", why: "w" };
-    d.boundaries = [{ label: "l", reason: "r" }];
-    const errors = errorsOf(d);
-    expect(errors).toContain('nodes[0]: deepDive requires mode "plan"');
-    expect(errors).toContain('boundaries: requires mode "plan"');
-
-    d.mode = "plan";
-    expect(errorsOf(d)).toEqual([]);
-    expect(diagramOf(d).mode).toBe("plan");
-  });
-
-  test("in plan mode deepDive and boundaries are shape-validated", () => {
-    const d = base();
-    d.mode = "plan";
-    d.nodes[0].deepDive = { category: "secrets" };
-    d.boundaries = [{ label: "l" }];
-    const errors = errorsOf(d);
-    expect(errors.some(e => e.startsWith("nodes[0]: deepDive needs"))).toBe(true);
-    expect(errors.some(e => e.startsWith("boundaries[0]"))).toBe(true);
+  test("mode plan is rejected and the error names the accepted value", () => {
+    expect(errorsOf({ ...base(), mode: "plan" })).toEqual(['mode must be "explain" (the only accepted value) or omitted']);
+    expect(errorsOf({ ...base(), mode: "explain" })).toEqual([]);
   });
 });
 
 describe("recall", () => {
   const item = { question: "なぜ?", answer: "理由だから" };
 
-  test("is optional, normalized to [] and allowed in both modes", () => {
+  test("is optional and normalized to []", () => {
     expect(diagramOf(bare()).recall).toEqual([]);
     const d = { ...bare(), recall: [item] };
     expect(errorsOf(d)).toEqual([]);
     expect(diagramOf(d).recall).toEqual([item]);
-    expect(errorsOf({ ...d, mode: "plan" })).toEqual([]);
   });
 
   test("rejects more than 3 items, bad items and non-arrays", () => {
@@ -408,7 +386,6 @@ describe("scenarios", () => {
 
   test.each<[string, (d: Record<string, any>) => void, string]>([
     ["steps beside scenarios", d => (d.steps = base().steps), "scenarios: cannot be combined with steps"],
-    ["mode plan", d => (d.mode = "plan"), 'scenarios: not allowed in mode "plan"'],
     ["state without scenarios", d => delete d.scenarios, "state: requires scenarios"],
     ["no scenarios", d => (d.scenarios = []), "scenarios: 1-4 scenarios required"],
     ["five scenarios", d => (d.scenarios = Array.from({ length: 5 }, (_, i) => ({ ...d.scenarios[1], id: `s${i}` }))), "scenarios: must be an array of at most 4"],
@@ -633,28 +610,6 @@ describe("main", () => {
     const code = await main([write("ex.json", noRefs), "--root", join(tmp, "no-such-dir"), "--out", target], m => logs.push(m), () => {});
     expect(code).toBe(0);
     expect(logs).toEqual([target]);
-  });
-
-  test("options: extra validation, default mode and output dir name", async () => {
-    const target = join(tmp, "opts.html");
-    const d = base();
-    d.nodes[0].deepDive = { category: "secrets", why: "w" };
-    const json = write("opts.json", d);
-
-    expect(await main([json, "--root", repo, "--out", target], () => {}, () => {})).toBe(1);
-    expect(existsSync(target)).toBe(false);
-
-    const opts = { defaultMode: "plan" as const };
-    expect(await main([json, "--root", repo, "--out", target], () => {}, () => {}, opts)).toBe(0);
-    expect(readFileSync(target, "utf8")).toContain('"mode":"plan"');
-
-    const failures: string[] = [];
-    const veto = { extraValidate: (_: unknown, errors: string[]) => void errors.push("vetoed") };
-    expect(await main([json, "--root", repo, "--out", join(tmp, "veto.html")], () => {}, m => failures.push(m), { ...opts, ...veto })).toBe(1);
-    expect(failures[0]).toContain("- vetoed");
-    expect(existsSync(join(tmp, "veto.html"))).toBe(false);
-
-    expect(outputPath("s", { TMPDIR: "/x" }, "explain-plan")).toBe("/x/explain-plan/s/index.html");
   });
 
   test("writes no HTML for broken JSON or an invalid diagram", async () => {
