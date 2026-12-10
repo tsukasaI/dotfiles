@@ -132,43 +132,11 @@ needs no further step once its PR is merged.
   rewrite the worktree (`stash`, `checkout <branch>`, `merge`) fail on those
   paths, and `git log --show-signature` can't verify inside the sandbox;
   both are expected, not a broken sandbox.
-- **Sandboxed Bash can read the Keychain.** The sandbox profile allows
-  `com.apple.SecurityServer`, so `security find-generic-password -w` returns
-  any item whose ACL trusts `/usr/bin/security` (the default for items
-  created with `security add-*`) without a prompt. `gh`'s keyring failure in
-  the sandbox is a different mechanism. shguard denies the direct calls; a
-  script file calling `security` is not caught.
-- **Deny a read with a `Read(...)` rule in `permissions.deny`, not with
-  `sandbox.filesystem.denyRead`.** `denyRead` stops Bash only, so a path
-  listed only there stays open to the Read tool: transcripts under
-  `~/.claude/projects` were until commit `2985a12`. A `Read` rule covers
-  both, because Claude Code adds it to the sandbox's read denials (checked
-  2026-12-09 with a rule on a dummy path: `EPERM` from a sandboxed process).
-  `denyRead` keeps only what a `Read` rule does not express the same way:
-  `~/.kube` and `~/.claude/projects` (wider than their `Read` rules) and the
-  `**/` globs (the two lists anchor a bare pattern differently). Keep the
-  transcript rule narrowed to `**/*.jsonl`: large Bash output is saved under
-  `tool-results/` in the same directory and has to stay readable. A settings
-  edit takes a moment to reach the sandbox: a Bash call sent in the same
-  turn as the edit still ran under the old policy.
-- **shguard is the PreToolUse Bash enforcer** (wiring:
-  `claude-code/hooks/README.md`; what a command may contain: `shell-tools`
-  skill). It fails closed: anything it can't parse or match is denied, and
-  so is every call when the config fails to load. Allow is not a claim that
-  a command is safe. A strict head in `[sandbox]` also matches by prefix, so
-  `sh` covers `sha256sum`. `ask` verdicts are not a reliable control under
-  `bypassPermissions` mode (`docs/shguard-migration-deltas.md`, "Cutover
-  caveat"); re-audit before switching.
-- **flake.nix specifics**: the unfree allowlist contains only `terraform`
-  (any other unfree package fails eval until added). Homebrew
-  `cleanup = "zap"` uninstalls anything not declared in the flake;
-  nix-darwin already passes `--zap --force-cleanup` for it, so no
-  `extraFlags` is needed.
-- **Homebrew taps can't be content-pinned** — the exception to
-  `rules/security.md`'s pin rule. `trusted = true` on each entry of
-  `homebrew.taps` is required: Homebrew 5.1+ refuses third-party-tap
-  formulae without it (commit `ad07cb8`). Renewal: re-justify each tap
-  whenever the list changes, and at least quarterly (issue #25).
+- **More pitfalls load by path.** Those for `nix-darwin/` (flake.nix,
+  Homebrew taps) and for the sandbox, `permissions` and shguard files
+  (Keychain access, `Read` rule vs `denyRead`, shguard) are in
+  `.claude/rules/`, loaded when a matching file is read. Read them first
+  when a task touches those areas through Bash alone.
 - **Known debt is catalogued.** Closed GitHub issues (security /
   architecture / quality / claude-config) document past structural
   problems, in Japanese. Run `gh issue list --state all` before filing a

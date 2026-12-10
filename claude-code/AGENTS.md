@@ -6,7 +6,7 @@
 - Git workflow by repo:
   - `ops` → commit directly to main and push once a subtask is complete, no explicit "commit" instruction needed.
   - Every other repo, `dotfiles` included → NEVER commit to main: create a branch (`<type>/<short-slug>`), open a PR. Merge via `gh pr merge --squash --delete-branch` once the independent review approves (see `review-gate`); if no review ran, or it did not approve, stop and wait for me to say so. Exceptions, both as `review-gate` defines them: a docs-only PR merges without review, and so does a lock-only PR in `dotfiles` once CI passes. Any other config-only PR in `dotfiles` gets the review: it changes the live harness. A PR whose check the loop could not run merges only when CI ran that check and it passed.
-- Commit message format: load the `commit-format` skill before writing one.
+- Commit message format: load `commit-format` before writing one.
 - Code comments, in every repo and file type: write none by default. Before adding or rewriting one, read `~/.claude/coding-guidelines/comments.md` unless it is already in context; it decides which comments are allowed and where the rest belongs.
 - Editor: nvim
 - When a guard blocks a command, never retry with an equivalent command (`unlink` for `rm`, piping around a block, etc.); repeat it verbatim in a fenced bash block so I can copy it, and stop. A dedicated file tool that does the job is fine to use.

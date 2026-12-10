@@ -1082,7 +1082,8 @@ misses (`kubectl get secret(s)`, `docker image push`, `docker buildx build
 MCP (B14): the cc-memory allow rules named `mcp__cc-memory__*`, which is the
 unauthenticated local server, not the claude.ai connector in use
 (`mcp__claude_ai_cc-memory__*`); renamed. Destructive tools (`delete_fact`,
-staygreen `delete_*`) stay allowed by decision.
+staygreen `delete_*`) stay allowed by decision. (staygreen later moved to
+`deniedMcpServers`; its allow entry was removed in #176.)
 
 Still open (accepted):
 - `gh api -X dElEtE` and other casings: `exact` targets have no
