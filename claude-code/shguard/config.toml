@@ -639,7 +639,7 @@ targets = [
   { pat = ".env", kind = "prefix" },
 ]
 outcome = "block"
-reason = "gh uploads this file outside the sandbox: write it under /private/tmp/claude-501 or the repository and pass that path."
+reason = "gh uploads this file outside the sandbox: write it under /private/tmp/claude-501 or in the repository, and pass /private/tmp/claude-501/... or a path relative to the repository (absolute paths under /Users are refused)."
 # One operand and only --get, so this row reads a value: a second operand,
 # --add, --unset, --file, --global, -e and --list all fall outside it. The
 # operand takes "path" so dotfiles-git-config-subcommand can see it.

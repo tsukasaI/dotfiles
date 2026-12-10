@@ -46,7 +46,7 @@ function setup(name: string) {
 	db.close();
 	const run = (args: string[], env: Record<string, string> = {}) =>
 		Bun.spawnSync(["bash", SCRIPT, ...args], {
-			// TMPDIR: the script's mktemp -t lands next to the test's own files.
+			// TMPDIR: the script's temp directory is created inside the test's own root.
 			env: { ...process.env, TMPDIR: root, HOME: home, PATH: `${bin}:${process.env.PATH}`, LOCAL_DB: local, REMOTE_DB: join(home, "remote.db"), ...env },
 		});
 	const ids = (path: string, table = "sessions") => {
@@ -77,5 +77,45 @@ describe.skipIf(!Bun.which("sqlite3"))("push-to-turso.sh", () => {
 		expect(out.exitCode).toBe(0);
 		expect(out.stdout.toString()).toContain("VACUUM (reclaiming space)");
 		expect(s.ids(s.local)).toEqual([]);
+	});
+
+	test("every column of every table reaches the remote unchanged, NULLs and quoting included", () => {
+		const s = setup("columns");
+		const local = new Database(s.local);
+		local.exec("DELETE FROM session_days; DELETE FROM transcript_raw; DELETE FROM sessions;");
+		local
+			.query("INSERT INTO sessions VALUES ('s1','/p/one','main','opus','2.1.0','2026-12-01T01:00:00Z','2026-12-01T02:00:00Z','clear',111,222,33,44)")
+			.run();
+		local.query("INSERT INTO sessions VALUES ('s2',NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL)").run();
+		local.query("INSERT INTO sessions VALUES ('s3',?,'feat/it''s','m',NULL,'t0','t1','e',5,6,7,8)").run('/p/"two"\nline');
+		local.query("INSERT INTO transcript_raw VALUES ('s1',?,4096)").run("{\"a\":\"it's\"}\nsecond \"line\"");
+		local.query("INSERT INTO transcript_raw VALUES ('s2',NULL,NULL)").run();
+		local.query("INSERT INTO session_days VALUES ('s1','2026-12-01',9)").run();
+		local.query("INSERT INTO session_days VALUES ('s1','2026-12-02',10)").run();
+		local.query("INSERT INTO session_days VALUES ('s2','2026-12-03',NULL)").run();
+		local.close();
+
+		const out = s.run(["--keep-local"]);
+		expect(out.stderr.toString()).toBe("");
+		expect(out.exitCode).toBe(0);
+
+		const remote = new Database(s.remote, { readonly: true });
+		const rows = (sql: string) => remote.query(sql).values();
+		expect(rows("SELECT * FROM sessions ORDER BY session_id")).toEqual([
+			["s1", "/p/one", "main", "opus", "2.1.0", "2026-12-01T01:00:00Z", "2026-12-01T02:00:00Z", "clear", 111, 222, 33, 44],
+			["s2", null, null, null, null, null, null, null, null, null, null, null],
+			["s3", '/p/"two"\nline', "feat/it's", "m", null, "t0", "t1", "e", 5, 6, 7, 8],
+		]);
+		expect(rows("SELECT * FROM transcript_raw ORDER BY session_id")).toEqual([
+			["s1", "{\"a\":\"it's\"}\nsecond \"line\"", 4096],
+			["s2", null, null],
+		]);
+		expect(rows("SELECT * FROM session_days ORDER BY session_id, day")).toEqual([
+			["s1", "2026-12-01", 9],
+			["s1", "2026-12-02", 10],
+			["s2", "2026-12-03", null],
+		]);
+		remote.close();
+		expect(s.ids(s.local)).toEqual(["s1", "s2", "s3"]);
 	});
 });

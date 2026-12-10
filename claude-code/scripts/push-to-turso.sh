@@ -33,12 +33,12 @@ sqlite3 "$DB" "CREATE TABLE IF NOT EXISTS push_state (session_id TEXT PRIMARY KE
 
 # Not `mktemp -t`: macOS resolves it to the per-user /var/folders dir even when TMPDIR
 # points elsewhere, which a sandboxed run (the regression test) cannot write.
-TMP="${TMPDIR:-/tmp}"
-SNAP="$(mktemp "$TMP/claude-logs-snap.XXXXXX")"
-PUSH_SQL="$(mktemp "$TMP/claude-logs-push.XXXXXX")"
-CANDIDATES="$(mktemp "$TMP/claude-logs-cand.XXXXXX")"
-GATE_SQL="$(mktemp "$TMP/claude-logs-gate.XXXXXX")"
-trap 'rm -f "$SNAP" "$SNAP-wal" "$SNAP-shm" "$PUSH_SQL" "$CANDIDATES" "$GATE_SQL"' EXIT
+WORK="$(mktemp -d "${TMPDIR:-/tmp}/claude-logs-push.XXXXXX")"
+trap 'rm -rf "$WORK"' EXIT
+SNAP="$WORK/snapshot.db"
+PUSH_SQL="$WORK/push.sql"
+CANDIDATES="$WORK/candidates.txt"
+GATE_SQL="$WORK/gate.sql"
 sqlite3 "$DB" ".backup '$SNAP'"
 
 echo "Local DB: $DB"
@@ -97,9 +97,41 @@ esac
 # snapshot: one Hrana stream expires under large input (upstream #839), so one call per
 # batch. Each UPSERT updates only when the incoming row is at least as new: the count gate
 # below cannot catch a stale remote row.
-sessions_sql() { echo "SELECT 'INSERT INTO sessions (session_id,project_dir,git_branch,model,claude_version,started_at,ended_at,end_reason,input_tokens,output_tokens,num_user_messages,num_assistant_messages) VALUES ('||quote(session_id)||','||quote(project_dir)||','||quote(git_branch)||','||quote(model)||','||quote(claude_version)||','||quote(started_at)||','||quote(ended_at)||','||quote(end_reason)||','||quote(input_tokens)||','||quote(output_tokens)||','||quote(num_user_messages)||','||quote(num_assistant_messages)||') ON CONFLICT(session_id) DO UPDATE SET project_dir=excluded.project_dir,git_branch=excluded.git_branch,model=excluded.model,claude_version=excluded.claude_version,started_at=excluded.started_at,ended_at=excluded.ended_at,end_reason=excluded.end_reason,input_tokens=excluded.input_tokens,output_tokens=excluded.output_tokens,num_user_messages=excluded.num_user_messages,num_assistant_messages=excluded.num_assistant_messages WHERE coalesce(excluded.ended_at,'''') >= coalesce(sessions.ended_at,'''');' FROM sessions WHERE session_id IN ($1);"; }
-transcript_sql() { echo "SELECT 'INSERT INTO transcript_raw (session_id,transcript_jsonl,size_bytes) VALUES ('||quote(session_id)||','||quote(transcript_jsonl)||','||quote(size_bytes)||') ON CONFLICT(session_id) DO UPDATE SET transcript_jsonl=excluded.transcript_jsonl,size_bytes=excluded.size_bytes WHERE coalesce(excluded.size_bytes,0) >= coalesce(transcript_raw.size_bytes,0);' FROM transcript_raw WHERE session_id IN ($1);"; }
-days_sql() { echo "SELECT 'INSERT INTO session_days (session_id,day,message_count) VALUES ('||quote(session_id)||','||quote(day)||','||quote(message_count)||') ON CONFLICT(session_id,day) DO UPDATE SET message_count=max(coalesce(excluded.message_count,0),coalesce(session_days.message_count,0));' FROM session_days WHERE session_id IN ($1);"; }
+# Break lines only between the concatenated pieces: a break inside a string literal ends up in
+# the generated INSERT.
+sessions_sql() {
+  echo "SELECT
+    'INSERT INTO sessions (session_id,project_dir,git_branch,model,claude_version,started_at,ended_at,end_reason,'
+    ||'input_tokens,output_tokens,num_user_messages,num_assistant_messages) VALUES ('
+    ||quote(session_id)||','||quote(project_dir)||','||quote(git_branch)||','||quote(model)||','
+    ||quote(claude_version)||','||quote(started_at)||','||quote(ended_at)||','||quote(end_reason)||','
+    ||quote(input_tokens)||','||quote(output_tokens)||','||quote(num_user_messages)||','
+    ||quote(num_assistant_messages)
+    ||') ON CONFLICT(session_id) DO UPDATE SET '
+    ||'project_dir=excluded.project_dir,git_branch=excluded.git_branch,model=excluded.model,'
+    ||'claude_version=excluded.claude_version,started_at=excluded.started_at,ended_at=excluded.ended_at,'
+    ||'end_reason=excluded.end_reason,input_tokens=excluded.input_tokens,output_tokens=excluded.output_tokens,'
+    ||'num_user_messages=excluded.num_user_messages,num_assistant_messages=excluded.num_assistant_messages '
+    ||'WHERE coalesce(excluded.ended_at,'''') >= coalesce(sessions.ended_at,'''');'
+  FROM sessions WHERE session_id IN ($1);"
+}
+transcript_sql() {
+  echo "SELECT
+    'INSERT INTO transcript_raw (session_id,transcript_jsonl,size_bytes) VALUES ('
+    ||quote(session_id)||','||quote(transcript_jsonl)||','||quote(size_bytes)
+    ||') ON CONFLICT(session_id) DO UPDATE SET '
+    ||'transcript_jsonl=excluded.transcript_jsonl,size_bytes=excluded.size_bytes '
+    ||'WHERE coalesce(excluded.size_bytes,0) >= coalesce(transcript_raw.size_bytes,0);'
+  FROM transcript_raw WHERE session_id IN ($1);"
+}
+days_sql() {
+  echo "SELECT
+    'INSERT INTO session_days (session_id,day,message_count) VALUES ('
+    ||quote(session_id)||','||quote(day)||','||quote(message_count)
+    ||') ON CONFLICT(session_id,day) DO UPDATE SET '
+    ||'message_count=max(coalesce(excluded.message_count,0),coalesce(session_days.message_count,0));'
+  FROM session_days WHERE session_id IN ($1);"
+}
 
 push_batch() {
   # Each producer writes to a shared file rather than feeding a pipe: a brace-group

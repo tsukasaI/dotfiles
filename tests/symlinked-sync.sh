@@ -3,8 +3,8 @@
 set -uo pipefail
 
 cd "$(dirname "$0")/.." || exit 1
-SETUP=${SETUP:-setup.sh}
-TABLE=${TABLE:-claude-code/mod/hooks/session-edits.tsx}
+SETUP=setup.sh
+TABLE=claude-code/mod/hooks/session-edits.tsx
 
 from_setup() {
   local line
@@ -16,7 +16,7 @@ from_setup() {
       echo "FAIL cannot parse $SETUP line: $line" >&2
       return 1
     fi
-  done < <(grep -E '^link_with_backup ' "$SETUP" | grep -v '^link_with_backup()')
+  done < <(grep -E '^link_with_backup ' "$SETUP")
 }
 
 from_table() {

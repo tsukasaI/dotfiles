@@ -37,18 +37,8 @@ esac
 # file as `.gitleaks.toml`.
 shopt -s nocasematch
 
-LOCKFILES=(
-  'package-lock.json'
-  'pnpm-lock.yaml'
-  'yarn.lock'
-  'bun.lock'
-  'bun.lockb'
-  'Cargo.lock'
-  'go.sum'
-)
-
 check_path() {
-  local path=$1 basename pattern
+  local path=$1 basename
   basename=$(basename "$path")
 
   # Full path, not basename: same-named files in other projects stay editable.
@@ -67,7 +57,6 @@ check_path() {
   # a change made there reaches the live repo on merge and pull, with no
   # other prompt on the way. The claude-code/ suffix rows already match there.
   case "$path" in
-    */.claude/hooks/block-config-edit.sh | \
     */claude-code/hooks/save-transcript.ts | \
     */claude-code/mod/hooks/rule-guards.ts | \
     */claude-code/mod/hooks/shell-canon.ts | \
@@ -93,28 +82,24 @@ check_path() {
     */dotfiles/.claude/worktrees/*/pi/extensions/style-guards.ts | \
     */lefthook.* | */lefthook-local.* | */.lefthook* | \
     */.githooks/*)
-      printf '[BLOCKED: GUARDRAIL_PROTECTION] "%s" defines the PreToolUse guardrails and must not be edited by Claude.\nAsk the user to apply the change manually.\n' "$basename" >&2
-      exit 2
+      deny "GUARDRAIL_PROTECTION" "\"$basename\" defines the PreToolUse guardrails and must not be edited by Claude.
+Ask the user to apply the change manually."
       ;;
   esac
 
   case "$path" in
     */.gitleaks.toml | */.gitleaksignore | \
     */claude-code/gitleaks/* | */.config/gitleaks/*)
-      printf '[BLOCKED: SECRET_SCAN_PROTECTION] "%s" configures gitleaks and must not be edited by Claude.\nAsk the user to apply the change manually; a real leaked credential is rotated, never allowlisted.\n' "$basename" >&2
-      exit 2
+      deny "SECRET_SCAN_PROTECTION" "\"$basename\" configures gitleaks and must not be edited by Claude.
+Ask the user to apply the change manually; a real leaked credential is rotated, never allowlisted."
       ;;
   esac
 
-  for pattern in "${LOCKFILES[@]}"; do
-    # shellcheck disable=SC2254
-    case "$basename" in
-      $pattern)
-        printf '[BLOCKED: LOCKFILE_PROTECTION] "%s" is tool-generated; run the tool instead of editing it directly (e.g. npm install, cargo build, go mod tidy).\n' "$basename" >&2
-        exit 2
-        ;;
-    esac
-  done
+  case "$basename" in
+    package-lock.json | pnpm-lock.yaml | yarn.lock | bun.lock | bun.lockb | Cargo.lock | go.sum)
+      deny "LOCKFILE_PROTECTION" "\"$basename\" is tool-generated; run the tool instead of editing it directly (e.g. npm install, cargo build, go mod tidy)."
+      ;;
+  esac
 }
 
 # Resolve symlinks in the nearest existing ancestor and re-append the not-yet-
