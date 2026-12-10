@@ -109,9 +109,8 @@ re-asking a given constraint that fails the objectivity gate.
    from the launch argument (or the Triage comment in issue mode); when
    none is given, slot 3 is empty and the standard constraints alone apply.
    Never ask for one. A given constraint must be visible in the transcript
-   (tie it to a command whose output is shown each turn, or, when that
-   command is a `git diff`, to a pre-merge check; see Standing
-   implementation pattern).
+   (tie it to a command whose output is shown each turn, or before the
+   merge for a diff-based constraint; see Standing implementation pattern).
 4. **Turn cap** — a positive integer: the one in the launch argument, else
    `15` (`15 × number of issues` in issue mode). One task takes about that
    many turns once implement, PR, review, auto-fix, and re-review each use
@@ -208,17 +207,31 @@ included:
     comment fixes listed under `## Auto-fixed`. That exception is
     self-attested, since the stat cannot show why a file changed; it
     exists because a doc the change made false is in scope by
-    `review-gate`.
-  - A change-specific constraint (slot 3) shown by a `git diff` is checked
-    here too, not each turn: give its command `<range>`, whatever range
-    it came with (`git diff -- api/` becomes `git diff <range> -- api/`).
+    `review-gate`. A given "no changes outside X" is the Scope, not also a
+    slot 3 constraint, which would not allow that exception.
+  - A diff-based constraint: a slot 3 constraint that the PR leaves
+    something unchanged, shown by a `git diff`. It is checked here, not
+    each turn: give its command `<range>`, whatever range it came with
+    (`git diff -- api/` becomes `git diff <range> -- api/`). A diff that
+    compares the working tree after another command in the same check
+    (`go generate ./... && git diff --exit-code`) is not one: it keeps its
+    form. A constraint shown by both a diff and a separate command is
+    split, one part each.
 
-  Infer `<test glob>` with Glob from the repo's own test-file
-  convention (e.g. `*_test.go`, `tests/`). Write it as a git pathspec,
-  where a leading `*` already crosses directories; `**/*_test.go` would
-  skip tests at the repo root (#161). If no test convention or no
-  assertion idiom is found, drop that constraint and say so in the
-  approval-gate summary; never guess a glob or a pattern.
+  Infer `<test glob>` with Glob from the repo's own test-file convention,
+  then write it as git pathspecs, each in its own quotes (#161). A shape
+  that matches nothing gives no error, so the check would pass as 0 ≥ 0:
+  - File names: start with `*`, which crosses directories (`'*_test.go'`,
+    `'*.test.ts'`, `'*test_*.py'`; a bare `test_*.py` matches the root only).
+  - Directories: `'tests/'` is the root one only; add `'*/tests/*'` for
+    nested ones (`'*/tests/'` matches nothing).
+  - Never `**/`: it needs a directory there, so `**/*_test.go` skips the
+    repo root and `src/**/*.test.ts` skips `src/` itself (`'src/*.test.ts'`
+    covers both levels).
+
+  If no test convention or no assertion idiom is found, drop that
+  constraint and say so in the approval-gate summary; never guess a glob
+  or a pattern.
 
 - Delegate the implementation to a subagent launched with `model: sonnet`.
   `/goal` never switches the model, so naming the model only in prose would
@@ -386,8 +399,8 @@ Rules:
   transcript. Multiple conditions: join with "and", each tied to a command.
 - Each bracketed part appears only when its input exists: test glob and
   assert pattern found (both assertion parts), Scope known, slot 3 filled.
-  A slot 3 constraint shown by a `git diff` fills the two "diff-based
-  constraint" parts; any other goes in the "while ... holds" clause, which
+  A diff-based constraint (Standing implementation pattern) fills the two
+  parts of that name; any other slot 3 constraint goes in the "while ... holds" clause, which
   names its check and instructs showing its output each turn too. Drop a
   missing input's item from the pre-merge result as well. Leave
   `<PR branch>` as written: the loop fills it in per PR.
@@ -400,8 +413,9 @@ Rules:
   and CLAUDE.md), so replace the
   sonnet/reviewer/squash-merge and review-gate reference clauses with
   "edit in the main loop, commit to main and push after each issue"; keep
-  the standard-constraint, needs-decision cap, stuck-rule, final re-run,
-  and Follow-ups clauses. The pre-merge checks become "before each push,
+  the standard-constraint, slot 3, needs-decision cap, stuck-rule, final
+  re-run, and Follow-ups clauses. The pre-merge checks, diff-based
+  constraints included, become "before each push,
   with everything committed, show them over `origin/main...HEAD` and push
   only if they hold; if the issue is filed as stuck, revert its unpushed
   commits before the next issue" (the range is empty after the push), and
