@@ -1059,8 +1059,10 @@ from sandboxed commands by default (`sandbox.credentials.preset`), all of
 `~/.gnupg` included, so sandboxed `git commit` failed with `No secret key`.
 `allowRead` now lists `~/.gnupg`, which restores the state described above:
 the `Read(...)` rules still deny `private-keys-v1.d` and `openpgp-revocs.d`
-(a narrower deny holds inside a wider allow), and the directory stays
-unwritable. The other preset locations stay hidden.
+(per the sandboxing docs' overlap table, a narrower deny holds inside a
+wider allow), and the directory stays unwritable. The other preset
+locations stay hidden. Neither the deny nor signing was checked live when
+this was written, since the setting applies only after merge and pull.
 
 Sandbox escape: `sandbox.allowUnsandboxedCommands: false`, so a
 `dangerouslyDisableSandbox` retry is refused instead of classifier-gated,
