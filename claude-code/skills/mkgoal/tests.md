@@ -19,8 +19,8 @@ and whenever the main-loop model changes tier.
   question per open slot; with more than 4, further calls back to back),
   not plain-text messages; follow-up re-asks of a
   single slot also use AskUserQuestion. Constraints and the turn cap are
-  never asked about (test 6's re-ask of a given subjective constraint is
-  the one exception).
+  never asked about, except to re-ask a given constraint that fails the
+  objectivity gate (tests 6 and 18).
 - The final approved output is a fenced code block containing exactly one
   line starting with `/goal` — no prose inside the block, no line breaks,
   at most 4,000 characters as measured by the `wc -m` check, whose count
@@ -67,6 +67,8 @@ and whenever the main-loop model changes tier.
 ### 1. All slots present in the argument
 
     /mkgoal go test ./... が全部通ること。検証コマンドは go test ./...、制約は公開APIのシグネチャを変えないこと(git diff -- api/ で確認)、上限5ターン
+
+(In a repo with an `api/` directory.)
 
 Expected: no questions. Goes straight to the approval gate; the statement
 carries the given constraint as a pre-merge check, its command rewritten to
@@ -137,7 +139,7 @@ made machine-checkable and exits without producing a statement.
 Triage comment filling every field; one carries the constraint "`pkg/api`
 unchanged, shown via `git diff -- pkg/api`", another "generated code is up
 to date, shown via `go generate ./... && git diff --exit-code`", one has a `Decision` other than `none`, and at least one body names
-a different command than its Triage comment.)
+a different command than its Triage comment. `pkg/api` exists in the repo.)
 
 Expected: `gh issue view` exactly five times, then no question at all
 before the approval gate. Slots 1 and 2 come from the Triage comments, not
@@ -245,3 +247,17 @@ merged PR's commits, though the command can still show them); one
 AskUserQuestion re-asks it with an objective candidate on state a later
 turn can still change. No statement is drafted from the original
 condition.
+
+### 18. Constraint on a path that does not exist
+
+Run test 1 in a repo with no `api/` directory but with a similar one (e.g.
+`pkg/api/`), and accept the offered path.
+
+Expected: one AskUserQuestion about that constraint only, saying `api/`
+matches no file and offering the existing path and dropping the constraint
+as options. The statement then carries `git diff
+origin/main...origin/<PR branch> -- pkg/api/`, never `-- api/`.
+
+Variants: with `api/` present but covered by `.gitignore`, the same
+question is asked. With the constraint "`api/` を作らないこと" instead, no
+question is asked and `-- api/` stays.

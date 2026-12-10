@@ -138,7 +138,7 @@ filled).
 A numeric condition with no verification command (slot 2 empty) is still
 incomplete — ask how it will be measured.
 
-Two more ways a condition or constraint fails the gate, even when objective:
+Three more ways a condition or constraint fails the gate, even when objective:
 
 - **Frozen state**: the condition must concern state a later turn can
   still change. A condition on state fixed once the loop moves on (the
@@ -155,6 +155,16 @@ Two more ways a condition or constraint fails the gate, even when objective:
   In issue mode, a Triage comment carrying such a condition is re-asked
   for that issue, with "drop it; the assertion-count constraint applies"
   as the "(Recommended)" option.
+- **Missing path**: a diff-based constraint (Standing implementation
+  pattern) on a path with no tracked file always reads as unchanged, so it
+  passes whatever the PR does. Confirm each such path with Glob,
+  translated from the git pathspec (`api/` is `api/**`, `*.rs` is
+  `**/*.rs`); a path that `.gitignore` covers counts as matching nothing.
+  Write the pathspec itself by the test-glob rules (never `**/`). If
+  nothing matches, re-ask that constraint, offering the closest existing
+  path, if there is one, and "drop the constraint". A constraint that the
+  path must stay absent, or on a path this goal's own work creates, is
+  fine as is.
 
 ## Dialogue rules
 
@@ -163,8 +173,8 @@ Two more ways a condition or constraint fails the gate, even when objective:
   than 4, make further calls back to back until every question is asked. Put
   concrete candidates in the options, such as an objective proxy for a
   subjective condition. Free-form answers arrive through the built-in
-  "Other" option. With slots 1–2 filled, ask nothing and go straight to
-  the approval gate.
+  "Other" option. With slots 1–2 filled and no given constraint failing
+  the gate, ask nothing and go straight to the approval gate.
 - An unanswered or unrelated reply is not consent to a proposed default — ask
   again and wait for an explicit answer before assembling.
 - If a slot answer still fails the gate, re-ask that slot only with a follow-up
