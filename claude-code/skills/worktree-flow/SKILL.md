@@ -63,7 +63,9 @@ live until step 4, and step 4 has two limits:
 
 Then tell the user when the merged diff touches a file that runs from a
 store copy (the `nix-darwin/claude-guards.nix` list): that change waits for
-`guard-diff` and `sudo darwin-rebuild switch`.
+`guard-diff` and `sudo darwin-rebuild switch`. A merged
+`nix-darwin/flake.lock` change waits for the switch too, unless the user
+already switched to it; `guard-diff` does not show it.
 
 Observed (slotfinder #129, #127, #131): step 1 run inside a worktree
 merges and deletes the remote branch without error. For a worktree entered
