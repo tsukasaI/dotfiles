@@ -1,6 +1,6 @@
 ---
 name: review-gate
-description: The code-reviewer gate between `gh pr create` and `gh pr merge` in branch+PR repos. Use right after opening a PR for a non-trivial implementation, when settling review findings, or deciding whether a PR may merge. Not for ops or mechanical changes; in dotfiles a config-only PR still gets the gate.
+description: The code-reviewer gate between `gh pr create` and `gh pr merge` in branch+PR repos. Use right after opening a PR for a non-trivial implementation, when settling review findings, or deciding whether a PR may merge. Not for ops or mechanical changes; in dotfiles a config-only PR still gets the gate, unless it changes only flake.lock.
 ---
 
 # Review gate
@@ -92,8 +92,14 @@ description: The code-reviewer gate between `gh pr create` and `gh pr merge` in 
   `docs/`, excluding instruction files (`CLAUDE.md`, `AGENTS.md`,
   `.claude/**`, `**/SKILL.md`, `rules/**`, `agents/**`). It may merge
   without review; say so in the PR body. A diff that changes only comments
-  in code files still gets reviewed. In `dotfiles` this is the only way to
-  skip the review: a config-only PR there changes the live harness.
+  in code files still gets reviewed. In `dotfiles` only this and the
+  lock-only PR below skip the review: any other config-only PR there
+  changes the live harness.
+- Lock-only PR (`dotfiles`): no review when `nix-darwin/flake.lock` is the
+  only changed path, because the diff is revisions and hashes a reviewer
+  can't judge. It merges once `gh pr checks` shows every check passed,
+  `flake-check` among them; say in the PR body that no review ran. A PR
+  that also changes `flake.nix` gets the review.
 - A check the loop could not run locally (refused by a hook or the
   sandbox): merge only if `gh pr checks` shows that same check passed in
   CI. "No checks reported" or pending is not a pass; leave the PR open and
