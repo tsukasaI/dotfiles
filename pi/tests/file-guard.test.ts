@@ -89,8 +89,23 @@ describe("edit rules", () => {
 		const real = loadEditBlock(CLAUDE_SETTINGS, HOME);
 		expect(matchesAny("/Users/me/.claude/hooks/herdr-agent-state.sh", real)).toBe(true);
 		expect(matchesAny("/w/.claude/hooks/sub/new.ts", real)).toBe(true);
+		expect(matchesAny("/w/.claude/hooks", real)).toBe(true);
+		expect(matchesAny("/w/.CLAUDE/Hooks/x.sh", real)).toBe(true);
 		expect(matchesAny("/w/.claude/hooks-notes.md", real)).toBe(false);
 		expect(matchesAny("/w/src/hooks/useThing.ts", real)).toBe(false);
+		expect(matchesAny("/w/x.claude/hooks/y", real)).toBe(false);
+		expect(matchesAny("/w/claude-code/hooks/x.ts", real)).toBe(false);
+	});
+	// Strings only: bun's realpathSync returns the on-disk spelling and would hide this; pi runs on node, whose realpathSync does not.
+	test("non-ASCII spellings that APFS folds to a guarded name are blocked", () => {
+		const longS = String.fromCodePoint(0x17f);
+		const kelvin = String.fromCodePoint(0x212a);
+		const fi = String.fromCodePoint(0xfb01);
+		const real = loadEditBlock(CLAUDE_SETTINGS, HOME);
+		expect(matchesAny(`/w/.claude/hook${longS}/x.sh`, real)).toBe(true);
+		expect(matchesAny(`/w/.claude/hoo${kelvin}s/x.sh`, real)).toBe(true);
+		expect(matchesAny(`/Users/me/.aw${longS}/config`, loadReadDeny(CLAUDE_SETTINGS, HOME))).toBe(true);
+		expect(isPiGuardFile(`/r/pi/exten${longS}ions/${fi}le-guard.ts`, "/r/pi")).toBe(true);
 	});
 	test("an unreadable settings file fails closed", async () => {
 		expect(() => loadEditBlock("/nonexistent/settings.json")).toThrow();
@@ -150,6 +165,12 @@ describe("filesystem", () => {
 		expect((await checkWrite(join(dir, "dangling"), allow, join(dir, "pi")))?.block).toBe(true);
 		expect(await checkWrite(join(dir, "ok.ts"), allow, join(dir, "pi"))).toBeUndefined();
 	});
+	test("writing through a symlink into a .claude/hooks directory is blocked", async () => {
+		const hooks = join(dir, "proj", ".claude", "hooks");
+		mkdirSync(hooks, { recursive: true });
+		symlinkSync(hooks, join(dir, "hlink"));
+		expect((await checkWrite(join(dir, "hlink", "new.sh"), allow, join(dir, "pi"), loadEditBlock(CLAUDE_SETTINGS, HOME)))?.block).toBe(true);
+	});
 	test("hook verdicts: exit 2 carries stderr, a crash or timeout blocks", async () => {
 		const v = await checkWrite(join(dir, "ok.ts"), async () => ({ code: 2, stderr: "[BLOCKED: X] no" }), join(dir, "pi"));
 		expect(v).toEqual({ block: true, reason: "[BLOCKED: X] no" });
@@ -180,9 +201,10 @@ describe("extension", () => {
 		expect((await h("write", {}))?.block).toBe(true);
 		expect((await h("edit", { path: 1 }))?.block).toBe(true);
 	});
-	test("write to a settings file is blocked before the hook runs", async () => {
+	test("write to a settings or .claude/hooks file is blocked before the hook runs", async () => {
 		const h = handler();
 		expect((await h("write", { path: ".claude/settings.local.json" }))?.block).toBe(true);
+		expect((await h("edit", { path: ".claude/hooks/x.sh" }))?.block).toBe(true);
 		expect(await h("write", { path: "src/a.ts" })).toBeUndefined();
 	});
 });
