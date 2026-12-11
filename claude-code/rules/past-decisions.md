@@ -16,8 +16,8 @@ different now, so the user approves a reversal knowingly. fini #375 was
 built and reviewed before anyone noticed that it reversed part of #340,
 decided two days earlier; the user had approved the plan without being told.
 
-An open `needs-decision` issue can already be decided: the owner's comment
-states the option and the issue stays open until the change lands. Read its
-comments before presenting it as undecided. coding-guidelines #71 was decided
-on 2026-12-06 and was offered to the user as an open question again five days
-later.
+An open `needs-decision` issue can already be decided: the test in the first
+paragraph applies to it too, and the issue stays open until the change lands.
+Read its comments before presenting it as undecided. coding-guidelines #71 was
+decided on 2026-12-06 and was offered to the user as an open question again
+five days later.
