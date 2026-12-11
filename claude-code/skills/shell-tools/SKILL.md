@@ -14,6 +14,28 @@ sandbox (`security`, `nix`, `mv`). Use the built-ins first (`Grep` for content,
 `rg` work on a directory named relative to the working directory; absolute
 paths under `/Users` are refused.
 
+## A row-less command needs a line of its own
+
+shguard hands a command with no row to the sandbox only when nothing on the
+line is strict. Otherwise every row-less command on the line is refused with
+"no catalog row matches the command". That refusal is not a missing allow
+row, so don't propose adding one. A line is strict when any command on it,
+across `;`, `&&` and `|`:
+
+- starts with a strict head, even one with a matching row (`git status`,
+  `gh`, `find`, `cd`, `xargs`);
+- has a word that starts with `~` or contains `"${NAME}"`;
+- has a word whose part after the last `/` is a strict head. A lone `.` is
+  one, and so is the last part of `/abs/x/open`.
+
+Refused: `du -sh /abs/path; git status`, `du -sh ~/.cache`, `du -sh .`,
+`jq . /abs/f.json`. Runs: `du -sh /abs/path`, `du -sh x/y`,
+`du -sh $HOME/.cache`, `jq -r .name /abs/f.json`, `python3 -c "import sys"`.
+So run `du`, `python3`, `jq` and other row-less commands on a line of their
+own. Write the directory's path instead of `.`, and `$HOME/...` or an
+absolute path instead of `~`. With `jq`, use a filter other than `.`, or
+read the file with the Read tool.
+
 ## Idioms the built-ins can't do
 
 - `rg -l pattern | wc -l`, `rg --count-matches`: counts via pipes (use
