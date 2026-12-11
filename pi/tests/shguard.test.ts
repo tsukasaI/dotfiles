@@ -35,16 +35,23 @@ describe("parseVerdict", () => {
 describe("checkCommand", () => {
 	test("sends the hook payload on stdin", async () => {
 		let sent = "";
+		let project = "";
 		const cmd = 'git commit -m "a\nb" \'$x\'';
-		await checkCommand(cmd, async (stdin) => ((sent = stdin), { stdout: answer("allow") }));
-		expect(JSON.parse(sent)).toEqual({ tool_name: "Bash", tool_input: { command: cmd, dangerouslyDisableSandbox: true }, hook_event_name: "PreToolUse" });
+		await checkCommand(cmd, "/work/repo", async (stdin, projectDir) => ((sent = stdin), (project = projectDir), { stdout: answer("allow") }));
+		expect(JSON.parse(sent)).toEqual({
+			tool_name: "Bash",
+			tool_input: { command: cmd, dangerouslyDisableSandbox: true },
+			hook_event_name: "PreToolUse",
+			cwd: "/work/repo",
+		});
+		expect(project).toBe("/work/repo");
 	});
 	test("a failed run with no output blocks", async () => {
-		const v = await checkCommand("ls", async () => ({ stdout: "", error: new Error("spawn shguard ENOENT") }));
+		const v = await checkCommand("ls", "/work/repo", async () => ({ stdout: "", error: new Error("spawn shguard ENOENT") }));
 		expect(v).toEqual({ allow: false, reason: "shguard did not run: spawn shguard ENOENT" });
 	});
 	test("a nonzero exit with an answer uses the answer", async () => {
-		const v = await checkCommand("rm -rf x", async () => ({ stdout: answer("deny", "rm"), error: new Error("exit 2") }));
+		const v = await checkCommand("rm -rf x", "/work/repo", async () => ({ stdout: answer("deny", "rm"), error: new Error("exit 2") }));
 		expect(v).toEqual({ allow: false, reason: "shguard: deny (rm)" });
 	});
 });
@@ -53,9 +60,20 @@ describe("extension", () => {
 	function handlerWith(stdout: string) {
 		let h: Function | undefined;
 		const seen: string[] = [];
-		shguard({ on: (_e: string, fn: Function) => (h = fn) } as any, async (stdin) => (seen.push(JSON.parse(stdin).tool_input.command), { stdout }));
-		return { call: (event: any) => h!(event, {}), seen };
+		const dirs: string[] = [];
+		shguard({ on: (_e: string, fn: Function) => (h = fn) } as any, async (stdin, projectDir) => {
+			const payload = JSON.parse(stdin);
+			seen.push(payload.tool_input.command);
+			dirs.push(payload.cwd, projectDir);
+			return { stdout };
+		});
+		return { call: (event: any) => h!(event, { cwd: "/work/repo" }), seen, dirs };
 	}
+	test("the session's cwd is sent as the cwd and the project", async () => {
+		const { call, dirs } = handlerWith(answer("allow"));
+		await call({ toolName: "bash", input: { command: "ls" } });
+		expect(dirs).toEqual(["/work/repo", "/work/repo"]);
+	});
 	test("only bash is checked", async () => {
 		const { call, seen } = handlerWith(answer("deny"));
 		expect(await call({ toolName: "read", input: { path: "x" } })).toBeUndefined();
@@ -85,6 +103,6 @@ describe("extension", () => {
 // Commands whose decision does not depend on the shguard version or on
 // ask_outcome, so this holds before and after a shguard upgrade.
 test.skipIf(!existsSync(SHGUARD_HOOK))("real shguard: plain push allowed, force push blocked", async () => {
-	expect(await checkCommand("git push origin feat/x")).toEqual({ allow: true });
-	expect((await checkCommand("git push --force origin main")).allow).toBe(false);
+	expect(await checkCommand("git push origin feat/x", process.cwd())).toEqual({ allow: true });
+	expect((await checkCommand("git push --force origin main", process.cwd())).allow).toBe(false);
 });

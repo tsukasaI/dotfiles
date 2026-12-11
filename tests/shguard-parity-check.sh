@@ -18,11 +18,15 @@ total=0
 
 SANDBOX_NOTE='[sandbox]: no row; the sandbox bounds it'
 
+# The cases are decided as calls that start at the project root.
+CLAUDE_PROJECT_DIR=$(pwd)
+export CLAUDE_PROJECT_DIR
+
 # Sets the globals response and decision.
 ask_shguard() {
   local command_str=$1 extra_tool_input=${2:-'{}'}
-  response=$(jq -cn --arg c "$command_str" --argjson extra "$extra_tool_input" \
-    '{tool_name:"Bash",tool_input:({command:$c}+$extra),hook_event_name:"PreToolUse"}' \
+  response=$(jq -cn --arg c "$command_str" --argjson extra "$extra_tool_input" --arg cwd "$CLAUDE_PROJECT_DIR" \
+    '{tool_name:"Bash",tool_input:({command:$c}+$extra),hook_event_name:"PreToolUse",cwd:$cwd}' \
     | "$SHGUARD_BIN" 2>/dev/null)
   decision=$(printf '%s' "$response" | jq -r '.hookSpecificOutput.permissionDecision // "PARSE_ERROR"')
 }
