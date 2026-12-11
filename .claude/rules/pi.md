@@ -17,7 +17,7 @@ Pi coding agent on API-key billing, kept off Claude Code's subscription.
 - `settings.json` → `~/.pi/agent/settings.json`. It points pi at
   `extensions/` and `prompts/` here and at skills read directly from
   `~/.claude/skills/` (`ja-lint`, `handover`, `grill`, `review-gate`,
-  `diagram-explain`, `shell-tools`, `user-handoff`, `goal-loop`,
+  `visual-explain`, `shell-tools`, `user-handoff`, `goal-loop`,
   `commit-format`;
   read-only reuse, no copies), plus the whole `/etc/pstack-skills` directory
   (pstack, see `docs/pstack-adoption.md`). Pi ignores `allowed-tools`/`argument-hint`
