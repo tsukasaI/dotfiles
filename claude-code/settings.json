@@ -190,6 +190,17 @@
         ]
       }
     ],
+    "PreCompact": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cat $HOME/dotfiles/claude-code/hooks/compact-instructions.md"
+          }
+        ]
+      }
+    ],
     "SessionEnd": [
       {
         "matcher": "",
