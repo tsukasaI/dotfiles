@@ -20,6 +20,12 @@ an edit here takes effect only after `sudo darwin-rebuild switch`. Run
 | `slop-guard.ts` | `Edit\|Write` | Deny prose edits (`.md`/`.mdx`/`.txt`) that newly introduce an em dash or a cliché phrase from `slop-phrases.conf`; only the net-new count vs. the pre-edit text is checked, never the whole file. `SLOP_GUARD_DISABLE=1` disables it. |
 | `agent-browser-guard.ts` | `mcp__agent-browser__.*` | Fail-closed argument guard for the unsandboxed agent-browser MCP: tool allowlist (no `eval`, whose page script could reach any URL), forbidden launch/state keys, `path`/`output`/`baseline` confined to `/private/tmp/claude-501/`, http(s)/about:blank URLs only. |
 
+### PreCompact
+
+| Script | Matcher | Description |
+|---|---|---|
+| (inline) `cat compact-instructions.md` | `""` | Prints `compact-instructions.md`, which Claude Code adds to its instructions for the compaction summary: four handover sections the default summary lacks, plus what to quote and record (#179). Not a guard: if the file is missing, `cat` exits 1 and compaction runs with the default summary. |
+
 ### SessionEnd
 
 | Script | Matcher | Description |
