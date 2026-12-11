@@ -53,12 +53,14 @@ another one.
 `example-concept.html` and `example-comparison.html` next to this file are
 complete pages: the first for what, why and how, the second for a choice
 between options. Read the closer one and start from its `<style>` and
-structure, so pages look alike. Load `artifact-design` and
-`artifact-diagramming` before writing: the page contract and the figure
-mechanics apply, but the examples win on look, including figure text size
-(14px) and color variables.
+structure, so pages look alike. If `artifact-design` and
+`artifact-diagramming` are available, load them before writing: the page
+contract and the figure mechanics apply, but the examples win on look,
+including figure text size and color variables. Either way, draw figures as
+inline SVG with a `viewBox` about 360 wide, text at 14 units (about 12px on a
+390px screen), and an `aria-label` stating the claim.
 
-- Title: the main point as a sentence, not the topic's name.
+- `<h1>`: the main point as a sentence. `<title>` is the topic's short name.
 - One idea per section. The sentence before a figure says what to look for;
   a short explanation follows it.
 - Put labels inside the figure, not in a legend, and give a term in the prose
@@ -76,8 +78,11 @@ mechanics apply, but the examples win on look, including figure text size
 
 Write the page with the Write tool into the scratchpad directory. For an
 Artifact, write page content without `<!doctype>`/`<html>`/`<body>`, as the
-examples do. When it won't be published, write a full document (doctype,
-`<meta charset="utf-8">`, a viewport meta tag).
+examples do. When it won't be published, write a full document: doctype,
+`<meta charset="utf-8">`, a viewport meta tag, no Google Fonts `<link>`, and
+this CSP, which keeps a missed escape from running script or calling out:
+
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
 
 ## 3. Hand over
 
@@ -92,5 +97,4 @@ thinking aid; don't copy its content into the repo.
 
 Artifact, `artifact-design` and `artifact-diagramming` don't exist there.
 Write the prose page to `$TMPDIR/visual-explain/<slug>/index.html` as a full
-document and give the path. For figures, use inline SVG with a `viewBox` about 360 wide, 14px
-text, the examples' color variables, and an `aria-label` stating the claim.
+document and give the path.

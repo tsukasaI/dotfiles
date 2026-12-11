@@ -13,6 +13,7 @@ h1,h2{font-family:"Space Grotesk","Hiragino Sans","Noto Sans JP",sans-serif;line
 h1{font-size:clamp(28px,5vw,42px);margin:32px 0 12px}
 h2{font-size:22px;margin:0 0 10px}
 p{margin:0 0 14px;max-width:38em}
+pre{overflow-x:auto;max-width:100%}
 .lead{font-size:17px;margin-bottom:8px}
 section{padding-block:28px;border-top:1px solid var(--line)}
 section:first-of-type{border-top:0}
@@ -32,7 +33,7 @@ summary:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 details p{margin:10px 0 0}
 table{width:100%;border-collapse:collapse;background:var(--panel);border-radius:12px;font-size:15px;line-height:1.65}
 th,td{padding:12px 14px;text-align:left;vertical-align:top;border-top:1px solid var(--line)}
-thead th{border-top:0}
+thead th,thead td{border-top:0}
 tbody th{width:9em}
 @media(min-width:900px){.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:40px;align-items:center}.two figure{margin:0}}
 @media(max-width:600px){.stack thead{display:none}.stack tr{display:block;padding:12px 14px;border-top:1px solid var(--line)}.stack tbody tr:first-child{border-top:0}.stack th,.stack td{display:block;width:auto;padding:2px 0;border:0}.stack td::before{content:attr(data-l);display:block;font-size:13px;font-weight:600;color:var(--blue);margin-top:6px}}
@@ -53,7 +54,7 @@ tbody th{width:9em}
         <defs><marker id="arrow-rest" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L8 4L0 8z" fill="var(--ink)"/></marker></defs>
         <text x="30" y="18" text-anchor="middle">画面</text>
         <text x="322" y="18" text-anchor="middle">サーバー</text>
-        <path d="M30 28V242M322 28V242" stroke="var(--line)" stroke-width="2"/>
+        <path d="M30 28V242M322 28V242" stroke="var(--soft)" stroke-width="2"/>
         <text x="176" y="50" text-anchor="middle" class="tb">GET /users/1</text>
         <path d="M34 60H316" stroke="var(--ink)" stroke-width="2" marker-end="url(#arrow-rest)"/>
         <text x="176" y="94" text-anchor="middle">名前、<tspan class="tp">住所、誕生日、…</tspan></text>
@@ -78,7 +79,7 @@ tbody th{width:9em}
         <defs><marker id="arrow-gql" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L8 4L0 8z" fill="var(--ink)"/></marker></defs>
         <text x="30" y="18" text-anchor="middle">画面</text>
         <text x="322" y="18" text-anchor="middle">サーバー</text>
-        <path d="M30 28V142M322 28V142" stroke="var(--line)" stroke-width="2"/>
+        <path d="M30 28V142M322 28V142" stroke="var(--soft)" stroke-width="2"/>
         <text x="176" y="50" text-anchor="middle" class="tb">名前と、投稿3件の題名</text>
         <path d="M34 60H316" stroke="var(--ink)" stroke-width="2" marker-end="url(#arrow-gql)"/>
         <text x="176" y="104" text-anchor="middle">名前、題名 ×3件</text>
@@ -91,13 +92,13 @@ tbody th{width:9em}
   <section>
     <h2>自由の代わりに、サーバーの仕事が増える</h2>
     <p>画面が形を決められる分、GraphQLではサーバー側の備えが増えます。表では、キャッシュと負荷の行を見てください。</p>
-    <table class="stack">
-      <thead><tr><th></th><th>REST</th><th>GraphQL</th></tr></thead>
-      <tbody>
-        <tr><th>返す形を決める側</th><td data-l="REST">サーバー</td><td data-l="GraphQL">画面</td></tr>
-        <tr><th>項目が変わったら</th><td data-l="REST">サーバーの変更が要ることがある</td><td data-l="GraphQL">問い合わせだけで済むことが多い</td></tr>
-        <tr><th>キャッシュ</th><td data-l="REST">URLごとに答えが決まり、ブラウザやCDNに任せやすい</td><td data-l="GraphQL">同じ入り口へPOSTで送ることが多く、<b class="p">別の工夫が要る</b></td></tr>
-        <tr><th>サーバーの負荷</th><td data-l="REST">URLごとに見積もりやすい</td><td data-l="GraphQL">重い問い合わせも届くので、<b class="p">深さや量の制限が要る</b></td></tr>
+    <table class="stack" role="table">
+      <thead role="rowgroup"><tr role="row"><td role="cell"></td><th role="columnheader">REST</th><th role="columnheader">GraphQL</th></tr></thead>
+      <tbody role="rowgroup">
+        <tr role="row"><th role="rowheader">返す形を決める側</th><td role="cell" data-l="REST">サーバー</td><td role="cell" data-l="GraphQL">画面</td></tr>
+        <tr role="row"><th role="rowheader">項目が変わったら</th><td role="cell" data-l="REST">サーバーの変更が要ることがある</td><td role="cell" data-l="GraphQL">問い合わせだけで済むことが多い</td></tr>
+        <tr role="row"><th role="rowheader">キャッシュ</th><td role="cell" data-l="REST">URLごとに答えが決まり、ブラウザやCDNに任せやすい</td><td role="cell" data-l="GraphQL">同じ入り口へPOSTで送ることが多く、<b class="p">別の工夫が要る</b></td></tr>
+        <tr role="row"><th role="rowheader">サーバーの負荷</th><td role="cell" data-l="REST">URLごとに見積もりやすい</td><td role="cell" data-l="GraphQL">重い問い合わせも届くので、<b class="p">深さや量の制限が要る</b></td></tr>
       </tbody>
     </table>
   </section>

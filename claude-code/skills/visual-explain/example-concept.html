@@ -3,7 +3,7 @@
 <meta name="claude:search" content="認知負債を、具体例と小さな図で説明する読み物。AIにコードを任せたときに、動くコードと自分の理解の差が広がる仕組みと、マージ前にできることを扱う。最後に、答えを隠した確認の問いがある。">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Space+Grotesk:wght@500;700&display=swap">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#dff1f7,#06222e);--ink:light-dark(#06222e,#e2f2f7);--soft:light-dark(#3a5866,#a5c3cf);--panel:light-dark(#ffffff,#0d3140);--line:light-dark(#a9ccd9,#2b5566);--blue:light-dark(#005f9e,#6cc4ff);--pink:light-dark(#c9125c,#ff7fb0);--wash:light-dark(#ffd9e7,#5a1f3b)}
+:root{color-scheme:light dark;--bg:light-dark(#dff1f7,#06222e);--ink:light-dark(#06222e,#e2f2f7);--soft:light-dark(#3a5866,#a5c3cf);--panel:light-dark(#ffffff,#0d3140);--line:light-dark(#a9ccd9,#2b5566);--blue:light-dark(#005f9e,#6cc4ff);--pink:light-dark(#c9125c,#ff7fb0);--wash:light-dark(#ffe3ed,#5a1f3b)}
 :root[data-theme=light]{color-scheme:light}
 :root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -14,6 +14,7 @@ h1{font-size:clamp(28px,5vw,42px);margin:32px 0 12px}
 h2{font-size:22px;margin:0 0 10px}
 p{margin:0 0 14px;max-width:38em}
 a{color:inherit}
+pre{overflow-x:auto;max-width:100%}
 .lead{font-size:17px;margin-bottom:8px}
 section{padding-block:28px;border-top:1px solid var(--line)}
 section:first-of-type{border-top:0}
@@ -57,7 +58,7 @@ details p{margin:10px 0 0}
         <path d="M40 180L130 135L320 110" fill="none" stroke="var(--ink)" stroke-width="3"/>
         <path d="M40 180L130 135L320 30" fill="none" stroke="var(--blue)" stroke-width="3"/>
         <text x="205" y="62" text-anchor="end" class="tb">動いているコード</text>
-        <text x="322" y="134" text-anchor="end">説明できる範囲</text>
+        <text x="322" y="138" text-anchor="end">説明できる範囲</text>
         <text x="292" y="86" text-anchor="middle" class="tp">差</text>
         <text x="130" y="200" text-anchor="middle" class="ts">AIに任せ始める</text>
         <text x="330" y="200" text-anchor="end" class="ts">時間</text>
@@ -76,7 +77,7 @@ details p{margin:10px 0 0}
     <div>
       <h2>使い方で結果は変わる</h2>
       <p>Anthropicが52人で行った実験では、AIを使って課題を終えた人は、理解度テストの点が低くなりました。</p>
-      <p>ただし、理解のためにAIを使った人は高得点でした。AIを使うこと自体より、考える部分まで渡したかどうかが効いています。</p>
+      <p>ただし、AIに概念を質問したり、生成後に理解を確かめたりした人たちの平均点は65%以上でした。因果を示す分析ではありませんが、考える部分まで渡すかどうかが分かれ目かもしれません。</p>
     </div>
     <figure>
       <div class="bar hot"><span>AIを使った</span><i style="width:50%"></i><strong>50%</strong></div>
