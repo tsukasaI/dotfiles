@@ -4,8 +4,8 @@ import { canonicalize } from "../../claude-code/mod/hooks/shell-canon.ts";
 
 export type Verdict = { allow: true } | { allow: false; reason: string };
 
-export function hookPayload(command: string): string {
-	return JSON.stringify({ tool_name: "Bash", tool_input: { command, dangerouslyDisableSandbox: true }, hook_event_name: "PreToolUse" });
+export function hookPayload(command: string, cwd: string): string {
+	return JSON.stringify({ tool_name: "Bash", tool_input: { command, dangerouslyDisableSandbox: true }, hook_event_name: "PreToolUse", cwd });
 }
 
 /** Interprets shguard's hook output; anything but a well-formed allow is a block (Ask included: pi cannot answer one). */
@@ -23,7 +23,7 @@ export function parseVerdict(stdout: string): Verdict {
 	return { allow: false, reason: `shguard: ${typeof decision === "string" ? decision : "no decision"}${reason ? ` (${reason})` : ""}` };
 }
 
-export type Runner = (stdin: string) => Promise<{ stdout: string; error?: Error }>;
+export type Runner = (stdin: string, projectDir: string) => Promise<{ stdout: string; error?: Error }>;
 
 // Not plain `shguard`: shguard-hook pins SHGUARD_CONFIG to the store copy of config.toml.
 export const SHGUARD_HOOK = "/run/current-system/sw/bin/shguard-hook";
@@ -31,9 +31,10 @@ export const SHGUARD_HOOK = "/run/current-system/sw/bin/shguard-hook";
 // Hook mode: the payload goes in on stdin and the answer comes back on
 // stdout with exit 0; exit 2 means it could not write one. stdout is parsed
 // either way, and empty stdout blocks.
-const runShguard: Runner = (stdin) =>
+const runShguard: Runner = (stdin, projectDir) =>
 	new Promise((resolve) => {
-		const child = spawn(SHGUARD_HOOK, [], { stdio: ["pipe", "pipe", "ignore"], timeout: 10_000 });
+		const env = { ...process.env, CLAUDE_PROJECT_DIR: projectDir };
+		const child = spawn(SHGUARD_HOOK, [], { stdio: ["pipe", "pipe", "ignore"], timeout: 10_000, env });
 		let stdout = "";
 		let error: Error | undefined;
 		child.stdout.setEncoding("utf8");
@@ -47,20 +48,22 @@ const runShguard: Runner = (stdin) =>
 		child.stdin.end(stdin);
 	});
 
-export async function checkCommand(command: string, run: Runner = runShguard): Promise<Verdict> {
-	const { stdout, error } = await run(hookPayload(command));
+// Not two directories: pi starts every bash call in the session's cwd, so a
+// `cd` never carries over and the cwd is always the project.
+export async function checkCommand(command: string, cwd: string, run: Runner = runShguard): Promise<Verdict> {
+	const { stdout, error } = await run(hookPayload(command, cwd), cwd);
 	if (!stdout.trim()) return { allow: false, reason: `shguard did not run: ${error?.message ?? "no output"}` };
 	return parseVerdict(stdout);
 }
 
 export default function shguard(pi: ExtensionAPI, run: Runner = runShguard) {
-	pi.on("tool_call", async (event) => {
+	pi.on("tool_call", async (event, ctx) => {
 		if (event.toolName !== "bash") return undefined;
 		const command = (event.input as { command?: unknown }).command;
 		if (typeof command !== "string") return { block: true, reason: "shguard: bash call without a command string" };
 		const home = process.env.HOME;
 		const canon = canonicalize(command, home ? { HOME: home } : {});
-		const verdict = await checkCommand(canon, run);
+		const verdict = await checkCommand(canon, ctx.cwd, run);
 		if (!verdict.allow) return { block: true, reason: verdict.reason };
 		(event.input as { command: string }).command = canon;
 		return undefined;
