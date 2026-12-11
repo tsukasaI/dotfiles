@@ -97,7 +97,7 @@ claude-code/
 ├── statusline.ts        # Powerline status line (Bun/TypeScript)
 ├── cloud/               # Setup script and manifest for Claude Code on the web (see cloud/CLAUDE.md)
 ├── gitleaks/            # Central gitleaks config (→ ~/.config/gitleaks/gitleaks.toml)
-├── hooks/               # PreToolUse/PostToolUse/SessionEnd hooks (see hooks/README.md)
+├── hooks/               # PreToolUse/PreCompact/SessionEnd hooks (see hooks/README.md)
 ├── lib/                 # Shared code for the hooks (transcript parsing, redaction)
 ├── mod/                 # dotfiles-mod plugin (rule guards, $HOME rewrite, panes)
 ├── rules/ skills/ agents/ themes/   # → ~/.claude/

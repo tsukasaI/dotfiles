@@ -1,5 +1,6 @@
 Keep the default summary sections. In addition, the summary must contain
-these, each under its own heading, even when the body is "None":
+these, each under its own heading, even when the body is "None". Where the
+user's own /compact instructions conflict with these, follow the user's.
 
 1. Decisions and why: each choice made where alternatives existed, the
    alternatives rejected, and the reason.
@@ -11,7 +12,8 @@ these, each under its own heading, even when the body is "None":
 
 Also:
 
-- Quote the user's standing rules for this session verbatim.
+- Quote verbatim the standing rules the user stated in this conversation.
+  Skip CLAUDE.md, AGENTS.md and rules files, which reload after compaction.
 - For each claim that something is done or passing, name the command and
   result that showed it; mark anything not checked this session as
   unverified.
