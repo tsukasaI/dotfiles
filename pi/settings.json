@@ -13,7 +13,7 @@
     "~/.claude/skills/handover",
     "~/.claude/skills/grill",
     "~/.claude/skills/review-gate",
-    "~/.claude/skills/diagram-explain",
+    "~/.claude/skills/visual-explain",
     "~/.claude/skills/shell-tools",
     "~/.claude/skills/user-handoff",
     "~/.claude/skills/goal-loop",

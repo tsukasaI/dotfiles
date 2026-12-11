@@ -5,11 +5,11 @@ stdenvNoCC.mkDerivation {
   src = lib.fileset.toSource {
     root = ../claude-code/skills;
     fileset = lib.fileset.unions [
-      ../claude-code/skills/diagram-explain/render.ts
-      ../claude-code/skills/diagram-explain/layout.ts
-      ../claude-code/skills/diagram-explain/vendor/elk.bundled.js
-      ../claude-code/skills/diagram-explain/vendor/elk.bundled.d.ts
-      ../claude-code/skills/diagram-explain/template.html
+      ../claude-code/skills/visual-explain/render.ts
+      ../claude-code/skills/visual-explain/layout.ts
+      ../claude-code/skills/visual-explain/vendor/elk.bundled.js
+      ../claude-code/skills/visual-explain/vendor/elk.bundled.d.ts
+      ../claude-code/skills/visual-explain/template.html
     ];
   };
   nativeBuildInputs = [ bun ];
@@ -17,7 +17,7 @@ stdenvNoCC.mkDerivation {
     runHook preBuild
     export HOME=$TMPDIR
     bun build --compile --no-compile-autoload-dotenv --no-compile-autoload-bunfig \
-      --outfile diagram-render diagram-explain/render.ts
+      --outfile diagram-render visual-explain/render.ts
     runHook postBuild
   '';
   installPhase = ''

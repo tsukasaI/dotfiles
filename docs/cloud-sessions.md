@@ -26,7 +26,7 @@ design and are kept as history.
 | Item | Cloud | Why |
 |---|---|---|
 | skills/browser-test | excluded | needs the agent-browser MCP server (Mac only) |
-| skills/diagram-explain | excluded | runs `diagram-render`, built by nix-darwin |
+| skills/visual-explain | excluded | runs `diagram-render`, built by nix-darwin |
 | skills/grill, handover, ja-lint | installed | no Mac-only dependency (ja-lint needs `python3`, present) |
 | skills/triage, mkgoal, maintain-sweep | installed | their `gh issue ...` steps hit the GraphQL block; the overlay redirects to the GitHub tools / REST. Not exercised end to end |
 | skills/review-gate | installed | its `gh pr merge` step is cancelled by the overlay |

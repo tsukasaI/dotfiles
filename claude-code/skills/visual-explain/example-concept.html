@@ -1,0 +1,101 @@
+<title>認知負債とは</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="claude:search" content="認知負債を、具体例と小さな図で説明する読み物。AIにコードを任せたときに、動くコードと自分の理解の差が広がる仕組みと、マージ前にできることを扱う。最後に、答えを隠した確認の問いがある。">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#dff1f7,#06222e);--ink:light-dark(#06222e,#e2f2f7);--soft:light-dark(#3a5866,#a5c3cf);--panel:light-dark(#ffffff,#0d3140);--line:light-dark(#a9ccd9,#2b5566);--blue:light-dark(#005f9e,#6cc4ff);--pink:light-dark(#c9125c,#ff7fb0);--wash:light-dark(#ffe3ed,#5a1f3b)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.8 Inter,"Hiragino Sans","Noto Sans JP",sans-serif;overflow-x:clip}
+main{max-width:1120px;margin-inline:auto;padding-block:8px 40px;padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+h1,h2{font-family:"Space Grotesk","Hiragino Sans","Noto Sans JP",sans-serif;line-height:1.35;letter-spacing:-.01em;text-wrap:balance}
+h1{font-size:clamp(28px,5vw,42px);margin:32px 0 12px}
+h2{font-size:22px;margin:0 0 10px}
+p{margin:0 0 14px;max-width:38em}
+a{color:inherit}
+pre{overflow-x:auto;max-width:100%}
+.lead{font-size:17px;margin-bottom:8px}
+section{padding-block:28px;border-top:1px solid var(--line)}
+section:first-of-type{border-top:0}
+figure{margin:8px 0 0;background:var(--panel);border-radius:12px;padding:16px}
+figure svg{display:block;width:100%;max-width:460px;height:auto;margin-inline:auto}
+figcaption{font-size:14px;line-height:1.7;margin-top:10px;color:var(--soft)}
+svg text{font:14px Inter,"Hiragino Sans","Noto Sans JP",sans-serif;fill:var(--ink)}
+svg .tb{fill:var(--blue);font-weight:600}
+svg .tp{fill:var(--pink);font-weight:600}
+svg .ts{fill:var(--soft)}
+b.k{color:var(--blue)}
+b.p{color:var(--pink)}
+ul{margin:0 0 14px;padding-left:1.4em}
+li{margin-bottom:8px}
+details{background:var(--panel);border-radius:12px;padding:14px 16px}
+summary{cursor:pointer;font-weight:600;min-height:28px}
+summary:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+details p{margin:10px 0 0}
+.bar{display:grid;grid-template-columns:7em minmax(0,1fr) 3em;gap:10px;align-items:center;font-size:14px;margin-bottom:10px}
+.bar i{display:block;height:22px;background:var(--blue);border-radius:3px}
+.bar.hot i{background:var(--pink)}
+.bar strong{font-size:18px}
+@media(min-width:900px){.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:40px;align-items:center}.two figure{margin:0}}
+</style>
+
+<main>
+  <h1>認知負債は、動くコードと自分の理解の差</h1>
+  <p class="lead">決済のリトライ処理をAIに書いてもらいました。テストは通り、そのままマージします。2週間後、「二重に請求された」と連絡が来ました。ファイルを開いても、どこから見ればよいか分かりません。</p>
+
+  <section class="two">
+    <div>
+      <h2>書く速さと、分かる速さが離れた</h2>
+      <p>自分で書いていたころは、<b class="k">動いているコード</b>が増えるのと同じ速さで理解も進みました。分からないままでは書けなかったからです。</p>
+      <p>AIに任せると、この歯止めが外れます。図の2本の線が、途中から離れていくところを見てください。</p>
+    </div>
+    <figure>
+      <svg viewBox="0 0 360 212" role="img" aria-label="AIに任せ始めた時点から、動いているコードの線だけが伸び、説明できる範囲との差が広がる">
+        <polygon points="130,135 320,30 320,110" fill="var(--wash)"/>
+        <path d="M40 20V180H330" fill="none" stroke="var(--soft)"/>
+        <path d="M130 135V180" stroke="var(--soft)" stroke-dasharray="4 4"/>
+        <path d="M40 180L130 135L320 110" fill="none" stroke="var(--ink)" stroke-width="3"/>
+        <path d="M40 180L130 135L320 30" fill="none" stroke="var(--blue)" stroke-width="3"/>
+        <text x="205" y="62" text-anchor="end" class="tb">動いているコード</text>
+        <text x="322" y="138" text-anchor="end">説明できる範囲</text>
+        <text x="292" y="86" text-anchor="middle" class="tp">差</text>
+        <text x="130" y="200" text-anchor="middle" class="ts">AIに任せ始める</text>
+        <text x="330" y="200" text-anchor="end" class="ts">時間</text>
+      </svg>
+      <figcaption>考え方を示した図で、測定値ではありません。</figcaption>
+    </figure>
+  </section>
+
+  <section>
+    <h2>この差を「認知負債」と呼ぶ</h2>
+    <p><b class="p">認知負債</b>は、動いているコードのうち、自分では説明できない部分です。技術的負債はコードの中にありますが、認知負債は人の頭の中にあります。だから、コードがきれいでも溜まります。</p>
+    <p>困るのは、あとでそのコードに触るときです。直す、原因を探す、レビューする。そのたびに、読み解く時間を利息のように払います。</p>
+  </section>
+
+  <section class="two">
+    <div>
+      <h2>使い方で結果は変わる</h2>
+      <p>Anthropicが52人で行った実験では、AIを使って課題を終えた人は、理解度テストの点が低くなりました。</p>
+      <p>ただし、AIに概念を質問したり、生成後に理解を確かめたりした人たちの平均点は65%以上でした。因果を示す分析ではありませんが、考える部分まで渡すかどうかが分かれ目かもしれません。</p>
+    </div>
+    <figure>
+      <div class="bar hot"><span>AIを使った</span><i style="width:50%"></i><strong>50%</strong></div>
+      <div class="bar"><span>手で書いた</span><i style="width:67%"></i><strong>67%</strong></div>
+      <figcaption>理解度テストの平均点。<a href="https://www.anthropic.com/research/AI-assistance-coding-skills">Anthropicの研究（2026年1月）</a></figcaption>
+    </figure>
+  </section>
+
+  <section>
+    <h2>マージの前に返しておく</h2>
+    <ul>
+      <li>何をどう変えたかを、コードを見ずに自分の言葉で言ってみる。</li>
+      <li>「ここで失敗したらどうなるか」を予想してから、コードで確かめる。</li>
+      <li>なぜこの方法にしたかを、PRに1行残す。</li>
+    </ul>
+    <details>
+      <summary>テストが全部通っていても、認知負債が溜まるのはなぜでしょうか？</summary>
+      <p>テストが確かめるのはコードの動きで、自分が説明できるかどうかは確かめないからです。</p>
+    </details>
+  </section>
+</main>

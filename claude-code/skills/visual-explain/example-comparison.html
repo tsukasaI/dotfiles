@@ -1,0 +1,118 @@
+<title>RESTとGraphQLの違い</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="claude:search" content="RESTとGraphQLの違いと選び方を、同じ画面を作る例で説明する読み物。往復の図、同じ軸で並べた比較表、使い分けの順に読み、最後に答えを隠した確認の問いがある。">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#dff1f7,#06222e);--ink:light-dark(#06222e,#e2f2f7);--soft:light-dark(#3a5866,#a5c3cf);--panel:light-dark(#ffffff,#0d3140);--line:light-dark(#a9ccd9,#2b5566);--blue:light-dark(#005f9e,#6cc4ff);--pink:light-dark(#c9125c,#ff7fb0)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.8 Inter,"Hiragino Sans","Noto Sans JP",sans-serif;overflow-x:clip}
+main{max-width:1120px;margin-inline:auto;padding-block:8px 40px;padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+h1,h2{font-family:"Space Grotesk","Hiragino Sans","Noto Sans JP",sans-serif;line-height:1.35;letter-spacing:-.01em;text-wrap:balance}
+h1{font-size:clamp(28px,5vw,42px);margin:32px 0 12px}
+h2{font-size:22px;margin:0 0 10px}
+p{margin:0 0 14px;max-width:38em}
+pre{overflow-x:auto;max-width:100%}
+.lead{font-size:17px;margin-bottom:8px}
+section{padding-block:28px;border-top:1px solid var(--line)}
+section:first-of-type{border-top:0}
+figure{margin:8px 0 0;background:var(--panel);border-radius:12px;padding:16px}
+figure svg{display:block;width:100%;max-width:460px;height:auto;margin-inline:auto}
+figcaption{font-size:14px;line-height:1.7;margin-top:10px;color:var(--soft)}
+svg text{font:14px Inter,"Hiragino Sans","Noto Sans JP",sans-serif;fill:var(--ink)}
+svg .tb{fill:var(--blue);font-weight:600}
+svg .tp{fill:var(--pink);font-weight:600}
+b.k{color:var(--blue)}
+b.p{color:var(--pink)}
+ul{margin:0 0 14px;padding-left:1.4em}
+li{margin-bottom:8px}
+details{background:var(--panel);border-radius:12px;padding:14px 16px}
+summary{cursor:pointer;font-weight:600;min-height:28px}
+summary:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+details p{margin:10px 0 0}
+table{width:100%;border-collapse:collapse;background:var(--panel);border-radius:12px;font-size:15px;line-height:1.65}
+th,td{padding:12px 14px;text-align:left;vertical-align:top;border-top:1px solid var(--line)}
+thead th,thead td{border-top:0}
+tbody th{width:9em}
+@media(min-width:900px){.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:40px;align-items:center}.two figure{margin:0}}
+@media(max-width:600px){.stack thead{display:none}.stack tr{display:block;padding:12px 14px;border-top:1px solid var(--line)}.stack tbody tr:first-child{border-top:0}.stack th,.stack td{display:block;width:auto;padding:2px 0;border:0}.stack td::before{content:attr(data-l);display:block;font-size:13px;font-weight:600;color:var(--blue);margin-top:6px}}
+</style>
+
+<main>
+  <h1>RESTとGraphQLの違いは、返す形を誰が決めるか</h1>
+  <p class="lead">プロフィール画面に、名前と最新の投稿3件の題名を出したいとします。同じ画面を、2つの方法で作ってみます。</p>
+
+  <section class="two">
+    <div>
+      <h2>RESTでは、サーバーが決めた形で受け取る</h2>
+      <p>RESTでは、利用者や投稿といった単位ごとに<b class="k">URL</b>があります。この画面には2つの情報が要るので、2回尋ねます。</p>
+      <p>返ってくる中身に注目してください。<b class="p">使わない項目</b>も一緒に届きます。</p>
+    </div>
+    <figure>
+      <svg viewBox="0 0 360 250" role="img" aria-label="RESTでは画面がサーバーに2回問い合わせ、使わない項目も受け取る">
+        <defs><marker id="arrow-rest" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L8 4L0 8z" fill="var(--ink)"/></marker></defs>
+        <text x="30" y="18" text-anchor="middle">画面</text>
+        <text x="322" y="18" text-anchor="middle">サーバー</text>
+        <path d="M30 28V242M322 28V242" stroke="var(--soft)" stroke-width="2"/>
+        <text x="176" y="50" text-anchor="middle" class="tb">GET /users/1</text>
+        <path d="M34 60H316" stroke="var(--ink)" stroke-width="2" marker-end="url(#arrow-rest)"/>
+        <text x="176" y="94" text-anchor="middle">名前、<tspan class="tp">住所、誕生日、…</tspan></text>
+        <path d="M318 104H36" stroke="var(--ink)" stroke-width="2" marker-end="url(#arrow-rest)"/>
+        <text x="176" y="158" text-anchor="middle" class="tb">GET /users/1/posts?limit=3</text>
+        <path d="M34 168H316" stroke="var(--ink)" stroke-width="2" marker-end="url(#arrow-rest)"/>
+        <text x="176" y="202" text-anchor="middle">題名、<tspan class="tp">本文、タグ、…</tspan> ×3件</text>
+        <path d="M318 212H36" stroke="var(--ink)" stroke-width="2" marker-end="url(#arrow-rest)"/>
+      </svg>
+      <figcaption>2往復。専用のURLを作れば1回にもできますが、画面ごとにサーバーの変更が要ります。</figcaption>
+    </figure>
+  </section>
+
+  <section class="two">
+    <div>
+      <h2>GraphQLでは、画面が欲しい形を書いて送る</h2>
+      <p>GraphQLの入り口は、ふつう1つだけです。<b class="k">欲しい項目</b>を問い合わせに書くと、その形のまま返ってきます。</p>
+      <p>往復が1回に減り、使わない項目が消えています。</p>
+    </div>
+    <figure>
+      <svg viewBox="0 0 360 150" role="img" aria-label="GraphQLでは画面が欲しい項目を書いて1回問い合わせ、その項目だけを受け取る">
+        <defs><marker id="arrow-gql" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L8 4L0 8z" fill="var(--ink)"/></marker></defs>
+        <text x="30" y="18" text-anchor="middle">画面</text>
+        <text x="322" y="18" text-anchor="middle">サーバー</text>
+        <path d="M30 28V142M322 28V142" stroke="var(--soft)" stroke-width="2"/>
+        <text x="176" y="50" text-anchor="middle" class="tb">名前と、投稿3件の題名</text>
+        <path d="M34 60H316" stroke="var(--ink)" stroke-width="2" marker-end="url(#arrow-gql)"/>
+        <text x="176" y="104" text-anchor="middle">名前、題名 ×3件</text>
+        <path d="M318 114H36" stroke="var(--ink)" stroke-width="2" marker-end="url(#arrow-gql)"/>
+      </svg>
+      <figcaption>1往復。画面の項目が変わっても、直すのは問い合わせだけで済むことが多くなります。</figcaption>
+    </figure>
+  </section>
+
+  <section>
+    <h2>自由の代わりに、サーバーの仕事が増える</h2>
+    <p>画面が形を決められる分、GraphQLではサーバー側の備えが増えます。表では、キャッシュと負荷の行を見てください。</p>
+    <table class="stack" role="table">
+      <thead role="rowgroup"><tr role="row"><td role="cell"></td><th role="columnheader">REST</th><th role="columnheader">GraphQL</th></tr></thead>
+      <tbody role="rowgroup">
+        <tr role="row"><th role="rowheader">返す形を決める側</th><td role="cell" data-l="REST">サーバー</td><td role="cell" data-l="GraphQL">画面</td></tr>
+        <tr role="row"><th role="rowheader">項目が変わったら</th><td role="cell" data-l="REST">サーバーの変更が要ることがある</td><td role="cell" data-l="GraphQL">問い合わせだけで済むことが多い</td></tr>
+        <tr role="row"><th role="rowheader">キャッシュ</th><td role="cell" data-l="REST">URLごとに答えが決まり、ブラウザやCDNに任せやすい</td><td role="cell" data-l="GraphQL">同じ入り口へPOSTで送ることが多く、<b class="p">別の工夫が要る</b></td></tr>
+        <tr role="row"><th role="rowheader">サーバーの負荷</th><td role="cell" data-l="REST">URLごとに見積もりやすい</td><td role="cell" data-l="GraphQL">重い問い合わせも届くので、<b class="p">深さや量の制限が要る</b></td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2>どちらを選ぶか</h2>
+    <ul>
+      <li><b>RESTが向く</b>：画面の種類が少ない、外部に公開する、キャッシュを効かせたい。</li>
+      <li><b>GraphQLが向く</b>：Webやアプリなど画面が多く、必要な項目がそれぞれ違い、頻繁に変わる。</li>
+      <li><b>迷ったら</b>：RESTから始める。併用もできるので、画面ごとの専用URLが増えてきたら考え直す。</li>
+    </ul>
+    <details>
+      <summary>画面が1種類だけのサービスで、GraphQLの利点が小さいのはなぜでしょうか？</summary>
+      <p>欲しい形が1つなら、サーバー側でその形のURLを用意すれば済むからです。画面が形を選べる利点が生きず、制限やキャッシュの手間だけが残ります。</p>
+    </details>
+  </section>
+</main>

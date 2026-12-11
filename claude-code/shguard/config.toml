@@ -15,7 +15,7 @@ dashdash = "literal"
 
 [[row]]
 key = ["diagram-render"]
-source = "https://github.com/tsukasaI/dotfiles/blob/main/claude-code/skills/diagram-explain/render.ts"
+source = "https://github.com/tsukasaI/dotfiles/blob/main/claude-code/skills/visual-explain/render.ts"
 cwd_sensitive = true
 order = "permute"
 dashdash = "literal"
