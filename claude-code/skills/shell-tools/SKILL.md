@@ -14,6 +14,17 @@ sandbox (`security`, `nix`, `mv`). Use the built-ins first (`Grep` for content,
 `rg` work on a directory named relative to the working directory; absolute
 paths under `/Users` are refused.
 
+## A row-less command needs a line of its own
+
+shguard hands a command with no row to the sandbox only when the whole line
+qualifies. One strict head anywhere on the line, even with a matching row
+(`git status`), or one word starting with `~`, turns that off for every
+command on the line, and the row-less command is refused with "no catalog row
+matches the command". `du -sh /abs/path; git status` and `du -sh ~/.cache`
+are both refused; `du -sh /abs/path` alone runs. Run `du`, `python3`, `jq`
+and other row-less commands on a line without `git` or `gh`, with absolute
+paths. This refusal is not a missing allow row, so don't propose adding one.
+
 ## Idioms the built-ins can't do
 
 - `rg -l pattern | wc -l`, `rg --count-matches`: counts via pipes (use
