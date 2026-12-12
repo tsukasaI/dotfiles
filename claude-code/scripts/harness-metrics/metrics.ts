@@ -181,13 +181,14 @@ function recordQuestions(input: Record<string, unknown>, m: SessionMetrics): Map
 
 // Not a smarter multiSelect parse: a label containing ", " reads as Other, but the #189 baseline
 // counted it that way, and changing the rule breaks the comparison.
-function recordAnswers(result: unknown, labels: Map<string, string[]>, m: SessionMetrics): void {
-  if (!isPlainObject(result) || !isPlainObject(result.answers)) return;
+function recordAnswers(result: unknown, labels: Map<string, string[]>, m: SessionMetrics): boolean {
+  if (!isPlainObject(result) || !isPlainObject(result.answers)) return false;
   for (const [question, answer] of Object.entries(result.answers)) {
     m.askAnswered++;
     const options = labels.get(question) ?? [];
     if (!String(answer).split(", ").every((p) => options.includes(p))) m.askOther++;
   }
+  return true;
 }
 
 // dotfiles switched from committing straight to main to squash-merged PRs on 2026-12-09 (JST), but
@@ -287,10 +288,7 @@ export function analyzeSession(lines: string[]): SessionMetrics {
         const id = typeof b.tool_use_id === "string" ? b.tool_use_id : "";
         const use = toolUses.get(id);
         const asked = askLabels.get(id);
-        if (asked) {
-          askLabels.delete(id);
-          recordAnswers(entry.toolUseResult, asked, m);
-        }
+        if (asked && recordAnswers(entry.toolUseResult, asked, m)) askLabels.delete(id);
         const text = textOf(b.content);
         const denied = isHookDenial(text, b.is_error === true);
         if (denied) m.deniedCommands.push(use?.command || `[${use?.name ?? "unknown"}]`);

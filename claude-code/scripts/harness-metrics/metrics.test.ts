@@ -403,6 +403,11 @@ describe("AskUserQuestion answers", () => {
     }
   });
 
+  test("a result without answers does not hide a later one with answers", () => {
+    const m = analyzeSession([ask("a", [q("q", ["x"])]), answered("a", "text"), answered("a", { answers: { q: "x" } })]);
+    expect(m.askAnswered).toBe(1);
+  });
+
   test("ignores results of other tools and counts a duplicated result once", () => {
     const m = analyzeSession([
       ask("a", [q("q", ["x"])]),
