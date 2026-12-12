@@ -13,6 +13,10 @@ export interface SessionMetrics {
   deniedCommands: string[];
   abnormalStops: number;
   askUserQuestions: number;
+  askQuestions: number;
+  askFourPlus: number;
+  askAnswered: number;
+  askOther: number;
   exitPlanModes: number;
   planAccepted: boolean;
   autonomous: boolean;
@@ -32,6 +36,10 @@ export interface Totals {
   denialSessions: number;
   abnormalStops: number;
   askUserQuestions: number;
+  askQuestions: number;
+  askFourPlus: number;
+  askAnswered: number;
+  askOther: number;
   exitPlanModes: number;
   planSessions: number;
   autonomousSessions: number;
@@ -152,6 +160,37 @@ interface ToolUse {
   command: string;
 }
 
+function recordQuestions(input: Record<string, unknown>, m: SessionMetrics): Map<string, string[]> {
+  const labels = new Map<string, string[]>();
+  const questions = Array.isArray(input.questions) ? input.questions.filter(isPlainObject) : [];
+  for (const q of questions) {
+    m.askQuestions++;
+    const options = Array.isArray(q.options) ? q.options : [];
+    if (options.length >= 4) m.askFourPlus++;
+    if (typeof q.question !== "string") continue;
+    labels.set(
+      q.question,
+      options
+        .filter(isPlainObject)
+        .map((o) => o.label)
+        .filter((l): l is string => typeof l === "string"),
+    );
+  }
+  return labels;
+}
+
+// Not a smarter multiSelect parse: a label containing ", " reads as Other, but the #189 baseline
+// counted it that way, and changing the rule breaks the comparison.
+function recordAnswers(result: unknown, labels: Map<string, string[]>, m: SessionMetrics): boolean {
+  if (!isPlainObject(result) || !isPlainObject(result.answers)) return false;
+  for (const [question, answer] of Object.entries(result.answers)) {
+    m.askAnswered++;
+    const options = labels.get(question) ?? [];
+    if (!String(answer).split(", ").every((p) => options.includes(p))) m.askOther++;
+  }
+  return true;
+}
+
 // dotfiles switched from committing straight to main to squash-merged PRs on 2026-12-09 (JST), but
 // committed to main all that day; this is the first full day under PRs (the switching PR merged on
 // 12-09 and is counted once via git log). Anything dated before it keeps the old rules; on or after
@@ -189,11 +228,16 @@ export function analyzeSession(lines: string[]): SessionMetrics {
     deniedCommands: [],
     abnormalStops: 0,
     askUserQuestions: 0,
+    askQuestions: 0,
+    askFourPlus: 0,
+    askAnswered: 0,
+    askOther: 0,
     exitPlanModes: 0,
     planAccepted: false,
     autonomous: false,
   };
   const toolUses = new Map<string, ToolUse>();
+  const askLabels = new Map<string, Map<string, string[]>>();
   let assistantText = "";
   let planLive = false;
 
@@ -226,7 +270,10 @@ export function analyzeSession(lines: string[]): SessionMetrics {
             name: b.name,
             command: typeof input.command === "string" ? input.command : "",
           });
-          if (b.name === "AskUserQuestion") m.askUserQuestions++;
+          if (b.name === "AskUserQuestion") {
+            m.askUserQuestions++;
+            askLabels.set(b.id, recordQuestions(input, m));
+          }
           if (b.name === "ExitPlanMode") m.exitPlanModes++;
         }
       }
@@ -240,6 +287,8 @@ export function analyzeSession(lines: string[]): SessionMetrics {
       for (const b of contentBlocks(content)) {
         const id = typeof b.tool_use_id === "string" ? b.tool_use_id : "";
         const use = toolUses.get(id);
+        const asked = askLabels.get(id);
+        if (asked && recordAnswers(entry.toolUseResult, asked, m)) askLabels.delete(id);
         const text = textOf(b.content);
         const denied = isHookDenial(text, b.is_error === true);
         if (denied) m.deniedCommands.push(use?.command || `[${use?.name ?? "unknown"}]`);
@@ -292,6 +341,10 @@ export function aggregate(records: SessionRecord[]): Totals {
     denialSessions: 0,
     abnormalStops: 0,
     askUserQuestions: 0,
+    askQuestions: 0,
+    askFourPlus: 0,
+    askAnswered: 0,
+    askOther: 0,
     exitPlanModes: 0,
     planSessions: 0,
     autonomousSessions: 0,
@@ -304,6 +357,10 @@ export function aggregate(records: SessionRecord[]): Totals {
     if (s.deniedCommands.length > 0) t.denialSessions++;
     t.abnormalStops += s.abnormalStops;
     t.askUserQuestions += s.askUserQuestions;
+    t.askQuestions += s.askQuestions;
+    t.askFourPlus += s.askFourPlus;
+    t.askAnswered += s.askAnswered;
+    t.askOther += s.askOther;
     t.exitPlanModes += s.exitPlanModes;
     if (s.planAccepted) t.planSessions++;
     if (s.autonomous) t.autonomousSessions++;
@@ -543,6 +600,11 @@ export function renderPublic(r: ReportInput): string {
     `- 異常停止: ${t.abnormalStops}`,
     `- 必要な介入（AskUserQuestion ${t.askUserQuestions} / ExitPlanMode ${t.exitPlanModes}）${
       t.askUserQuestions + t.exitPlanModes === 0 ? " 警告: 0 件" : ""
+    }`,
+    `- AskUserQuestion の回答: 質問 ${t.askQuestions}（4択以上 ${t.askFourPlus}）/ 回答 ${t.askAnswered} / Other ${
+      t.askOther
+    }（${pct(t.askAnswered === 0 ? null : t.askOther / t.askAnswered)}）${
+      t.askQuestions > 0 && t.askAnswered === 0 ? " 警告: 回答 0 件" : ""
     }`,
     `- 自律稼働セッション: ${t.autonomousSessions}（計画承認 ${t.planSessions} セッション中）`,
     `- 出荷（プロダクト系）: feat ${na(feat)} / fix ${na(fix)} / マージ PR ${na(merged)}`,

@@ -319,6 +319,129 @@ describe("autonomous completion", () => {
   });
 });
 
+describe("AskUserQuestion answers", () => {
+  const ask = (id: string, questions: unknown): string => toolUse(id, "AskUserQuestion", { questions });
+  const answered = (id: string, toolUseResult: unknown): string =>
+    user([{ type: "tool_result", tool_use_id: id, content: "ok" }], { toolUseResult });
+  const q = (question: string, labels: string[]) => ({
+    question,
+    options: labels.map((label) => ({ label, description: "" })),
+  });
+  const baseReport = (): ReportInput => {
+    const w = monthWindow("2026-11", new Date());
+    if (!w.ok) throw new Error("window");
+    return {
+      window: w.value,
+      totals: aggregate([]),
+      repos: [],
+      excludedRepos: [],
+      guard: null,
+      urgentIssues: null,
+      overdueHypotheses: null,
+      warnings: [],
+      topDenied: [],
+      topHandoffs: [],
+      sample: [],
+    };
+  };
+
+  test("counts questions and those with four or more options", () => {
+    const m = analyzeSession([
+      ask("a", [q("one", ["x", "y"]), q("two", ["a", "b", "c", "d"])]),
+      ask("b", [q("three", ["a", "b", "c", "d", "e"])]),
+    ]);
+    expect(m.askUserQuestions).toBe(2);
+    expect(m.askQuestions).toBe(3);
+    expect(m.askFourPlus).toBe(2);
+  });
+
+  test("an answer matching a label is not Other; free text is", () => {
+    const m = analyzeSession([
+      ask("a", [q("pick", ["A: yes", "B: no"]), q("free", ["x", "y"])]),
+      answered("a", { answers: { pick: "A: yes", free: "something else" } }),
+    ]);
+    expect(m.askAnswered).toBe(2);
+    expect(m.askOther).toBe(1);
+  });
+
+  test("a multiSelect answer is Other only if a part is not a label", () => {
+    const m = analyzeSession([
+      ask("a", [q("many", ["x", "y", "z"]), q("mixed", ["x", "y"])]),
+      answered("a", { answers: { many: "x, z", mixed: "x, typed" } }),
+    ]);
+    expect(m.askAnswered).toBe(2);
+    expect(m.askOther).toBe(1);
+  });
+
+  test("known limit: a label containing ', ' reads as Other", () => {
+    const m = analyzeSession([ask("a", [q("q", ["a, b", "c"])]), answered("a", { answers: { q: "a, b" } })]);
+    expect(m.askOther).toBe(1);
+  });
+
+  test("an answer to an unknown question and a non-string answer are Other", () => {
+    const m = analyzeSession([
+      ask("a", [q("known", ["x", "y"])]),
+      answered("a", { answers: { unknown: "x", known: 1 } }),
+    ]);
+    expect(m.askAnswered).toBe(2);
+    expect(m.askOther).toBe(2);
+  });
+
+  test("a later question with the same text wins", () => {
+    const m = analyzeSession([
+      ask("a", [q("same", ["old"]), q("same", ["new"])]),
+      answered("a", { answers: { same: "new" } }),
+    ]);
+    expect(m.askOther).toBe(0);
+  });
+
+  test("skips results without an answers object", () => {
+    for (const result of [undefined, "text", { answers: "x" }, { answers: ["x"] }]) {
+      const m = analyzeSession([ask("a", [q("q", ["x"])]), answered("a", result)]);
+      expect(m.askQuestions).toBe(1);
+      expect(m.askAnswered).toBe(0);
+    }
+  });
+
+  test("a result without answers does not hide a later one with answers", () => {
+    const m = analyzeSession([ask("a", [q("q", ["x"])]), answered("a", "text"), answered("a", { answers: { q: "x" } })]);
+    expect(m.askAnswered).toBe(1);
+  });
+
+  test("ignores results of other tools and counts a duplicated result once", () => {
+    const m = analyzeSession([
+      ask("a", [q("q", ["x"])]),
+      answered("other", { answers: { q: "typed" } }),
+      answered("a", { answers: { q: "typed" } }),
+      answered("a", { answers: { q: "typed" } }),
+    ]);
+    expect(m.askAnswered).toBe(1);
+    expect(m.askOther).toBe(1);
+  });
+
+  test("aggregate sums the counts and renderPublic shows the Other rate", () => {
+    const s1 = analyzeSession([ask("a", [q("q", ["x"])]), answered("a", { answers: { q: "x" } })]);
+    const s2 = analyzeSession([
+      ask("b", [q("q", ["a", "b", "c", "d"])]),
+      answered("b", { answers: { q: "typed" } }),
+    ]);
+    const t = aggregate([
+      { sessionId: "1", metrics: s1 },
+      { sessionId: "2", metrics: s2 },
+    ]);
+    expect([t.askQuestions, t.askFourPlus, t.askAnswered, t.askOther]).toEqual([2, 1, 2, 1]);
+    const out = renderPublic({ ...baseReport(), totals: t });
+    expect(out).toContain("- AskUserQuestion の回答: 質問 2（4択以上 1）/ 回答 2 / Other 1（50.0%）\n");
+  });
+
+  test("renderPublic shows N/A without answers and warns when questions got none", () => {
+    const none = renderPublic({ ...baseReport(), totals: aggregate([]) });
+    expect(none).toContain("/ Other 0（N/A）\n");
+    const unanswered = aggregate([{ sessionId: "1", metrics: analyzeSession([ask("a", [q("q", ["x"])])]) }]);
+    expect(renderPublic({ ...baseReport(), totals: unanswered })).toContain("（N/A） 警告: 回答 0 件");
+  });
+});
+
 describe("robustness", () => {
   test("skips malformed and non-object lines", () => {
     const m = analyzeSession(["not json", "null", "42", '"s"', "[1]", "{", user("real")]);
