@@ -143,10 +143,12 @@ export function isHandoff(command: string, precedingAssistantText: string): bool
   const wantLines = nonEmptyLines(command);
   const unbang = (s: string): string => s.replace(/^!\s*/, "");
   return fencedBlocks(precedingAssistantText).some((b) => {
-    const lines = nonEmptyLines(b);
-    const candidates = [lines, lines.map(unbang)];
-    return candidates.some(
-      (have) => have.join(" ") === want || wantLines.every((l) => have.includes(l)),
+    const raw = nonEmptyLines(b);
+    const bare = raw.map(unbang);
+    return (
+      raw.join(" ") === want ||
+      bare.join(" ") === want ||
+      wantLines.every((l) => raw.includes(l) || bare.includes(l))
     );
   });
 }

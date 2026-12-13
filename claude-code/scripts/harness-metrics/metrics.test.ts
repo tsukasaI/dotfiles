@@ -116,6 +116,14 @@ describe("hand-off vs self-run", () => {
     expect(m.handoffs).toBe(1);
   });
 
+  test("a multi-line command may mix a bare line with a literal '!' line", () => {
+    const m = analyzeSession([
+      assistantText("```bash\n! cd x\n! make\n```"),
+      user("<bash-input>cd x\n! make</bash-input>"),
+    ]);
+    expect(m.handoffs).toBe(1);
+  });
+
   test("a command not offered by the assistant is self-run", () => {
     const m = analyzeSession([
       assistantText("Nothing fenced here, git push origin main"),
