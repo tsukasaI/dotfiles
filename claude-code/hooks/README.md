@@ -37,7 +37,7 @@ an edit here takes effect only after `sudo darwin-rebuild switch`. Run
 | Script | Matcher | Description |
 |---|---|---|
 | `~/.claude/hooks/herdr-agent-state.sh session` | `*` (timeout 10s) | Reports agent session state to `herdr`. **Not part of this repo**: self-installed by the `herdr` flake package outside `setup.sh`'s symlinks; see root `README.md` Prerequisites/Troubleshooting. |
-| `/bin/sh -c 'rex __internal session-start --agent claude 2>/dev/null \|\| true'` | `*` (timeout 5s) | Tells the Rex server that a Claude session started in its pane. Errors are discarded and the exit is always 0, so a session outside Rex, or with Rex not installed, is unaffected. |
+| `/bin/sh -c 'rex __internal session-start --agent claude 2>/dev/null \|\| true'` | `*` (timeout 5s) | Tells the Rex server that a Claude session started in its pane. Its stdout becomes session context; stderr is discarded and a failure exits 0, but a timeout still shows a hook error. |
 
 ## Mod (`claude-code/mod/`)
 

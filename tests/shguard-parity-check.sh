@@ -459,6 +459,8 @@ case_ "rex capture -b --trim"            'rex capture -b 50 --trim'            a
 case_ "rex whoami --json"                'rex whoami --json'                   allow
 case_ "rex ls --short"                   'rex ls --short'                      allow
 case_ "rex skill status"                 'rex skill status'                    allow
+case_ "rex __internal skill"             'rex __internal skill'                allow
+case_ "rex __internal session-start"     'rex __internal session-start --agent claude' deny "no row: the SessionStart hook runs it, not the agent"
 case_ "rex -S before subcommand"         'rex -S h session rename x'           deny "strict_heads: global --server"
 case_ "rex rename -S"                    'rex session rename -S h x'           deny "strict_heads: global --server"
 case_ "rex rename --server="             'rex session rename --server=h x'     deny "strict_heads: global --server"
