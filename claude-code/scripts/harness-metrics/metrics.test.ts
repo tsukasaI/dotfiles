@@ -84,6 +84,46 @@ describe("hand-off vs self-run", () => {
     expect(two.handoffs).toBe(1);
   });
 
+  test("a block line prefixed with '! ' hands over the command without it", () => {
+    const m = analyzeSession([
+      assistantText("```bash\n! git push origin main\n```"),
+      user("<bash-input>git push origin main</bash-input>"),
+    ]);
+    expect(m.handoffs).toBe(1);
+  });
+
+  test("the '!' prefix needs no following space", () => {
+    const m = analyzeSession([
+      assistantText("```bash\n!git push origin main\n```"),
+      user("<bash-input>git push origin main</bash-input>"),
+    ]);
+    expect(m.handoffs).toBe(1);
+  });
+
+  test("one of several '! ' lines in a block is a hand-off", () => {
+    const m = analyzeSession([
+      assistantText("```bash\n! git status\n! git push origin main\n```"),
+      user("<bash-input>git push origin main</bash-input>"),
+    ]);
+    expect(m.handoffs).toBe(1);
+  });
+
+  test("a literal '! grep' negation in a block still matches as written", () => {
+    const m = analyzeSession([
+      assistantText("```bash\n! grep -q x f\n```"),
+      user("<bash-input>! grep -q x f</bash-input>"),
+    ]);
+    expect(m.handoffs).toBe(1);
+  });
+
+  test("a multi-line command may mix a bare line with a literal '!' line", () => {
+    const m = analyzeSession([
+      assistantText("```bash\n! cd x\n! make\n```"),
+      user("<bash-input>cd x\n! make</bash-input>"),
+    ]);
+    expect(m.handoffs).toBe(1);
+  });
+
   test("a command not offered by the assistant is self-run", () => {
     const m = analyzeSession([
       assistantText("Nothing fenced here, git push origin main"),

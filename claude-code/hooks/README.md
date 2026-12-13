@@ -63,9 +63,10 @@ guardrails stay here as settings hooks.
   assignment anywhere in the command leaves the whole command unrewritten.
   shguard still decides.
 - **shguard deny note**: when shguard denies a Bash call, the model is told
-  not to route around it and to repeat the command in a fenced block so the
-  user can `/copy` it (a refused `find` instead gets a note pointing at the
-  Glob tool).
+  not to route around it and to hand the command over in the hand-off format
+  (rule in `AGENTS.md` and `CLAUDE.md`: a fenced block for `/copy`, `! ` when
+  it runs in the session). A refused `find` instead gets a note pointing at
+  the Glob tool.
 - **Rule guards**: deny an Agent call without `model:` (unless the agent
   definition pins one, or it is a fork); deny a `-m` message that isn't
   Conventional Commits or contains Japanese. A message it can't read is denied.

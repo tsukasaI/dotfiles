@@ -30,13 +30,14 @@ test('isShguardDeny recognizes shguard wording only', async () => {
   expect(isShguardDeny(undefined)).toBe(false)
 })
 
-test('a shguard deny tells the model to stop and repeat the command for /copy', async ($, on) => {
+test('a shguard deny tells the model to stop and hand the command over in the hand-off format', async ($, on) => {
   stubEngine(on)
   on('classic.PreToolUse', () => ({ deny: 'rule `dotfiles-file-rm` hit (item 0, link 0, cmd 0)' }))
   const ran = await $.tool.call({ tool: 'Bash', command: 'rm -rf build' })
   expect(ran.isError).toBe(true)
   expect(ran.context?.some(c => c.includes('do not route around'))).toBe(true)
   expect(ran.context?.some(c => c.includes('/copy'))).toBe(true)
+  expect(ran.context?.some(c => c.includes('`! `'))).toBe(true)
 
   for (const surface of SURFACES) {
     const ui = await $.ui.mount({ plugin: 'dotfiles-mod', surface, component: 'AbovePrompt', props: BAND })
