@@ -37,7 +37,7 @@ an edit here takes effect only after `sudo darwin-rebuild switch`. Run
 | Script | Matcher | Description |
 |---|---|---|
 | `~/.claude/hooks/herdr-agent-state.sh session` | `*` (timeout 10s) | Reports agent session state to `herdr`. **Not part of this repo**: self-installed by the `herdr` flake package outside `setup.sh`'s symlinks; see root `README.md` Prerequisites/Troubleshooting. |
-| `/bin/sh -c 'rex __internal session-start --agent claude 2>/dev/null \|\| true'` | none, own group (timeout 5s) | Tells the Rex server that a Claude session started in its pane. Kept in the shape `rex skill setup` writes, or `rex skill status` reports the hook as outdated. Its stdout becomes session context; stderr is discarded and a failure exits 0, but a timeout still shows a hook error. |
+| `/bin/sh -c '[ -n "$REX_BLOCK" ] \|\| exit 0; rex __internal session-start --agent claude 2>/dev/null \| head -c 4096; exit 0'` | none, own group (timeout 5s) | Tells the Rex server that a Claude session started in its pane. Runs only when `REX_BLOCK` is set, which Rex sets in its panes; a process that inherits it (tmux started in a pane, a resumed session after the server stopped) runs the hook too, and can still autostart the server (#212, #213). Its stdout becomes session context, capped at 4096 bytes; stderr is discarded and a failure exits 0, but a timeout still shows a hook error. This is not the shape `rex skill setup` writes, so `rex skill status` reports the hook as outdated by design; `rex skill setup` reverts it in the live `settings.json`, so run `git restore claude-code/settings.json` in `~/dotfiles` after it (this also discards any other uncommitted edit to that file). |
 
 ## Mod (`claude-code/mod/`)
 
