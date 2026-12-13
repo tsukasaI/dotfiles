@@ -361,22 +361,7 @@
       "gh:*",
       "go mod download:*",
       "go mod tidy:*",
-      "go get:*",
-      "rex session rename:*",
-      "rex whoami:*",
-      "rex ls:*",
-      "rex list:*",
-      "rex capture:*",
-      "rex session ls:*",
-      "rex session list:*",
-      "rex session inspect:*",
-      "rex window ls:*",
-      "rex window list:*",
-      "rex window inspect:*",
-      "rex block ls:*",
-      "rex block list:*",
-      "rex block inspect:*",
-      "rex block types:*"
+      "go get:*"
     ]
   },
   "modelSettings": {

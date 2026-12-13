@@ -466,10 +466,30 @@ case_ "rex rename three operands"        'rex session rename a b c'            d
 case_ "rex capture -S"                   'rex capture -S h'                    deny "strict_heads: global --server"
 case_ "rex run"                          'rex run -- ls'                       deny "strict_heads: runs code outside the sandbox"
 case_ "rex open"                         'rex open x'                          deny "strict_heads"
+case_ "rex kill"                         'rex kill x'                          deny "strict_heads: no row"
 case_ "rex do"                           'rex do x'                            deny "strict_heads: runs Lua"
 case_ "rex line: one strict word"        'rex session rename x && unlink y'    deny "one strict command turns relaxation off for the line"
-case_ "rex by absolute path"             '/opt/homebrew/bin/rex open x'        deny "strict_heads match the basename"
+case_ "rex by absolute path"             '/opt/homebrew/bin/rex run -- ls'     deny "strict_heads match the basename"
 case_ "rex --autostart="                 'rex --autostart=false ls'            deny "strict_heads: global option"
+case_ "rex session kill"                 'rex session kill x'                  deny "no row"
+case_ "rex window new with command"      'rex window new x -- ls'              deny "no row: runs a command"
+case_ "rex block send"                   'rex block send -b x y'               deny "no row: sends input"
+case_ "rex block call"                   'rex block call -b x process'         deny "no row"
+case_ "rex block capture"                'rex block capture'                   deny "only the top-level capture has a row"
+case_ "rex skill setup"                  'rex skill setup'                     deny "no row: installs files"
+case_ "rex __internal dial-stdio"        'rex __internal dial-stdio'           deny "no row: raw server socket"
+case_ "rex api call"                     'rex api call -s x m'                 deny "no row"
+case_ "rex ls -C"                        'rex ls -C c'                         deny "global --client"
+case_ "rex capture --client="            'rex capture --client=c'              deny "global --client"
+case_ "rex ls --timeout"                 'rex ls --timeout 1s'                 deny "global option"
+case_ "rex ls -Sh"                       'rex ls -Sh'                          deny "global --server, attached value"
+case_ "rex ls -qS h"                     'rex ls -qS h'                        deny "global --server in a short cluster"
+case_ "rex window inspect -S after"      'rex window inspect w -S h'           deny "global --server after an operand"
+case_ "rex ls with an operand"           'rex ls -- x'                         deny "rex ls takes no operand"
+case_ "rex with REX_SERVER prefix"       'REX_SERVER=h rex ls'                 deny "assignment is outside the parsed subset"
+case_ "rex after export REX_SERVER"      'export REX_SERVER=h && rex ls'       deny "export changes the server rex reaches"
+case_ "rex rename label after --"        'rex session rename -- -S h'          allow "after -- both words are operands"
+case_ "rex two read commands"            'rex ls && rex whoami'                allow
 
 # pi has no OS sandbox and sends dangerouslyDisableSandbox, so nothing is relaxed.
 pi_case() {
@@ -483,6 +503,8 @@ pi_case() {
 pi_case "pi: rowless head"                'unlink x'                           deny
 pi_case "pi: curl"                        'curl https://example.com'           deny
 pi_case "pi: catalog row still allows"    'git status'                         allow
+pi_case "pi: rex run"                     'rex run -- ls'                      deny
+pi_case "pi: rex capture row"             'rex capture'                        allow
 
 # PATH-miss and crash can't be exercised through the binary itself;
 # settings.json's `"onFailure": "block"` covers them.
