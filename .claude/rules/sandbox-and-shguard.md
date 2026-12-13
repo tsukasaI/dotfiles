@@ -39,6 +39,12 @@ paths:
   `tool-results/` in the same directory and has to stay readable. A settings
   edit takes a moment to reach the sandbox: a Bash call sent in the same
   turn as the edit still ran under the old policy.
+- **Test a `permissions` rule in a new session.** A rule added to a
+  worktree's `.claude/settings.json` did not apply to the session that had
+  entered the worktree and made the edit: an `ask` rule for
+  `gh label list` let the command run without a prompt there, and prompted
+  in a new session started in that worktree, in default and auto mode alike
+  (2026-12-13).
 - **shguard is the PreToolUse Bash enforcer** (wiring:
   `claude-code/hooks/README.md`; what a command may contain: `shell-tools`
   skill). It fails closed: anything it can't parse or match is denied, and
