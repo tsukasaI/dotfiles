@@ -1,0 +1,89 @@
+# 脅威モデル
+
+決定日: 2026-12-12（セキュリティレビューの計画として下書きし、同日に承認）。対象はこのリポジトリが管理する設定全体（Claude Code のハーネス、pi、nix-darwin、git、CI）。
+
+セキュリティレビューはこのファイルを前提にする。受容済みのリスクは、文書か決定済みの issue に根拠があるものだけを載せる。決定が変わったら、同じ PR でこのファイルも直す。
+
+## 1. 守るもの
+
+- 資格情報: SSH 鍵、GPG 秘密鍵、gh のトークン、Keychain の項目（pi 用 API キーを含む）、Turso トークン、クラウド系の認証ファイル、`~/.pi/agent/auth.json`（`claude-code/settings.json` の `permissions.deny`、`.claude/rules/pi.md`）
+- 稼働中の設定の完全性: ガード本体（store コピーと repo 側の元ファイル）、`settings.json`、zsh、git 設定とフック、root で評価される `nix-darwin/`（`CLAUDE.md` の Pitfalls、`docs/shguard-migration-deltas.md` #26）
+- セッション記録 `logs.db` と、その中に混ざる秘密（`claude-code/hooks/README.md`、#4、#68、#111）
+- 作業中のリポジトリの成果物: 未コミットの変更、履歴、GitHub の main（deltas #28、`docs/harness-evaluation.md` 11 節）
+- 公開リポジトリとしての内容: 秘密と個人情報を載せない（#24、harness-evaluation 5 節）
+- pi の課金の分離（#100）
+
+## 2. 信頼境界
+
+| 入口 | 到達できる者 | 守り |
+|---|---|---|
+| モデルが出す Bash コマンド | プロンプトインジェクション（Web、issue や PR の本文、他 repo のファイル、MCP の結果） | shguard（PreToolUse、fail-closed）、Seatbelt sandbox、`allowUnsandboxedCommands: false`、`strictAllowlist` |
+| sandbox 外で動く行（`excludedCommands`: origin 向けの git push/fetch/pull、`gh`、`go mod`/`go get`） | 同上 | shguard の行と規則、pre-push を包む `prepush-sandbox` |
+| Edit/Write ツール | 同上 | `block-config-edit`、`permissions.ask`、Claude Code の保護パス、PR レビュー |
+| Read ツールと sandbox 内の読み取り | 同上 | `permissions.deny` の `Read(...)`、`denyRead`、資格情報プリセット |
+| MCP（agent-browser は sandbox 外、cc-memory、Gmail、Calendar） | 同上、および閲覧先のページ | `agent-browser-guard`、`deniedMcpServers`、許可リスト |
+| git フック（pre-commit、pre-push、agent-guard） | repo のファイルを書き換えられる者 | sandbox、`prepush-sandbox`、denyWrite |
+| `darwin-rebuild`（root）と flake 入力、Homebrew tap | 上流の依存の改ざん | `flake.lock`、ガードは store コピー、`guard-diff` を読んでからユーザーが switch |
+| GitHub（公開 repo、fork からの PR、Actions、Dependabot） | 外部の GitHub ユーザー | `permissions: contents: read`、SHA 固定、main の ruleset |
+| cloud セッション（`bootstrap.sh` が main を clone して `setup.sh` を実行） | main に入った変更、ダウンロード元 | コンテナ、バージョンと SHA256 の固定 |
+| pi エージェント（OS sandbox なし） | プロンプトインジェクション | `shguard.ts`、`file-guard.ts`、`style-guards.ts`、`--container` |
+| セッション記録の保存と Turso への手動 push | 記録に混ざった秘密 | `redact.ts`、push は手動のみ |
+| `setup.sh`（`$HOME` への symlink） | repo の内容 | denyWrite、worktree では実行しない規則 |
+
+## 3. 攻撃者
+
+- A1: エージェントが読む内容に仕込まれたプロンプトインジェクション。主対象（deltas #26 の Threat model）
+- A2: 改ざんされた上流の依存（flake 入力、Homebrew tap、Actions、pstack skills、コンテナのベースイメージ、cloud で落とすツール）
+- A3: 外部の GitHub ユーザー（fork PR で CI を動かす、issue 本文をエージェントに読ませる）
+- A4: 悪意のないエージェントの誤操作（破壊的操作、秘密のログやコミットへの混入）
+- 対象外: 物理アクセス、すでにユーザー権限で動くマルウェア、Anthropic や GitHub 自体の侵害、所有者本人
+
+## 4. 対象にする脆弱性
+
+- ガードの迂回: パーサの食い違い、パス正規化、symlink、大文字小文字、失敗時に通す経路
+- sandbox 外での実行に至る経路、エージェントが自分の権限を広げる経路
+- 秘密の露出: ログ、コミット、環境変数、Keychain、公開 repo への個人情報
+- インジェクション: シェル、生成 HTML、正規表現の ReDoS
+- サプライチェーン: 固定なし、ダイジェストなし、CI の権限、インストール時スクリプト
+- データ損失とロジックのバグ: 上書き、削除手順、symlink の付け替え
+
+## 5. 受容済みのリスク
+
+レビューでは報告しない。受容の前提が崩れた証拠があるときだけ報告する。
+
+1. cwd 内と許可ドメイン内でのプロンプトインジェクションの悪用。git で戻せる範囲に限る（harness-evaluation 12 節）
+2. 固定出力の derivation が proxy の許可リストを回って通信できる（`CLAUDE.md` の Commands）
+3. worktree 内で `claude-code/mod/` の未登録ファイルへの Edit は PR レビュー任せ（`CLAUDE.md` の Pitfalls）
+4. Edit ツールによる稼働中設定への書き込みは、差分が見える前提で許す（deltas #26）
+5. 他 repo の `.claude/` は denyWrite 外（deltas #26 Round 3）
+6. `jq -n env` が環境を出す。素の `git commit` がエディタを開く（deltas #27）
+7. cc-memory の破壊的ツールは許可のまま（deltas #26 Round 4）
+8. cloud では agent-guard が動かず、main へのコミットとメッセージ検査は指示だけに頼る。bootstrap はコミット固定なし（`claude-code/cloud/CLAUDE.md`、harness-evaluation 11 節、#147）
+9. Homebrew tap は内容で固定できない。四半期ごとに見直す（`.claude/rules/nix-darwin.md`、#25）
+10. pi: 拒否パスの親に対する grep/find/ls、`extensions/` の新規ファイルによるツール登録、`!` コマンドは対象外（`.claude/rules/pi.md` の Known gaps）
+11. mod のフックは fail-open。安全を担うものは置かない設計（`claude-code/hooks/README.md`）
+12. cloud の gitleaks はバージョン固定のみ（`claude-code/cloud/CLAUDE.md`）
+
+### 既知だが、受容と明記されていないもの
+
+新しい影響が見つかったときだけ報告する。
+
+- sandbox 内のスクリプトが `security` を呼べば Keychain を読める（`.claude/rules/sandbox-and-shguard.md`）
+- cwd 外の `*secret*` という名前のファイルが sandbox 内の Bash から読める（deltas #26 の 2026-12-09 追記）
+- open の issue（#169、#133、#132）は既存 issue として扱い、再報告しない
+
+### 記録と実態がずれているもの
+
+- 他 repo の pre-push フックが sandbox 外で動く件を、deltas #26 は受容と記録している。deltas #28 でエージェントが自分で push する決定になり、受容の前提が変わった。受容し直すか対策するかは未決定（2026-12-13 時点）。決まるまで受容済みには数えない。
+
+## 6. 重大度
+
+- high: 信頼できない入力が、ユーザーへの確認なしに、sandbox 外でのコード実行、資格情報の読み取りや持ち出し、稼働するガードの無効化、git で戻せないデータ損失のどれかに至る。または公開 repo に秘密が入っている。
+- medium: 上のどれかに至るが前提条件が要る（特定の状態、効果が見えにくい確認）。ガードがエラー経路で通す。ローカルのログに秘密が残る。第三者の依存に固定も更新手段もない。
+- low: 別の決定論的な層が止める多層防御の穴。安全に関する文書とコードの食い違い。1 セッションだけが止まる DoS。
+
+## 7. レビューでの扱い
+
+- 悪用できる指摘は issue、PR、コミットに書かない。修正が稼働してから記録する。
+- 悪用できない medium 以上の指摘は、open と closed の issue に照合してから起票する。
+- 監査しなかった範囲は、理由と一緒に報告に書く。
