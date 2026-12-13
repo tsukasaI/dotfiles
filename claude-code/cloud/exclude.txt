@@ -5,3 +5,4 @@ skills/browser-test/     needs the agent-browser MCP server, registered only on 
 skills/visual-explain/   runs diagram-render, a binary built by nix-darwin/diagram-render.nix
 skills/git-sandbox/      describes the Mac's Bash sandbox and shguard, neither of which exists there
 skills/shell-tools/      describes shguard's command limits; shguard does not run there
+skills/rex/              drives the Rex terminal app, which runs only on the Mac
