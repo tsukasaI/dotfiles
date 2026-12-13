@@ -1,6 +1,6 @@
 ---
 name: git-sandbox
-description: How git and gh behave inside this Mac's Claude Code Bash sandbox and shguard. Load before running git or gh commands that create branches, commit, push, pull, open or merge PRs, file issues, or call gh api; and when a git or gh command fails with "Operation not permitted", an SSH or keychain error, or a shguard deny.
+description: How git and gh behave inside this Mac's Claude Code Bash sandbox and shguard. Load before running git or gh commands that create branches, commit, push, pull, open or merge PRs, file issues, or call gh api; and when a git or gh command fails with "Operation not permitted", an SSH or keychain error, or a shguard deny. Also before running rex, and when a rex command is refused.
 ---
 
 # git / gh inside the Bash sandbox
@@ -43,14 +43,14 @@ Patterns that the sandbox or shguard denies by mechanism, not by policy:
 ## Excluded commands and what shguard allows
 
 `git push/fetch/pull/ls-remote`, `git remote prune`, `gh`,
-`go mod download`/`go mod tidy`/`go get`, and the read-only `rex` commands
-(`session rename`, `whoami`, `ls`, `capture`, and `ls`/`inspect` under
-`session`/`window`/`block`) run outside the Bash sandbox
-(`sandbox.excludedCommands` in `settings.json`): inside it, SSH remotes
-can't resolve `github.com`, `gh` can't read the keychain, and `rex` can't
-reach the Rex server socket. Run `rex` standalone, not piped, and narrow
-`capture` with `-b <block> --trim`; `rex --help` and `rex version` are
-refused.
+`go mod download`/`go mod tidy`/`go get`, and the rex reads plus
+`rex session rename` (`whoami`, `ls`/`list`, `capture`, `ls`/`list`/`inspect`
+under `session`/`window`/`block`, `block types`) run outside the Bash
+sandbox (`sandbox.excludedCommands` in `settings.json`): inside it, SSH
+remotes can't resolve `github.com`, `gh` can't read the keychain, and `rex`
+can't reach the Rex server socket. Run each `rex` command standalone.
+`capture` returns the block's whole scrollback, so pick the block with `-b`;
+`rex --help` and `rex version` are refused.
 
 - shguard allows everyday git/gh writes (commit, rebase, `reset --soft`,
   switch, stash, fetch/pull, push to a named remote,
