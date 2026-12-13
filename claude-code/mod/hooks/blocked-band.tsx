@@ -17,8 +17,9 @@ const SHGUARD_DENY =
 const FIND = /^\s*find(?:\s|$)/
 
 const NOTE =
-  'dotfiles-mod: do not route around the block; use a file tool, or stop and give the command ' +
-  'verbatim in a fenced bash block for /copy.'
+  'dotfiles-mod: do not route around the block; use a file tool, or stop and hand the command ' +
+  'over verbatim as the hand-off rule says: a fenced bash block for /copy, starting with `! ` ' +
+  'when it runs in this session.'
 
 const FIND_NOTE =
   'dotfiles-mod: shguard refuses find because it cannot check its options, not because this ' +

@@ -9,7 +9,8 @@
 - Commit message format: load `commit-format` before writing one.
 - Code comments, in every repo and file type: write none by default. Before adding or rewriting one, read `~/.claude/coding-guidelines/comments.md` unless it is already in context; it decides which comments are allowed and where the rest belongs.
 - Editor: nvim
-- When a guard blocks a command, never retry with an equivalent command (`unlink` for `rm`, piping around a block, etc.); repeat it verbatim in a fenced bash block so I can copy it, and stop. A dedicated file tool that does the job is fine to use.
+- When a guard blocks a command, never retry with an equivalent command (`unlink` for `rm`, piping around a block, etc.); hand it to me verbatim in the format below, and stop. A dedicated file tool that does the job is fine to use.
+- Hand me every command I should run in a fenced bash block, one command per block, blocks in run order. Join steps that need no check in between with `&&` on one line. Say where to run it on the line before the block, and the expected result on the line after.
 - Before setup work that ends in a guarded action (editing gitleaks config or lockfiles, destructive git ops), check the protection first. Don't discover it after installing/initializing.
 - When the change spans multiple files/subsystems or involves an architectural decision, present a plan and wait for my approval; single-file fixes don't need one. If the approach breaks down mid-task, stop and re-plan.
 - A pitfall found mid-task is never recorded silently anywhere. Propose it on the spot as a rules change: repo-specific → `<repo>/.claude/rules/`, cross-repo → `dotfiles/claude-code/rules/` (not this file).

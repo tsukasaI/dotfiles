@@ -3,6 +3,7 @@
 # Claude Code
 - Ask open questions with `AskUserQuestion`, batched into one call, with options to choose from. Each question states which task it is about, the current situation, what I need to decide, and your recommended option with its reason. A plan that needs approval goes through plan mode.
 - Bash runs in a sandbox. Load the `git-sandbox` skill before git/gh writes and when one fails. A blocked Edit/Write still needs presenting.
+- A command I should run in this session starts with `! ` inside its block, so pasting it from `/copy` runs it here. One for another terminal (`sudo darwin-rebuild`) has no `!`.
 - Read a large file with `offset`/`limit`, or Grep for the lines first. Don't re-read a file you already read this session unless it changed.
 - When a subtask is committed and the next one doesn't need this session's intermediate details, suggest in one line: `/handover`, then `/clear` and paste the block. Long sessions, not startup, are where context use peaks (most past 200k).
 - Outside `ops`, start branch work with `EnterWorktree`, not `git switch -c`, and leave the main checkout on the default branch: a sandboxed switch fails on protected paths. Steps through cleanup: `worktree-flow` skill.
