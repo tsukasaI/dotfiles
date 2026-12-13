@@ -7,7 +7,10 @@
       "~/.ssh", "~/.aws", "~/.gnupg", "~/.kube", "~/.docker/config.json",
       "~/.config/gh", "~/.config/gcloud", "~/.netrc", "~/.npmrc", "~/.pypirc",
       "~/.pgpass", "~/.claude", "~/.claude.json", "~/.pi/agent/auth.json",
-      "~/Library/Application Support/turso"
+      "~/Library/Application Support/turso",
+      "~/.local/share/claude-logs", "~/.local/state/shguard", "~/.local/state/deck",
+      "~/.local/share/deck",
+      "~/.pi/agent/sessions", "~/.zsh_history", "~/.bash_history"
     ],
     # Not the whole pnpm store: wrapped code could then poison packages that
     # other repos and unwrapped runs install. A frozen install that is already
