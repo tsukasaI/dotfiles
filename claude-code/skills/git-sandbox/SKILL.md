@@ -42,10 +42,15 @@ Patterns that the sandbox or shguard denies by mechanism, not by policy:
 
 ## Excluded commands and what shguard allows
 
-`git push/fetch/pull/ls-remote`, `git remote prune`, `gh`, and
-`go mod download`/`go mod tidy`/`go get` run outside the Bash sandbox
+`git push/fetch/pull/ls-remote`, `git remote prune`, `gh`,
+`go mod download`/`go mod tidy`/`go get`, and the read-only `rex` commands
+(`session rename`, `whoami`, `ls`, `capture`, and `ls`/`inspect` under
+`session`/`window`/`block`) run outside the Bash sandbox
 (`sandbox.excludedCommands` in `settings.json`): inside it, SSH remotes
-can't resolve `github.com` and `gh` can't read the keychain.
+can't resolve `github.com`, `gh` can't read the keychain, and `rex` can't
+reach the Rex server socket. Run `rex` standalone, not piped, and narrow
+`capture` with `-b <block> --trim`; `rex --help` and `rex version` are
+refused.
 
 - shguard allows everyday git/gh writes (commit, rebase, `reset --soft`,
   switch, stash, fetch/pull, push to a named remote,
