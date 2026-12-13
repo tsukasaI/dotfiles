@@ -70,7 +70,7 @@
 
 - sandbox 内のスクリプトが `security` を呼べば Keychain を読める（`.claude/rules/sandbox-and-shguard.md`）
 - cwd 外の `*secret*` という名前のファイルが sandbox 内の Bash から読める（deltas #26 の 2026-12-09 追記）
-- `prepush-sandbox` の `denyRead` はホーム配下の固定パスだけで、`**/.env*` のような glob を持たない。pre-push で動くコードは cwd 内の `.env` などを読める（`nix-darwin/prepush-sandbox/srt-settings.jq`）
+- `prepush-sandbox` の `denyRead` はホーム配下の固定パスだけで、`**/.env*` のような glob を持たない。pre-push で動くコードは、この一覧にないパス（cwd 内外の `.env` など）を読める（`nix-darwin/prepush-sandbox/srt-settings.jq`）
 - open の issue（#169、#133、#132）は既存 issue として扱い、再報告しない
 
 ### 記録と実態がずれているもの
