@@ -453,6 +453,24 @@ case_ "strict: timeout git reset --hard" 'timeout 1 git reset --hard'          d
 case_ "strict: nohup"                    'nohup x'                             deny "strict_heads: wrapper"
 case_ "strict line: one strict word"     'unlink x && sudo whoami'             deny "one strict command turns relaxation off for the line"
 
+case_ "rex session rename"               'rex session rename foo'              allow
+case_ "rex session rename with target"   'rex session rename 01abc foo'        allow
+case_ "rex capture -b --trim"            'rex capture -b 50 --trim'            allow
+case_ "rex whoami --json"                'rex whoami --json'                   allow
+case_ "rex ls --short"                   'rex ls --short'                      allow
+case_ "rex skill status"                 'rex skill status'                    allow
+case_ "rex -S before subcommand"         'rex -S h session rename x'           deny "strict_heads: global --server"
+case_ "rex rename -S"                    'rex session rename -S h x'           deny "strict_heads: global --server"
+case_ "rex rename --server="             'rex session rename --server=h x'     deny "strict_heads: global --server"
+case_ "rex rename three operands"        'rex session rename a b c'            deny "positionals is a maximum of two"
+case_ "rex capture -S"                   'rex capture -S h'                    deny "strict_heads: global --server"
+case_ "rex run"                          'rex run -- ls'                       deny "strict_heads: runs code outside the sandbox"
+case_ "rex open"                         'rex open x'                          deny "strict_heads"
+case_ "rex do"                           'rex do x'                            deny "strict_heads: runs Lua"
+case_ "rex line: one strict word"        'rex session rename x && unlink y'    deny "one strict command turns relaxation off for the line"
+case_ "rex by absolute path"             '/opt/homebrew/bin/rex open x'        deny "strict_heads match the basename"
+case_ "rex --autostart="                 'rex --autostart=false ls'            deny "strict_heads: global option"
+
 # pi has no OS sandbox and sends dangerouslyDisableSandbox, so nothing is relaxed.
 pi_case() {
   local desc=$1 command_str=$2 expected=$3

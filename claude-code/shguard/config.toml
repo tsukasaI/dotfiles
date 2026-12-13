@@ -850,11 +850,232 @@ order = "permute"
 dashdash = "ends"
 positionals = ["path"]
 opt = [{ long = "redact" }]
+
+# rex runs unsandboxed (excludedCommands). Not the global -S/--server or
+# -C/--client: they point it at another server or client. Not run, do, send,
+# open or the layout commands: each makes the server act outside the sandbox.
+[[row]]
+key = ["rex"]
+source = "https://www.superlogical.com/rex/docs"
+order = "strict"
+dashdash = "ends"
+positionals = []
+
+[[row]]
+key = ["rex", "whoami"]
+source = "https://www.superlogical.com/rex/docs"
+order = "permute"
+dashdash = "ends"
+positionals = []
+opt = [{ long = "json" }]
+
+[[row]]
+key = ["rex", "ls"]
+source = "https://www.superlogical.com/rex/docs"
+order = "permute"
+dashdash = "ends"
+positionals = []
+opt = [{ long = "json" }, { short = "q", long = "quiet" }, { long = "short" }]
+
+[[row]]
+key = ["rex", "list"]
+source = "https://www.superlogical.com/rex/docs"
+order = "permute"
+dashdash = "ends"
+positionals = []
+opt = [{ long = "json" }, { short = "q", long = "quiet" }, { long = "short" }]
+
+[[row]]
+key = ["rex", "capture"]
+source = "https://www.superlogical.com/rex/docs"
+order = "permute"
+dashdash = "ends"
+positionals = []
+opt = [
+  { short = "b", long = "block", value = { takes = "inert" } },
+  { short = "s", long = "session", value = { takes = "inert" } },
+  { short = "w", long = "window", value = { takes = "inert" } },
+  { long = "format", value = { takes = "inert" } },
+  { long = "trim" },
+  { long = "unwrap" },
+]
+
+[[row]]
+key = ["rex", "session"]
+source = "https://www.superlogical.com/rex/docs"
+order = "strict"
+dashdash = "ends"
+positionals = []
+
+[[row]]
+key = ["rex", "session", "rename"]
+source = "https://www.superlogical.com/rex/docs"
+order = "permute"
+dashdash = "ends"
+positionals = ["inert", "inert"]
+
+[[row]]
+key = ["rex", "session", "ls"]
+source = "https://www.superlogical.com/rex/docs"
+order = "permute"
+dashdash = "ends"
+positionals = []
+opt = [{ long = "json" }, { short = "q", long = "quiet" }, { long = "short" }]
+
+[[row]]
+key = ["rex", "session", "list"]
+source = "https://www.superlogical.com/rex/docs"
+order = "permute"
+dashdash = "ends"
+positionals = []
+opt = [{ long = "json" }, { short = "q", long = "quiet" }, { long = "short" }]
+
+[[row]]
+key = ["rex", "session", "inspect"]
+source = "https://www.superlogical.com/rex/docs"
+order = "permute"
+dashdash = "ends"
+positionals = ["inert"]
+opt = [{ long = "json" }]
+
+[[row]]
+key = ["rex", "window"]
+source = "https://www.superlogical.com/rex/docs"
+order = "strict"
+dashdash = "ends"
+positionals = []
+
+[[row]]
+key = ["rex", "window", "ls"]
+source = "https://www.superlogical.com/rex/docs"
+order = "permute"
+dashdash = "ends"
+positionals = []
+opt = [
+  { short = "s", long = "session", value = { takes = "inert" } },
+  { short = "A", long = "all" },
+  { long = "json" },
+  { short = "q", long = "quiet" },
+  { long = "short" },
+]
+
+[[row]]
+key = ["rex", "window", "list"]
+source = "https://www.superlogical.com/rex/docs"
+order = "permute"
+dashdash = "ends"
+positionals = []
+opt = [
+  { short = "s", long = "session", value = { takes = "inert" } },
+  { short = "A", long = "all" },
+  { long = "json" },
+  { short = "q", long = "quiet" },
+  { long = "short" },
+]
+
+[[row]]
+key = ["rex", "window", "inspect"]
+source = "https://www.superlogical.com/rex/docs"
+order = "permute"
+dashdash = "ends"
+positionals = ["inert"]
+opt = [
+  { short = "s", long = "session", value = { takes = "inert" } },
+  { long = "json" },
+]
+
+[[row]]
+key = ["rex", "block"]
+source = "https://www.superlogical.com/rex/docs"
+order = "strict"
+dashdash = "ends"
+positionals = []
+
+[[row]]
+key = ["rex", "block", "ls"]
+source = "https://www.superlogical.com/rex/docs"
+order = "permute"
+dashdash = "ends"
+positionals = []
+opt = [
+  { short = "s", long = "session", value = { takes = "inert" } },
+  { short = "w", long = "window", value = { takes = "inert" } },
+  { short = "A", long = "all" },
+  { long = "json" },
+  { short = "q", long = "quiet" },
+  { long = "short" },
+]
+
+[[row]]
+key = ["rex", "block", "list"]
+source = "https://www.superlogical.com/rex/docs"
+order = "permute"
+dashdash = "ends"
+positionals = []
+opt = [
+  { short = "s", long = "session", value = { takes = "inert" } },
+  { short = "w", long = "window", value = { takes = "inert" } },
+  { short = "A", long = "all" },
+  { long = "json" },
+  { short = "q", long = "quiet" },
+  { long = "short" },
+]
+
+[[row]]
+key = ["rex", "block", "inspect"]
+source = "https://www.superlogical.com/rex/docs"
+order = "permute"
+dashdash = "ends"
+positionals = ["inert"]
+opt = [
+  { short = "s", long = "session", value = { takes = "inert" } },
+  { short = "w", long = "window", value = { takes = "inert" } },
+  { long = "json" },
+]
+
+[[row]]
+key = ["rex", "block", "types"]
+source = "https://www.superlogical.com/rex/docs"
+order = "permute"
+dashdash = "ends"
+positionals = []
+opt = [{ long = "json" }]
+
+[[row]]
+key = ["rex", "skill"]
+source = "https://www.superlogical.com/rex/docs"
+order = "strict"
+dashdash = "ends"
+positionals = []
+
+[[row]]
+key = ["rex", "skill", "status"]
+source = "https://www.superlogical.com/rex/docs"
+order = "strict"
+dashdash = "ends"
+positionals = []
+
+[[row]]
+key = ["rex", "__internal"]
+source = "https://www.superlogical.com/rex/docs"
+order = "strict"
+dashdash = "ends"
+positionals = []
+
+[[row]]
+key = ["rex", "__internal", "skill"]
+source = "https://www.superlogical.com/rex/docs"
+order = "strict"
+dashdash = "ends"
+positionals = []
+
 # A command no row covers is allowed inside the sandbox; these heads are not.
 # Each reaches outside it: go mod/get and gh run unsandboxed (excludedCommands);
 # security reads the Keychain; nix and gpg reach daemons through allowed
 # sockets; launchctl, defaults, pbpaste/pbcopy, diskutil and the other macOS
 # admin tools talk to system daemons; crontab installs a job that runs later.
+# rex reaches the Rex server, which runs commands outside the sandbox, so only
+# its rows above are allowed.
 # pi (prefix: pi-factory) spends the factory API key and turso is user-run only.
 # mv, ln and rsync stay strict: renaming a protected ancestor (.git, .claude)
 # away and back defeats the path-literal Edit guard.
@@ -868,7 +1089,7 @@ strict_heads = [
   "git", "gh", "go", "security", "nix", "darwin-rebuild", "gpg", "launchctl",
   "defaults", "pbpaste", "pbcopy", "crontab", "diskutil", "hdiutil", "tmutil",
   "networksetup", "scutil", "pmset", "softwareupdate", "systemsetup", "dscl",
-  "osascript", "open", "mdutil", "pi", "turso", "mv", "ln", "rsync",
+  "osascript", "open", "mdutil", "pi", "turso", "mv", "ln", "rsync", "rex",
   "sudo", "doas", "xargs", "timeout", "nohup", "nice",
 ]
 # Not a cargo-deny-only head: the built-in cargo row would still refuse
