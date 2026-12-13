@@ -9,6 +9,7 @@
       "~/.pgpass", "~/.claude", "~/.claude.json", "~/.pi/agent/auth.json",
       "~/Library/Application Support/turso",
       "~/.local/share/claude-logs", "~/.local/state/shguard", "~/.local/state/deck",
+      "~/.local/share/deck",
       "~/.pi/agent/sessions", "~/.zsh_history", "~/.bash_history"
     ],
     # Not the whole pnpm store: wrapped code could then poison packages that
