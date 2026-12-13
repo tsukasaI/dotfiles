@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import { existsSync } from "node:fs";
-import shguard, { SHGUARD_HOOK, checkCommand, parseVerdict } from "../extensions/shguard.ts";
+import { existsSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import shguard, { SHGUARD_HOOK, type AskRule, checkCommand, loadBashAsk, parseVerdict } from "../extensions/shguard.ts";
 
 const answer = (permissionDecision?: string, permissionDecisionReason?: string) =>
 	JSON.stringify({ hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision, permissionDecisionReason } });
@@ -53,6 +55,55 @@ describe("checkCommand", () => {
 	test("a nonzero exit with an answer uses the answer", async () => {
 		const v = await checkCommand("rm -rf x", "/work/repo", async () => ({ stdout: answer("deny", "rm"), error: new Error("exit 2") }));
 		expect(v).toEqual({ allow: false, reason: "shguard: deny (rm)" });
+	});
+});
+
+describe("permissions.ask rules", () => {
+	const settings = (ask: unknown) => {
+		const dir = mkdtempSync(join(tmpdir(), "pi-shguard-"));
+		const path = join(dir, "settings.json");
+		writeFileSync(path, JSON.stringify({ permissions: { ask } }));
+		return path;
+	};
+	const rules = loadBashAsk(settings(["Edit(~/x/**)", "Bash(rex run:*)", "Bash(rex window new:*)", "Bash(rex send:*)"]));
+	const check = async (cmd: string, askRules: AskRule[] | Error = rules) => {
+		let ran = false;
+		const v = await checkCommand(cmd, "/work/repo", async () => ((ran = true), { stdout: answer("allow") }), askRules);
+		return { v, ran };
+	};
+
+	test.each([
+		"rex run -- ls",
+		"/opt/homebrew/bin/rex run -- ls",
+		"true && rex run -- x",
+		'rex "run" -- x',
+		"rex r''un -- x",
+		"rex window  new X",
+		"rex send -b x y",
+	])("blocks %s without calling shguard", async (cmd) => {
+		const { v, ran } = await check(cmd);
+		expect(v.allow).toBe(false);
+		expect(v.allow === false && v.reason).toContain("permissions.ask");
+		expect(ran).toBe(false);
+	});
+	test.each(["rex ls", "rex capture -b x", "rex window ls", "echo rex running", "rexx run", "git status"])("passes %s to shguard", async (cmd) => {
+		expect(await check(cmd)).toEqual({ v: { allow: true }, ran: true });
+	});
+	test("a settings file that fails to load blocks only rex commands", async () => {
+		const err = new Error("boom");
+		const blocked = await check("rex ls", err);
+		expect(blocked.ran).toBe(false);
+		expect(blocked.v.allow === false && blocked.v.reason).toContain("boom");
+		expect(await check("git status", err)).toEqual({ v: { allow: true }, ran: true });
+	});
+	test("a settings file without permissions.ask is an error", () => {
+		expect(() => loadBashAsk(settings(undefined))).toThrow();
+	});
+	test("the real settings.json blocks rex run and leaves rex ls", () => {
+		const real = loadBashAsk();
+		const norm = (c: string) => c.replace(/['"\\]/g, "");
+		expect(real.some((r) => r.re.test(norm("rex run -- ls")))).toBe(true);
+		expect(real.some((r) => r.re.test(norm("rex ls")))).toBe(false);
 	});
 });
 
