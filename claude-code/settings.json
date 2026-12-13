@@ -228,7 +228,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "/bin/sh -c 'rex __internal session-start --agent claude 2>/dev/null || true'",
+            "command": "/bin/sh -c '[ -n \"$REX_BLOCK\" ] || exit 0; rex __internal session-start --agent claude 2>/dev/null | head -c 4096; exit 0'",
             "timeout": 5
           }
         ]
