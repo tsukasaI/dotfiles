@@ -6,9 +6,9 @@
 
 ## 1. 守るもの
 
-- 資格情報: SSH 鍵、GPG 秘密鍵、gh のトークン、Keychain の項目（pi 用 API キーを含む）、Turso トークン、クラウド系の認証ファイル、`~/.pi/agent/auth.json`（`claude-code/settings.json` の `permissions.deny`、`.claude/rules/pi.md`）
+- 資格情報: SSH 鍵、GPG 秘密鍵、gh のトークン、Keychain の項目（pi 用 API キーを含む）、Turso トークン、クラウド系の認証ファイル、`~/.pi/agent/auth.json`、deck の OAuth トークン（`claude-code/settings.json` の `permissions.deny`、`.claude/rules/pi.md`）
 - 稼働中の設定の完全性: ガード本体（store コピーと repo 側の元ファイル）、`settings.json`、zsh、git 設定とフック、root で評価される `nix-darwin/`（`CLAUDE.md` の Pitfalls、`docs/shguard-migration-deltas.md` #26）
-- セッション記録 `logs.db` と、その中に混ざる秘密（`claude-code/hooks/README.md`、#4、#68、#111）
+- セッション記録 `logs.db`、pi の生セッション（`~/.pi/agent/sessions/`）、shguard の決定ログ（`~/.local/state/shguard/`）と、その中に混ざる秘密（`claude-code/hooks/README.md`、#4、#68、#94、#111）
 - 作業中のリポジトリの成果物: 未コミットの変更、履歴、GitHub の main（deltas #28、`docs/harness-evaluation.md` 11 節）
 - 公開リポジトリとしての内容: 秘密と個人情報を載せない（#24、harness-evaluation 5 節）
 - pi の課金の分離（#100）
@@ -70,6 +70,7 @@
 
 - sandbox 内のスクリプトが `security` を呼べば Keychain を読める（`.claude/rules/sandbox-and-shguard.md`）
 - cwd 外の `*secret*` という名前のファイルが sandbox 内の Bash から読める（deltas #26 の 2026-12-09 追記）
+- `prepush-sandbox` の `denyRead` はホーム配下の固定パスだけで、`**/.env*` のような glob を持たない。pre-push で動くコードは cwd 内の `.env` などを読める（`nix-darwin/prepush-sandbox/srt-settings.jq`）
 - open の issue（#169、#133、#132）は既存 issue として扱い、再報告しない
 
 ### 記録と実態がずれているもの
