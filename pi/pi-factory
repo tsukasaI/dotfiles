@@ -62,27 +62,40 @@ else
   mode=host
 fi
 
-# Not just "env wins": Pi prefers a stored auth.json credential over
-# ANTHROPIC_API_KEY, so a stray /login would silently move billing off the
-# factory key. Not a bare existence check: Pi recreates an empty {} on every
-# start. Unparseable counts as non-empty. `:-` treats an empty
-# PI_CODING_AGENT_DIR as unset, the rule pi/lib/agent-dir.ts follows.
-auth_json="${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}/auth.json"
-if [[ -e "$auth_json" ]] && ! jq -e 'type == "object" and length == 0' "$auth_json" >/dev/null 2>&1; then
-  die "$auth_json holds a stored credential; remove it (/logout) so the factory key is used"
+readonly KEYCHAIN_SERVICE="claude-factory"
+readonly SECURITY=/usr/bin/security
+
+# On the host the key never enters pi's env: auth.json holds a !command that
+# pi runs through a shell at startup and keeps in memory, hence the $USER check.
+# Pi prefers a stored auth.json credential over ANTHROPIC_API_KEY, so a stray
+# /login would silently move billing off the factory key: only that one form,
+# the {} Pi recreates on every start, or no file passes, and unparseable counts
+# as a credential. `:-` treats an empty PI_CODING_AGENT_DIR as unset, the rule
+# pi/lib/agent-dir.ts follows.
+[[ "$USER" =~ ^[A-Za-z0-9._-]+$ ]] || die "unexpected \$USER; it goes into a shell command in auth.json"
+agent_dir="${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}"
+auth_json="$agent_dir/auth.json"
+expected="$(jq -cn --arg k "!$SECURITY find-generic-password -a $USER -s $KEYCHAIN_SERVICE -w" \
+  '{anthropic: {type: "api_key", key: $k}}')"
+auth_is_factory=false
+if [[ -e "$auth_json" ]]; then
+  if jq -e --argjson e "$expected" '. == $e' "$auth_json" >/dev/null 2>&1; then
+    auth_is_factory=true
+  elif ! jq -e 'type == "object" and length == 0' "$auth_json" >/dev/null 2>&1; then
+    die "$auth_json holds a stored credential; remove it (/logout) so the factory key is used"
+  fi
 fi
 
-readonly KEYCHAIN_SERVICE="claude-factory"
-key="$(security find-generic-password -a "$USER" -s "$KEYCHAIN_SERVICE" -w 2>/dev/null)" \
-  || die "no Keychain item for service $KEYCHAIN_SERVICE (account $USER)"
-[[ -n "$key" ]] || die "Keychain item $KEYCHAIN_SERVICE is empty"
-
-unset ANTHROPIC_AUTH_TOKEN ANTHROPIC_OAUTH_TOKEN CLAUDE_CODE_OAUTH_TOKEN
-export ANTHROPIC_API_KEY="$key"
-unset key
+unset ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN ANTHROPIC_OAUTH_TOKEN CLAUDE_CODE_OAUTH_TOKEN
 export PI_TELEMETRY=0 PI_SKIP_VERSION_CHECK=1
 
 if [[ "$mode" == container ]]; then
+  # Not the auth.json !command: the container cannot reach the Keychain.
+  key="$("$SECURITY" find-generic-password -a "$USER" -s "$KEYCHAIN_SERVICE" -w 2>/dev/null)" \
+    || die "no Keychain item for service $KEYCHAIN_SERVICE (account $USER)"
+  [[ -n "$key" ]] || die "Keychain item $KEYCHAIN_SERVICE is empty"
+  export ANTHROPIC_API_KEY="$key"
+  unset key
   model_args=(--model "$DEFAULT_MODEL")
   for arg in "$@"; do
     [[ "$arg" == --model || "$arg" == --model=* ]] && model_args=()
@@ -96,6 +109,18 @@ if [[ "$mode" == container ]]; then
     -v "$workspace:/workspace" \
     -v pi-agent-home:/root/.pi/agent \
     "$IMAGE:$version" ${model_args[@]+"${model_args[@]}"} "$@"
+fi
+
+# Not -w: reading the key here would put it back into this process.
+"$SECURITY" find-generic-password -a "$USER" -s "$KEYCHAIN_SERVICE" >/dev/null 2>&1 \
+  || die "no Keychain item for service $KEYCHAIN_SERVICE (account $USER)"
+if [[ "$auth_is_factory" == false ]]; then
+  mkdir -p "$agent_dir"
+  # Not a redirect into auth.json: that is 0644 under the default umask and
+  # leaves a half-written file if interrupted. mktemp makes it 0600.
+  tmp="$(mktemp "$agent_dir/auth.json.XXXXXX")"
+  printf '%s\n' "$expected" >"$tmp"
+  mv -f "$tmp" "$auth_json"
 fi
 
 command -v pi >/dev/null || die "pi not found (run darwin-rebuild switch)"

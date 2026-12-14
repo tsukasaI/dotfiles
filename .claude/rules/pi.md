@@ -7,8 +7,14 @@ paths:
 
 Pi coding agent on API-key billing, kept off Claude Code's subscription.
 
-- `pi-factory` (→ `~/.local/bin`) reads the key from Keychain service
-  `claude-factory` and exports it to that process only.
+- `pi-factory` (→ `~/.local/bin`) keeps the key from Keychain service
+  `claude-factory` out of pi's env on the host: it writes
+  `~/.pi/agent/auth.json` with a `!/usr/bin/security …` key command, which
+  pi runs through a shell at startup and keeps in memory (checked in
+  1.9.0; pi leaves the file as written). It starts only when `auth.json` is
+  absent, `{}`, or exactly that form, so a stray `/login` cannot move
+  billing. Plain `pi` uses the same key. `--container` still reads the key
+  and passes it in the env, since the container cannot reach the Keychain.
 - `--build` builds `pi-sandbox:<host pi --version>` from `Dockerfile.pi`
   (the host's nixpkgs Pi is the only version source).
 - `--container` runs that tag under apple/container (Homebrew `container`),
@@ -75,7 +81,7 @@ Pi coding agent on API-key billing, kept off Claude Code's subscription.
   `claude-code/settings.json` (plus `~/.pi/agent/auth.json`) and write/edit
   by the `Edit(...)` deny and ask rules there (ask blocks, since pi cannot
   prompt; plus `settings.json`, `settings.local.json` and `hooks/` in any
-  `.claude/`) and the store copy of `block-config-edit.sh`, and also protects pi's own
+  `.claude/`, and pi's `auth.json`, whose `!command` would run unguarded) and the store copy of `block-config-edit.sh`, and also protects pi's own
   guards and the files that run unsandboxed (`file-guard.ts`, `shguard.ts`,
   `style-guards.ts`, `settings.json`, `pi-factory`, `Dockerfile.pi`, `.pi`
   extension dirs), so changing those is a manual edit, as on the Claude
