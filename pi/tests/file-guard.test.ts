@@ -86,20 +86,24 @@ describe("edit rules", () => {
 		expect(matchesAny("/Users/me/dotfiles/README.md", real)).toBe(false);
 		expect(matchesAny("/w/settings.json", real)).toBe(false);
 	});
-	test("pi's auth.json is blocked, by default and where PI_CODING_AGENT_DIR puts it", async () => {
+	test("the whole agent dir is blocked, by default and where PI_CODING_AGENT_DIR puts it", async () => {
 		const prev = process.env.PI_CODING_AGENT_DIR;
 		process.env.PI_CODING_AGENT_DIR = "/x/agent";
 		try {
 			const edit = loadEditBlock(CLAUDE_SETTINGS, HOME);
-			expect(matchesAny("/x/agent/auth.json", edit)).toBe(true);
-			expect(matchesAny("/x/agent/usage/2026-12.jsonl", edit)).toBe(false);
+			for (const p of ["/x/agent", "/x/agent/auth.json", "/x/agent/models.json", "/x/agent/mcp.json", "/x/agent/trust.json", "/x/agent/new.txt", "/x/agent/usage/2026-12.jsonl"])
+				expect(matchesAny(p, edit)).toBe(true);
+			expect(matchesAny("/x/agent2/models.json", edit)).toBe(false);
+			expect(matchesAny("/x/models.json", edit)).toBe(false);
 			const allow = async () => ({ code: 0, stderr: "" });
-			expect((await checkWrite("/x/agent/auth.json", allow, "/r/pi", edit))?.block).toBe(true);
+			expect((await checkWrite("/x/agent/models.json", allow, "/r/pi", edit))?.block).toBe(true);
 		} finally {
 			if (prev === undefined) delete process.env.PI_CODING_AGENT_DIR;
 			else process.env.PI_CODING_AGENT_DIR = prev;
 		}
-		expect(matchesAny("/Users/me/.pi/agent/auth.json", loadEditBlock(CLAUDE_SETTINGS, HOME))).toBe(true);
+		const byDefault = loadEditBlock(CLAUDE_SETTINGS, HOME);
+		expect(matchesAny("/Users/me/.pi/agent/auth.json", byDefault)).toBe(true);
+		expect(matchesAny("/Users/me/.pi/agent/models.json", byDefault)).toBe(true);
 	});
 	test("a ~/ PI_CODING_AGENT_DIR still puts auth.json under home", () => {
 		const prev = process.env.PI_CODING_AGENT_DIR;
@@ -246,6 +250,8 @@ describe("filesystem", () => {
 		try {
 			const edit = loadEditBlock(CLAUDE_SETTINGS, HOME);
 			expect((await checkWrite(join(real, "auth.json"), allow, join(dir, "pi"), edit))?.block).toBe(true);
+			expect((await checkWrite(join(real, "models.json"), allow, join(dir, "pi"), edit))?.block).toBe(true);
+			expect((await checkWrite(join(real, "new", "x.txt"), allow, join(dir, "pi"), edit))?.block).toBe(true);
 			expect((await checkWrite(join(real, "settings.json"), allow, join(dir, "pi"), []))?.block).toBe(true);
 			expect((await checkWrite(join(real, "extensions", "x.ts"), allow, join(dir, "pi"), []))?.block).toBe(true);
 			expect(matchesAny(join(real, "auth.json"), loadReadDeny(CLAUDE_SETTINGS, HOME))).toBe(true);

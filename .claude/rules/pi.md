@@ -15,10 +15,16 @@ Pi coding agent on API-key billing, kept off Claude Code's subscription.
   timeout, locked Keychain, empty item) is cached, so that session has no
   key until pi restarts. It starts only when `auth.json` is absent, `{}`, or
   exactly that form, so a stored `/login` credential cannot move billing at
-  start; one made mid-session does for that session. Host mode refuses
-  `--agent-dir`, `--api-key` and `--provider` (before `--`) and exports
-  `PI_CODING_AGENT_DIR` as an absolute path with `~` expanded as pi does;
-  file-guard also matches the agent dir's resolved path. Plain `pi` uses the
+  start; one made mid-session does for that session. Host mode also refuses
+  to start unless the agent dir's `models.json` is absent or `{}` (any
+  provider's `apiKey` can be a `!command`; checked at start only, like
+  `auth.json`, since pi reloads it on `/reload`), refuses `--agent-dir`,
+  `--api-key` and `--provider` (before `--`), unsets the env vars that move
+  billing or the endpoint (`ANTHROPIC_BASE_URL`, `ANTHROPIC_CUSTOM_HEADERS`,
+  the profile and federation ones, `PI_PACKAGE_DIR`,
+  `PI_SELF_UPDATE_COMMAND`), and exports `PI_CODING_AGENT_DIR` as an
+  absolute path with `~` expanded as pi does; file-guard also matches the
+  agent dir's resolved path. Plain `pi` uses the
   same key. `--container` still reads the key
   and passes it in the env, since the container cannot reach the Keychain.
 - `--build` builds `pi-sandbox:<host pi --version>` from `Dockerfile.pi`
@@ -87,7 +93,10 @@ Pi coding agent on API-key billing, kept off Claude Code's subscription.
   `claude-code/settings.json` (plus `~/.pi/agent/auth.json`) and write/edit
   by the `Edit(...)` deny and ask rules there (ask blocks, since pi cannot
   prompt; plus `settings.json`, `settings.local.json` and `hooks/` in any
-  `.claude/`, and pi's `auth.json`, whose `!command` would run unguarded) and the store copy of `block-config-edit.sh`, and also protects pi's own
+  `.claude/`, and pi's whole agent dir, whose `auth.json`, `settings.json`,
+  `models.json`, `mcp.json`, `trust.json` and `extensions/` can run commands or move
+  billing; Claude Code denies `Edit(~/.pi/agent/**)` too, so edit
+  `pi/settings.json` here, not through its `~/.pi/agent/` link) and the store copy of `block-config-edit.sh`, and also protects pi's own
   guards and the files that run unsandboxed (`file-guard.ts`, `shguard.ts`,
   `style-guards.ts`, `settings.json`, `pi-factory`, `Dockerfile.pi`, `.pi`
   extension dirs), so changing those is a manual edit, as on the Claude
