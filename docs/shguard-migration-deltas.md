@@ -107,6 +107,14 @@ content, ANSI-C raw strings, etc. still reach the fallback path, they just
 land on `deny` instead of `ask` once there); those rows above stay real
 gaps, just no longer silent ones under `bypassPermissions`.
 
+The rex execution and layout rows (`run`, `split`, `new`, `send`, `send-key`,
+`wait`, `zoom`, `focus`, `window new`/`close`, `block close`) are not covered
+by that floor: shguard allows them and only `permissions.ask` in
+`settings.json` prompts. Under `bypassPermissions` the prompt depends on
+Claude Code honouring ask rules in that mode, which its docs say it does but
+this setup has not tested. Remove the rows or their
+`sandbox.excludedCommands` entries before switching.
+
 ## 1. Malformed-input fail-closed mode
 
 `block-dangerous.sh` hard-blocks (exit 2, no override) on malformed JSON,

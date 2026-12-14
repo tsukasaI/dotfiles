@@ -51,6 +51,11 @@ remotes can't resolve `github.com`, `gh` can't read the keychain, and `rex`
 can't reach the Rex server socket. Run each `rex` command standalone.
 `capture` returns the block's whole scrollback, so pick the block with `-b`;
 `rex --help` and `rex version` are refused.
+The execution and layout commands (`run`, `split`, `new`, `send`, `send-key`,
+`wait`, `zoom`, `focus`, `window new`/`close`, `block close`) are excluded
+too, but each call asks for approval, even in auto mode. `--env`,
+`--interactive` and the global options are refused. Never `send`/`send-key`
+to your own pane (`$REX_BLOCK`).
 
 - shguard allows everyday git/gh writes (commit, rebase, `reset --soft`,
   switch, stash, fetch/pull, push to a named remote,

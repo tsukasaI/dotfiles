@@ -851,9 +851,14 @@ dashdash = "ends"
 positionals = ["path"]
 opt = [{ long = "redact" }]
 
-# rex runs unsandboxed (excludedCommands). Not the global -S/--server or
-# -C/--client: they point it at another server or client. Not run, do, send,
-# open or the layout commands: each makes the server act outside the sandbox.
+# rex runs unsandboxed (excludedCommands). The read rows run freely. The
+# execution and layout rows (run, split, new, send, send-key, wait, zoom, focus,
+# window new/close, block close) are allowed here and gated per call by
+# permissions.ask in settings.json; window close and block close end processes,
+# so they sit behind that prompt, while kill has no row. --env is left out: Rex
+# saves the values with the terminal, and `--env NAME` copies this process's
+# environment. do, api, open, cp, forward, kill and the global -S/--server,
+# -C/--client and the like have no row.
 [[row]]
 key = ["rex"]
 source = "https://www.superlogical.com/rex/docs"
@@ -898,6 +903,131 @@ opt = [
   { long = "format", value = { takes = "inert" } },
   { long = "trim" },
   { long = "unwrap" },
+]
+
+[[row]]
+key = ["rex", "run"]
+source = "https://www.superlogical.com/rex/docs"
+order = "permute"
+dashdash = "ends"
+positionals = []
+rest = "inert"
+opt = [
+  { long = "split", value = { takes = "inert" } },
+  { long = "ratio", value = { takes = "inert" } },
+  { short = "b", long = "block", value = { takes = "inert" } },
+  { short = "s", long = "session", value = { takes = "inert" } },
+  { short = "w", long = "window", value = { takes = "inert" } },
+  { short = "c", long = "cwd", value = { takes = "inert" } },
+  { long = "keep-open" },
+  { long = "shell", value = { takes = "inert" } },
+  { long = "label", value = { takes = "inert" } },
+  { long = "focus", value = { optional = "inert" } },
+  { long = "json" },
+  { long = "wait" },
+]
+
+[[row]]
+key = ["rex", "split"]
+source = "https://www.superlogical.com/rex/docs"
+order = "permute"
+dashdash = "ends"
+positionals = []
+rest = "inert"
+opt = [
+  { long = "split", value = { takes = "inert" } },
+  { long = "ratio", value = { takes = "inert" } },
+  { short = "b", long = "block", value = { takes = "inert" } },
+  { short = "s", long = "session", value = { takes = "inert" } },
+  { short = "w", long = "window", value = { takes = "inert" } },
+  { short = "c", long = "cwd", value = { takes = "inert" } },
+  { long = "keep-open" },
+  { long = "shell", value = { takes = "inert" } },
+  { long = "label", value = { takes = "inert" } },
+  { long = "focus", value = { optional = "inert" } },
+  { long = "json" },
+  { long = "wait" },
+]
+
+[[row]]
+key = ["rex", "new"]
+source = "https://www.superlogical.com/rex/docs"
+order = "permute"
+dashdash = "ends"
+positionals = ["inert"]
+rest = "inert"
+opt = [
+  { short = "c", long = "cwd", value = { takes = "inert" } },
+  { long = "keep-open" },
+  { long = "shell", value = { takes = "inert" } },
+  { long = "window", value = { takes = "inert" } },
+  { long = "json" },
+]
+
+[[row]]
+key = ["rex", "send"]
+source = "https://www.superlogical.com/rex/docs"
+order = "permute"
+dashdash = "ends"
+positionals = ["inert"]
+opt = [
+  { short = "b", long = "block", value = { takes = "inert" } },
+  { short = "s", long = "session", value = { takes = "inert" } },
+  { short = "w", long = "window", value = { takes = "inert" } },
+  { long = "submit" },
+]
+
+[[row]]
+key = ["rex", "send-key"]
+source = "https://www.superlogical.com/rex/docs"
+order = "permute"
+dashdash = "ends"
+positionals = []
+rest = "inert"
+opt = [
+  { short = "b", long = "block", value = { takes = "inert" } },
+  { short = "s", long = "session", value = { takes = "inert" } },
+  { short = "w", long = "window", value = { takes = "inert" } },
+  { long = "action", value = { takes = "inert" } },
+]
+
+[[row]]
+key = ["rex", "wait"]
+source = "https://www.superlogical.com/rex/docs"
+order = "permute"
+dashdash = "ends"
+positionals = ["inert"]
+opt = [
+  { short = "s", long = "session", value = { takes = "inert" } },
+  { short = "w", long = "window", value = { takes = "inert" } },
+  { long = "for", value = { takes = "inert" } },
+  { long = "json" },
+]
+
+[[row]]
+key = ["rex", "zoom"]
+source = "https://www.superlogical.com/rex/docs"
+order = "permute"
+dashdash = "ends"
+positionals = ["inert"]
+opt = [
+  { short = "b", long = "block", value = { takes = "inert" } },
+  { short = "s", long = "session", value = { takes = "inert" } },
+  { short = "w", long = "window", value = { takes = "inert" } },
+  { long = "on" },
+  { long = "off" },
+]
+
+[[row]]
+key = ["rex", "focus"]
+source = "https://www.superlogical.com/rex/docs"
+order = "permute"
+dashdash = "ends"
+positionals = ["inert"]
+opt = [
+  { short = "s", long = "session", value = { takes = "inert" } },
+  { short = "w", long = "window", value = { takes = "inert" } },
+  { long = "wrap" },
 ]
 
 [[row]]
@@ -985,6 +1115,31 @@ opt = [
 ]
 
 [[row]]
+key = ["rex", "window", "new"]
+source = "https://www.superlogical.com/rex/docs"
+order = "permute"
+dashdash = "ends"
+positionals = ["inert"]
+rest = "inert"
+opt = [
+  { short = "s", long = "session", value = { takes = "inert" } },
+  { short = "c", long = "cwd", value = { takes = "inert" } },
+  { long = "keep-open" },
+  { long = "shell", value = { takes = "inert" } },
+  { long = "focus", value = { optional = "inert" } },
+  { long = "json" },
+]
+
+[[row]]
+key = ["rex", "window", "close"]
+source = "https://www.superlogical.com/rex/docs"
+order = "permute"
+dashdash = "ends"
+positionals = []
+rest = "inert"
+opt = [{ short = "s", long = "session", value = { takes = "inert" } }]
+
+[[row]]
 key = ["rex", "block"]
 source = "https://www.superlogical.com/rex/docs"
 order = "strict"
@@ -1034,6 +1189,18 @@ opt = [
 ]
 
 [[row]]
+key = ["rex", "block", "close"]
+source = "https://www.superlogical.com/rex/docs"
+order = "permute"
+dashdash = "ends"
+positionals = []
+rest = "inert"
+opt = [
+  { short = "s", long = "session", value = { takes = "inert" } },
+  { short = "w", long = "window", value = { takes = "inert" } },
+]
+
+[[row]]
 key = ["rex", "block", "types"]
 source = "https://www.superlogical.com/rex/docs"
 order = "permute"
@@ -1075,7 +1242,7 @@ positionals = []
 # sockets; launchctl, defaults, pbpaste/pbcopy, diskutil and the other macOS
 # admin tools talk to system daemons; crontab installs a job that runs later.
 # rex reaches the Rex server, which runs commands outside the sandbox, so only
-# its rows above are allowed.
+# its rows above are allowed; the execution rows are prompted by permissions.ask.
 # pi (prefix: pi-factory) spends the factory API key and turso is user-run only.
 # mv, ln and rsync stay strict: renaming a protected ancestor (.git, .claude)
 # away and back defeats the path-literal Edit guard.

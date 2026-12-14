@@ -24,6 +24,7 @@ pre-push:
       # flake.lock pins the shguard binary the suite replays through.
       glob:
         - "claude-code/shguard/**"
+        - "claude-code/settings.json"
         - "tests/shguard-parity-check.sh"
         - "nix-darwin/flake.lock"
         - "nix-darwin/shguard.nix"
@@ -46,6 +47,7 @@ pre-push:
       # Not only pi/**: pi extensions and tests load these files from claude-code.
       glob:
         - "pi/**"
+        - "claude-code/settings.json"
         - "claude-code/hooks/slop-guard.ts"
         - "claude-code/hooks/block-config-edit.sh"
         - "claude-code/mod/hooks/shell-canon.ts"

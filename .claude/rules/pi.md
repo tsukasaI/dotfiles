@@ -88,7 +88,13 @@ Pi coding agent on API-key billing, kept off Claude Code's subscription.
   `hookSpecificOutput.permissionDecision`, and blocks anything but `allow`
   (including `ask`), fail-closed; `!` commands are not
   gated. It first rewrites `$HOME` with `claude-code/mod/hooks/shell-canon.ts`
-  (imported, not copied) and runs the rewritten command.
+  (imported, not copied) and runs the rewritten command. It also blocks any
+  command matching a `Bash(...)` entry in `permissions.ask` of
+  `claude-code/settings.json` (pi cannot prompt), by ordered word match; if
+  that list fails to load, every bash call is blocked. The rules load once per
+  pi session: quit running pi sessions before `sudo darwin-rebuild switch`
+  makes new shguard rows live, and when removing rows, switch first and revert
+  the pi side after.
   `file-guard.ts` gates read/grep/find/ls by the `Read(...)` rules in
   `claude-code/settings.json` (plus `~/.pi/agent/auth.json`) and write/edit
   by the `Edit(...)` deny and ask rules there (ask blocks, since pi cannot

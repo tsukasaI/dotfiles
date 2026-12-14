@@ -121,7 +121,18 @@
       "Edit(~/dotfiles/.claude/worktrees/**/nix-darwin/**)",
       "Edit(~/dotfiles/.claude/worktrees/**/git/**)",
       "Edit(~/dotfiles/.claude/worktrees/**/.github/**)",
-      "Edit(~/dotfiles/.claude/worktrees/**/claude-code/settings.json)"
+      "Edit(~/dotfiles/.claude/worktrees/**/claude-code/settings.json)",
+      "Bash(rex run:*)",
+      "Bash(rex split:*)",
+      "Bash(rex window new:*)",
+      "Bash(rex new:*)",
+      "Bash(rex send:*)",
+      "Bash(rex send-key:*)",
+      "Bash(rex wait:*)",
+      "Bash(rex zoom:*)",
+      "Bash(rex focus:*)",
+      "Bash(rex block close:*)",
+      "Bash(rex window close:*)"
     ],
     "defaultMode": "auto"
   },
@@ -389,7 +400,18 @@
       "rex block ls:*",
       "rex block list:*",
       "rex block inspect:*",
-      "rex block types:*"
+      "rex block types:*",
+      "rex run:*",
+      "rex split:*",
+      "rex window new:*",
+      "rex new:*",
+      "rex send:*",
+      "rex send-key:*",
+      "rex wait:*",
+      "rex zoom:*",
+      "rex focus:*",
+      "rex block close:*",
+      "rex window close:*"
     ]
   },
   "modelSettings": {
