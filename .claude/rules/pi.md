@@ -17,7 +17,8 @@ Pi coding agent on API-key billing, kept off Claude Code's subscription.
   exactly that form, so a stored `/login` credential cannot move billing at
   start; one made mid-session does for that session. Host mode also refuses
   to start unless the agent dir's `models.json` is absent or `{}` (any
-  provider's `apiKey` can be a `!command`), refuses `--agent-dir`,
+  provider's `apiKey` can be a `!command`; checked at start only, like
+  `auth.json`, since pi reloads it on `/reload`), refuses `--agent-dir`,
   `--api-key` and `--provider` (before `--`), unsets the env vars that move
   billing or the endpoint (`ANTHROPIC_BASE_URL`, `ANTHROPIC_CUSTOM_HEADERS`,
   the profile and federation ones, `PI_PACKAGE_DIR`,
@@ -93,7 +94,7 @@ Pi coding agent on API-key billing, kept off Claude Code's subscription.
   by the `Edit(...)` deny and ask rules there (ask blocks, since pi cannot
   prompt; plus `settings.json`, `settings.local.json` and `hooks/` in any
   `.claude/`, and pi's whole agent dir, whose `auth.json`, `settings.json`,
-  `models.json`, `mcp.json` and `extensions/` can run commands or move
+  `models.json`, `mcp.json`, `trust.json` and `extensions/` can run commands or move
   billing; Claude Code denies `Edit(~/.pi/agent/**)` too, so edit
   `pi/settings.json` here, not through its `~/.pi/agent/` link) and the store copy of `block-config-edit.sh`, and also protects pi's own
   guards and the files that run unsandboxed (`file-guard.ts`, `shguard.ts`,

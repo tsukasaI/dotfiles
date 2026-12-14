@@ -93,6 +93,12 @@ elif [[ "$agent_dir" == \~/* ]]; then
 fi
 [[ "$agent_dir" == /* ]] || agent_dir="$PWD/$agent_dir"
 export PI_CODING_AGENT_DIR="$agent_dir"
+models_json="$agent_dir/models.json"
+# Not just .providers.anthropic: any provider's apiKey can be a !command that pi runs through a shell.
+if [[ "$mode" == host ]] && [[ -e "$models_json" || -L "$models_json" ]] \
+  && ! jq -se 'length == 1 and (.[0] | type == "object" and length == 0)' "$models_json" >/dev/null 2>&1; then
+  die "$models_json is not {} or cannot be read; move it aside so pi uses only its built-in providers"
+fi
 auth_json="$agent_dir/auth.json"
 expected="$(jq -cn --arg k "!$SECURITY find-generic-password -a $USER -s $KEYCHAIN_SERVICE -w" \
   '{anthropic: {type: "api_key", key: $k}}')"
@@ -104,12 +110,6 @@ if [[ -e "$auth_json" ]]; then
   elif ! jq -se 'length == 1 and (.[0] | type == "object" and length == 0)' "$auth_json" >/dev/null 2>&1; then
     die "$auth_json holds a stored credential or cannot be read; remove it (/logout) so the factory key is used"
   fi
-fi
-models_json="$agent_dir/models.json"
-# Not just .providers.anthropic: any provider's apiKey can be a !command that pi runs through a shell.
-if [[ "$mode" == host ]] && [[ -e "$models_json" || -L "$models_json" ]] \
-  && ! jq -se 'length == 1 and (.[0] | type == "object" and length == 0)' "$models_json" >/dev/null 2>&1; then
-  die "$models_json is not {} or cannot be read; move it aside so pi uses only its built-in providers"
 fi
 
 unset ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN ANTHROPIC_OAUTH_TOKEN CLAUDE_CODE_OAUTH_TOKEN \

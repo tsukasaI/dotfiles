@@ -65,6 +65,22 @@ describe("pi-factory host mode", () => {
 		});
 	}
 
+	for (const [name, body] of [
+		["is absent", undefined],
+		["is {}", "{}"],
+	] as const) {
+		test(`a models.json that ${name} passes on to the auth.json check`, () => {
+			const agent = join(tmp, `models-pass-${name.replaceAll(/\W/g, "")}`);
+			mkdirSync(agent, { recursive: true });
+			if (body !== undefined) writeFileSync(join(agent, "models.json"), body);
+			writeFileSync(join(agent, "auth.json"), '{"a":1}');
+			const r = run([], { PI_CODING_AGENT_DIR: agent });
+			expect(r.code).toBe(1);
+			expect(r.stderr).toContain(join(agent, "auth.json"));
+			expect(r.stderr).not.toContain("models.json");
+		});
+	}
+
 	test("refuses a dangling models.json symlink", () => {
 		const agent = join(tmp, "models-dangling");
 		mkdirSync(agent, { recursive: true });
