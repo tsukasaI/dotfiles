@@ -1,8 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { existsSync, mkdtempSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import shguard, { SHGUARD_HOOK, type AskRule, checkCommand, loadBashAsk, parseVerdict } from "../extensions/shguard.ts";
+import { CLAUDE_SETTINGS } from "../extensions/file-guard.ts";
+import shguard, { SHGUARD_HOOK, type AskRule, type Runner, checkCommand, loadBashAsk, matchesAsk, parseVerdict, runShguard } from "../extensions/shguard.ts";
 
 const answer = (permissionDecision?: string, permissionDecisionReason?: string) =>
 	JSON.stringify({ hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision, permissionDecisionReason } });
@@ -39,7 +40,7 @@ describe("checkCommand", () => {
 		let sent = "";
 		let project = "";
 		const cmd = 'git commit -m "a\nb" \'$x\'';
-		await checkCommand(cmd, "/work/repo", async (stdin, projectDir) => ((sent = stdin), (project = projectDir), { stdout: answer("allow") }));
+		await checkCommand(cmd, "/work/repo", async (stdin, projectDir) => ((sent = stdin), (project = projectDir), { stdout: answer("allow") }), []);
 		expect(JSON.parse(sent)).toEqual({
 			tool_name: "Bash",
 			tool_input: { command: cmd, dangerouslyDisableSandbox: true },
@@ -49,11 +50,11 @@ describe("checkCommand", () => {
 		expect(project).toBe("/work/repo");
 	});
 	test("a failed run with no output blocks", async () => {
-		const v = await checkCommand("ls", "/work/repo", async () => ({ stdout: "", error: new Error("spawn shguard ENOENT") }));
+		const v = await checkCommand("ls", "/work/repo", async () => ({ stdout: "", error: new Error("spawn shguard ENOENT") }), []);
 		expect(v).toEqual({ allow: false, reason: "shguard did not run: spawn shguard ENOENT" });
 	});
 	test("a nonzero exit with an answer uses the answer", async () => {
-		const v = await checkCommand("rm -rf x", "/work/repo", async () => ({ stdout: answer("deny", "rm"), error: new Error("exit 2") }));
+		const v = await checkCommand("rm -rf x", "/work/repo", async () => ({ stdout: answer("deny", "rm"), error: new Error("exit 2") }), []);
 		expect(v).toEqual({ allow: false, reason: "shguard: deny (rm)" });
 	});
 });
@@ -65,7 +66,7 @@ describe("permissions.ask rules", () => {
 		writeFileSync(path, JSON.stringify({ permissions: { ask } }));
 		return path;
 	};
-	const rules = loadBashAsk(settings(["Edit(~/x/**)", "Bash(rex run:*)", "Bash(rex window new:*)", "Bash(rex send:*)"]));
+	const rules = loadBashAsk(settings(["Edit(~/x/**)", "Bash(rex run:*)", "Bash(rex window new *)", "Bash(rex send)"]));
 	const check = async (cmd: string, askRules: AskRule[] | Error = rules) => {
 		let ran = false;
 		const v = await checkCommand(cmd, "/work/repo", async () => ((ran = true), { stdout: answer("allow") }), askRules);
@@ -80,6 +81,10 @@ describe("permissions.ask rules", () => {
 		"rex r''un -- x",
 		"rex window  new X",
 		"rex send -b x y",
+		"rex >/dev/null run -- ls",
+		"rex 2>&1 run -- ls",
+		"rex>/dev/null run -- ls",
+		"rex window 2>&1 new x -- ls",
 	])("blocks %s without calling shguard", async (cmd) => {
 		const { v, ran } = await check(cmd);
 		expect(v.allow).toBe(false);
@@ -89,21 +94,32 @@ describe("permissions.ask rules", () => {
 	test.each(["rex ls", "rex capture -b x", "rex window ls", "echo rex running", "rexx run", "git status"])("passes %s to shguard", async (cmd) => {
 		expect(await check(cmd)).toEqual({ v: { allow: true }, ran: true });
 	});
-	test("a settings file that fails to load blocks only rex commands", async () => {
+	test("a settings file that fails to load blocks every bash call", async () => {
 		const err = new Error("boom");
-		const blocked = await check("rex ls", err);
-		expect(blocked.ran).toBe(false);
-		expect(blocked.v.allow === false && blocked.v.reason).toContain("boom");
-		expect(await check("git status", err)).toEqual({ v: { allow: true }, ran: true });
+		for (const cmd of ["rex ls", "git status"]) {
+			const { v, ran } = await check(cmd, err);
+			expect(ran).toBe(false);
+			expect(v.allow === false && v.reason).toContain("boom");
+		}
 	});
 	test("a settings file without permissions.ask is an error", () => {
 		expect(() => loadBashAsk(settings(undefined))).toThrow();
 	});
-	test("the real settings.json blocks rex run and leaves rex ls", () => {
+	test("a rule it cannot read as a prefix is an error", () => {
+		for (const bad of ["Bash", "Bash(*)", "Bash(rex * run:*)", "Bash(:*)"]) expect(() => loadBashAsk(settings([bad]))).toThrow();
+	});
+	test("the real settings.json blocks rex run and leaves rex ls", async () => {
 		const real = loadBashAsk();
-		const norm = (c: string) => c.replace(/['"\\]/g, "");
-		expect(real.some((r) => r.re.test(norm("rex run -- ls")))).toBe(true);
-		expect(real.some((r) => r.re.test(norm("rex ls")))).toBe(false);
+		const run: Runner = async () => ({ stdout: answer("allow") });
+		expect((await checkCommand("rex run -- ls", "/work/repo", run, real)).allow).toBe(false);
+		expect(await checkCommand("rex ls", "/work/repo", run, real)).toEqual({ allow: true });
+	});
+	test("every Bash entry in the real permissions.ask blocks its own prefix text", () => {
+		const ask: string[] = JSON.parse(readFileSync(CLAUDE_SETTINGS, "utf8")).permissions.ask.filter((e: string) => e.startsWith("Bash("));
+		const real = loadBashAsk();
+		expect(real.length).toBe(ask.length);
+		expect(real.length).toBeGreaterThan(0);
+		for (const r of real) expect(matchesAsk(r.prefix, r)).toBe(true);
 	});
 });
 
@@ -146,6 +162,11 @@ describe("extension", () => {
 		await handlerWith(answer("deny")).call({ toolName: "bash", input: blocked });
 		expect(blocked.command).toBe("cat $HOME/.netrc");
 	});
+	test("a rex run is blocked by the real permissions.ask list without running shguard", async () => {
+		const h = handlerWith(answer("allow"));
+		expect((await h.call({ toolName: "bash", input: { command: "rex run -- ls" } })).block).toBe(true);
+		expect(h.seen).toEqual([]);
+	});
 	test("a bash call without a command string is blocked", async () => {
 		expect((await handlerWith(answer("allow")).call({ toolName: "bash", input: {} })).block).toBe(true);
 	});
@@ -154,6 +175,6 @@ describe("extension", () => {
 // Commands whose decision does not depend on the shguard version or on
 // ask_outcome, so this holds before and after a shguard upgrade.
 test.skipIf(!existsSync(SHGUARD_HOOK))("real shguard: plain push allowed, force push blocked", async () => {
-	expect(await checkCommand("git push origin feat/x", process.cwd())).toEqual({ allow: true });
-	expect((await checkCommand("git push --force origin main", process.cwd())).allow).toBe(false);
+	expect(await checkCommand("git push origin feat/x", process.cwd(), runShguard, [])).toEqual({ allow: true });
+	expect((await checkCommand("git push --force origin main", process.cwd(), runShguard, [])).allow).toBe(false);
 });

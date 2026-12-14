@@ -33,7 +33,7 @@ export const SHGUARD_HOOK = "/run/current-system/sw/bin/shguard-hook";
 // Hook mode: the payload goes in on stdin and the answer comes back on
 // stdout with exit 0; exit 2 means it could not write one. stdout is parsed
 // either way, and empty stdout blocks.
-const runShguard: Runner = (stdin, projectDir) =>
+export const runShguard: Runner = (stdin, projectDir) =>
 	new Promise((resolve) => {
 		const env = { ...process.env, CLAUDE_PROJECT_DIR: projectDir };
 		const child = spawn(SHGUARD_HOOK, [], { stdio: ["pipe", "pipe", "ignore"], timeout: 10_000, env });
@@ -50,43 +50,52 @@ const runShguard: Runner = (stdin, projectDir) =>
 		child.stdin.end(stdin);
 	});
 
-export type AskRule = { prefix: string; re: RegExp };
+export type AskRule = { prefix: string; words: string[] };
 
-const WORD_BEFORE = "(^|[^A-Za-z0-9_.-])";
-const WORD_AFTER = "($|[^A-Za-z0-9_.-])";
-const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-
-function askRule(prefix: string): AskRule {
-	const words = prefix.trim().split(/\s+/).map(escapeRe);
-	return { prefix, re: new RegExp(`${WORD_BEFORE}${words.join("\\s+")}${WORD_AFTER}`) };
+// Quotes and backslashes are dropped, the line is split on whitespace and shell operators, and each token is cut to its basename.
+// A rule matches when its words appear as tokens in order, with anything between them: over-blocking is accepted.
+function tokens(command: string): string[] {
+	return command
+		.replace(/['"\\]/g, "")
+		.split(/[\s;&|<>()`]+/)
+		.map((t) => t.slice(t.lastIndexOf("/") + 1))
+		.filter((t) => t !== "");
 }
 
-// Quotes and backslashes are dropped before matching, so `rex "run"`, `rex r''un` and a backslash-newline between words still match. Errs toward blocking.
-const normalize = (command: string) => command.replace(/['"\\]/g, "");
+export function matchesAsk(command: string, rule: AskRule): boolean {
+	const toks = tokens(command);
+	let i = 0;
+	for (const w of rule.words) {
+		const at = toks.indexOf(w, i);
+		if (at < 0) return false;
+		i = at + 1;
+	}
+	return true;
+}
 
 // ask blocks too: pi cannot prompt, the same reason file-guard.ts's loadEditBlock blocks ask rules.
+// Anything this cannot read as a prefix throws, which blocks every bash call.
 export function loadBashAsk(settingsPath = CLAUDE_SETTINGS): AskRule[] {
 	const ask = JSON.parse(readFileSync(settingsPath, "utf8"))?.permissions?.ask;
 	if (!Array.isArray(ask)) throw new Error("permissions.ask is not a list");
 	const rules: AskRule[] = [];
 	for (const entry of ask) {
 		if (typeof entry !== "string") continue;
-		const m = /^Bash\((.+?)(?::\*)?\)$/.exec(entry);
-		if (m && m[1].trim()) rules.push(askRule(m[1]));
+		if (entry === "Bash") throw new Error("permissions.ask has a bare Bash rule");
+		const m = /^Bash\((.*)\)$/.exec(entry);
+		if (!m) continue;
+		const body = m[1].replace(/(?::\*|\s\*)$/, "").trim();
+		if (body === "" || body.includes("*")) throw new Error(`cannot read the permissions.ask rule ${entry}`);
+		rules.push({ prefix: body, words: body.split(/\s+/) });
 	}
 	return rules;
 }
 
-const BARE_REX = askRule("rex");
-
 function askBlock(command: string, rules: AskRule[] | Error): Verdict | undefined {
-	const text = normalize(command);
 	if (rules instanceof Error) {
-		return BARE_REX.re.test(text)
-			? { allow: false, reason: `shguard.ts: could not load permissions.ask from claude-code/settings.json (${rules.message}); rex is blocked` }
-			: undefined;
+		return { allow: false, reason: `shguard.ts: could not load permissions.ask from claude-code/settings.json (${rules.message}); every bash call is blocked` };
 	}
-	const hit = rules.find((r) => r.re.test(text));
+	const hit = rules.find((r) => matchesAsk(command, r));
 	if (!hit) return undefined;
 	return {
 		allow: false,
@@ -96,12 +105,7 @@ function askBlock(command: string, rules: AskRule[] | Error): Verdict | undefine
 
 // Not two directories: pi starts every bash call in the session's cwd, so a
 // `cd` never carries over and the cwd is always the project.
-export async function checkCommand(
-	command: string,
-	cwd: string,
-	run: Runner = runShguard,
-	askRules: AskRule[] | Error = [],
-): Promise<Verdict> {
+export async function checkCommand(command: string, cwd: string, run: Runner, askRules: AskRule[] | Error): Promise<Verdict> {
 	const blocked = askBlock(command, askRules);
 	if (blocked) return blocked;
 	const { stdout, error } = await run(hookPayload(command, cwd), cwd);

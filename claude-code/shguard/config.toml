@@ -854,10 +854,11 @@ opt = [{ long = "redact" }]
 # rex runs unsandboxed (excludedCommands). The read rows run freely. The
 # execution and layout rows (run, split, new, send, send-key, wait, zoom, focus,
 # window new/close, block close) are allowed here and gated per call by
-# permissions.ask in settings.json. --env is left out: Rex saves the values with
-# the terminal, and `--env NAME` copies this process's environment. do, api,
-# open, cp, forward, kill and the global -S/--server, -C/--client and the like
-# have no row.
+# permissions.ask in settings.json; window close and block close end processes,
+# so they sit behind that prompt, while kill has no row. --env is left out: Rex
+# saves the values with the terminal, and `--env NAME` copies this process's
+# environment. do, api, open, cp, forward, kill and the global -S/--server,
+# -C/--client and the like have no row.
 [[row]]
 key = ["rex"]
 source = "https://www.superlogical.com/rex/docs"
