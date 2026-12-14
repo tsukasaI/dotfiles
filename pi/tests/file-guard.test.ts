@@ -85,6 +85,21 @@ describe("edit rules", () => {
 		expect(matchesAny("/Users/me/dotfiles/README.md", real)).toBe(false);
 		expect(matchesAny("/w/settings.json", real)).toBe(false);
 	});
+	test("pi's auth.json is blocked, by default and where PI_CODING_AGENT_DIR puts it", async () => {
+		const prev = process.env.PI_CODING_AGENT_DIR;
+		process.env.PI_CODING_AGENT_DIR = "/x/agent";
+		try {
+			const edit = loadEditBlock(CLAUDE_SETTINGS, HOME);
+			expect(matchesAny("/x/agent/auth.json", edit)).toBe(true);
+			expect(matchesAny("/x/agent/usage/2026-12.jsonl", edit)).toBe(false);
+			const allow = async () => ({ code: 0, stderr: "" });
+			expect((await checkWrite("/x/agent/auth.json", allow, "/r/pi", edit))?.block).toBe(true);
+		} finally {
+			if (prev === undefined) delete process.env.PI_CODING_AGENT_DIR;
+			else process.env.PI_CODING_AGENT_DIR = prev;
+		}
+		expect(matchesAny("/Users/me/.pi/agent/auth.json", loadEditBlock(CLAUDE_SETTINGS, HOME))).toBe(true);
+	});
 	test("the hooks in any .claude directory are blocked, other hooks directories are not", () => {
 		const real = loadEditBlock(CLAUDE_SETTINGS, HOME);
 		expect(matchesAny("/Users/me/.claude/hooks/herdr-agent-state.sh", real)).toBe(true);
