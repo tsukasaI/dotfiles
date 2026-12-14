@@ -20,12 +20,14 @@ Pi coding agent on API-key billing, kept off Claude Code's subscription.
   `visual-explain`, `shell-tools`, `user-handoff`, `goal-loop`,
   `commit-format`;
   read-only reuse, no copies), plus the whole `/etc/pstack-skills` directory
-  (pstack, see `docs/pstack-adoption.md`). Pi ignores `allowed-tools`/`argument-hint`
+  (pstack, see `docs/pstack-adoption.md`). Pi also discovers
+  `~/.agents/skills/` on its own, so it loads `rex` from Rex's unmanaged copy
+  there, not from `claude-code/skills/rex`. Pi ignores `allowed-tools`/`argument-hint`
   and, for skills, does not substitute `$ARGUMENTS` (it appends args after
   the body; prompt templates do substitute), so shared skills must work
   under both: copy the literal-`$ARGUMENTS` fallback from `handover`, and
   put pi-only mechanics in an `## In pi` section as `review-gate` does.
-  The other skills depend on Claude Code tools (Workflow, MCP,
+  The other skills under `claude-code/skills/` (besides `rex`, which pi finds through `~/.agents/skills/`) depend on Claude Code tools (Workflow, MCP,
   AskUserQuestion, SendMessage) and are not wired in. The unused built-in `mcp` and `llama.cpp` extensions are
   disabled there (`-builtin:<name>`).
 - `themes/`: loaded through the `themes` setting. `flat-dark.json` is the
