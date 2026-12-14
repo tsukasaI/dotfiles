@@ -86,20 +86,32 @@ function ruleGlobs(lists: unknown[], tool: string): string[] {
 		});
 }
 
+// A symlink in the agent dir's path gives its files a second name, the resolved one checkWrite also tests.
+export function agentDirSpellings(home = homedir()): string[] {
+	const literal = piAgentDir(home);
+	let real: string | undefined;
+	try {
+		real = canonicalPath(literal);
+	} catch {
+		real = undefined;
+	}
+	return real === undefined || real === literal ? [literal] : [literal, real];
+}
+
 // pi's auth.json follows PI_CODING_AGENT_DIR, so its read and edit rules do too.
 export function loadReadDeny(settingsPath = CLAUDE_SETTINGS, home = homedir()): RegExp[] {
 	const deny = JSON.parse(readFileSync(settingsPath, "utf8"))?.permissions?.deny;
 	if (!Array.isArray(deny)) throw new Error("permissions.deny is not a list");
 	const globs = ruleGlobs([deny], "Read");
 	if (globs.length === 0) throw new Error("no Read(...) rules in permissions.deny");
-	return [...globs, join(piAgentDir(home), "auth.json")].map((g) => globToRegex(g, home));
+	return [...globs, ...agentDirSpellings(home).map((d) => join(d, "auth.json"))].map((g) => globToRegex(g, home));
 }
 
 // ask blocks too: pi cannot prompt, the same reason shguard.ts treats ask as block.
 export function loadEditBlock(settingsPath = CLAUDE_SETTINGS, home = homedir()): RegExp[] {
 	const perms = JSON.parse(readFileSync(settingsPath, "utf8"))?.permissions;
 	const globs = ruleGlobs([perms?.deny, perms?.ask], "Edit");
-	return [...globs, ...EXTRA_EDIT_BLOCK, join(piAgentDir(home), "auth.json")].map((g) => globToRegex(g, home));
+	return [...globs, ...EXTRA_EDIT_BLOCK, ...agentDirSpellings(home).map((d) => join(d, "auth.json"))].map((g) => globToRegex(g, home));
 }
 
 // Not toLowerCase alone, nor the regex i flag: APFS also folds U+017F to s, U+212A to k and U+FB01 to fi.
@@ -120,7 +132,7 @@ export function matchesAny(path: string, rules: RegExp[]): boolean {
 }
 
 // The agent dir by its PI_CODING_AGENT_DIR location as well as by the usual .pi/agent shape.
-export function isPiGuardFile(path: string, piDir = PI_DIR, agentDir = piAgentDir()): boolean {
+export function isPiGuardFile(path: string, piDir = PI_DIR, agentDir: string | string[] = agentDirSpellings()): boolean {
 	const lower = comparable(path);
 	const ownFiles = ["extensions/file-guard.ts", "extensions/shguard.ts", "extensions/style-guards.ts", "settings.json", "pi-factory", "dockerfile.pi"];
 	const own = ownFiles.map((f) => join(piDir, f).toLowerCase());
@@ -128,8 +140,10 @@ export function isPiGuardFile(path: string, piDir = PI_DIR, agentDir = piAgentDi
 	// A session worktree's copy reaches the live repo on merge and pull.
 	const worktrees = join(dirname(piDir), ".claude", "worktrees").toLowerCase() + "/";
 	if (lower.startsWith(worktrees) && ownFiles.some((f) => lower.endsWith(`/pi/${f}`))) return true;
-	const agent = agentDir.toLowerCase();
-	if (lower === join(agent, "settings.json") || lower === join(agent, "extensions") || lower.startsWith(join(agent, "extensions") + "/")) return true;
+	for (const dir of typeof agentDir === "string" ? [agentDir] : agentDir) {
+		const agent = dir.toLowerCase();
+		if (lower === join(agent, "settings.json") || lower === join(agent, "extensions") || lower.startsWith(join(agent, "extensions") + "/")) return true;
+	}
 	return /\/\.pi\/(agent\/)?(settings\.json$|extensions(\/|$))/.test(lower);
 }
 

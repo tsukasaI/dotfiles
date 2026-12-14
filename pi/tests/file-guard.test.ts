@@ -234,6 +234,25 @@ describe("filesystem", () => {
 			else process.env.PI_CODING_AGENT_DIR = prev;
 		}
 	});
+	test("a symlinked PI_CODING_AGENT_DIR still guards writes through its real path", async () => {
+		const real = join(dir, "agent-real");
+		mkdirSync(join(real, "extensions"), { recursive: true });
+		writeFileSync(join(real, "auth.json"), "{}");
+		writeFileSync(join(real, "settings.json"), "{}");
+		symlinkSync(real, join(dir, "agent-link"));
+		const prev = process.env.PI_CODING_AGENT_DIR;
+		process.env.PI_CODING_AGENT_DIR = join(dir, "agent-link");
+		try {
+			const edit = loadEditBlock(CLAUDE_SETTINGS, HOME);
+			expect((await checkWrite(join(real, "auth.json"), allow, join(dir, "pi"), edit))?.block).toBe(true);
+			expect((await checkWrite(join(real, "settings.json"), allow, join(dir, "pi"), []))?.block).toBe(true);
+			expect((await checkWrite(join(real, "extensions", "x.ts"), allow, join(dir, "pi"), []))?.block).toBe(true);
+			expect(matchesAny(join(real, "auth.json"), loadReadDeny(CLAUDE_SETTINGS, HOME))).toBe(true);
+		} finally {
+			if (prev === undefined) delete process.env.PI_CODING_AGENT_DIR;
+			else process.env.PI_CODING_AGENT_DIR = prev;
+		}
+	});
 	// macOS only: /.vol does not exist elsewhere, so the link would be dangling.
 	test.if(process.platform === "darwin")("a symlink to an inode path prefix is blocked", async () => {
 		symlinkSync("/.vol", join(dir, "vlink"));

@@ -15,7 +15,10 @@ Pi coding agent on API-key billing, kept off Claude Code's subscription.
   timeout, locked Keychain, empty item) is cached, so that session has no
   key until pi restarts. It starts only when `auth.json` is absent, `{}`, or
   exactly that form, so a stored `/login` credential cannot move billing at
-  start; one made mid-session does for that session. Plain `pi` uses the
+  start; one made mid-session does for that session. Host mode refuses
+  `--agent-dir`, `--api-key` and `--provider` (before `--`) and exports
+  `PI_CODING_AGENT_DIR` as an absolute path with `~` expanded as pi does;
+  file-guard also matches the agent dir's resolved path. Plain `pi` uses the
   same key. `--container` still reads the key
   and passes it in the env, since the container cannot reach the Keychain.
 - `--build` builds `pi-sandbox:<host pi --version>` from `Dockerfile.pi`
