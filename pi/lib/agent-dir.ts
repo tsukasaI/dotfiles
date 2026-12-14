@@ -1,9 +1,13 @@
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 
-// pi's own rule: PI_CODING_AGENT_DIR moves the agent dir, and an empty value
-// counts as unset. pi-factory applies the same rule in bash
-// (${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}).
-export function piAgentDir(home = homedir()): string {
-	return process.env.PI_CODING_AGENT_DIR || join(home, ".pi", "agent");
+// pi's own rule: PI_CODING_AGENT_DIR moves the agent dir, an empty value
+// counts as unset, a leading ~ or ~/ expands to home (not ~user), and the
+// rest resolves against the cwd. pi-factory applies the same rule in bash.
+export function piAgentDir(home = homedir(), cwd = process.cwd()): string {
+	const v = process.env.PI_CODING_AGENT_DIR;
+	if (!v) return join(home, ".pi", "agent");
+	if (v === "~") return home;
+	if (v.startsWith("~/")) return join(home, v.slice(2));
+	return resolve(cwd, v);
 }

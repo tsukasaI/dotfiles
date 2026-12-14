@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import fileGuard, {
 	CLAUDE_SETTINGS,
+	agentDirSpellings,
 	canonicalPath,
 	checkRead,
 	checkWrite,
@@ -229,6 +230,44 @@ describe("filesystem", () => {
 		try {
 			const edit = loadEditBlock(CLAUDE_SETTINGS, HOME);
 			expect((await checkWrite(join(dir, "alias.json"), allow, join(dir, "pi"), edit))?.block).toBe(true);
+		} finally {
+			if (prev === undefined) delete process.env.PI_CODING_AGENT_DIR;
+			else process.env.PI_CODING_AGENT_DIR = prev;
+		}
+	});
+	test("a symlinked PI_CODING_AGENT_DIR still guards writes through its real path", async () => {
+		const real = join(dir, "agent-real");
+		mkdirSync(join(real, "extensions"), { recursive: true });
+		writeFileSync(join(real, "auth.json"), "{}");
+		writeFileSync(join(real, "settings.json"), "{}");
+		symlinkSync(real, join(dir, "agent-link"));
+		const prev = process.env.PI_CODING_AGENT_DIR;
+		process.env.PI_CODING_AGENT_DIR = join(dir, "agent-link");
+		try {
+			const edit = loadEditBlock(CLAUDE_SETTINGS, HOME);
+			expect((await checkWrite(join(real, "auth.json"), allow, join(dir, "pi"), edit))?.block).toBe(true);
+			expect((await checkWrite(join(real, "settings.json"), allow, join(dir, "pi"), []))?.block).toBe(true);
+			expect((await checkWrite(join(real, "extensions", "x.ts"), allow, join(dir, "pi"), []))?.block).toBe(true);
+			expect(matchesAny(join(real, "auth.json"), loadReadDeny(CLAUDE_SETTINGS, HOME))).toBe(true);
+		} finally {
+			if (prev === undefined) delete process.env.PI_CODING_AGENT_DIR;
+			else process.env.PI_CODING_AGENT_DIR = prev;
+		}
+	});
+	test("agentDirSpellings lists the literal dir and its resolved path once each", () => {
+		const real = join(dir, "spell-real");
+		mkdirSync(real, { recursive: true });
+		symlinkSync(real, join(dir, "spell-link"));
+		symlinkSync(join(dir, "spell-nowhere"), join(dir, "spell-dangling"));
+		const prev = process.env.PI_CODING_AGENT_DIR;
+		try {
+			const missing = join(dir, "missing", "agent");
+			process.env.PI_CODING_AGENT_DIR = missing;
+			expect(agentDirSpellings(HOME)).toEqual([missing]);
+			process.env.PI_CODING_AGENT_DIR = join(dir, "spell-dangling");
+			expect(agentDirSpellings(HOME)).toEqual([join(dir, "spell-dangling")]);
+			process.env.PI_CODING_AGENT_DIR = join(dir, "spell-link");
+			expect(agentDirSpellings(HOME)).toEqual([join(dir, "spell-link"), real]);
 		} finally {
 			if (prev === undefined) delete process.env.PI_CODING_AGENT_DIR;
 			else process.env.PI_CODING_AGENT_DIR = prev;

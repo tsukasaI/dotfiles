@@ -71,10 +71,28 @@ readonly SECURITY=/usr/bin/security
 # billing off the factory key: only that one form, the {} Pi recreates on every
 # start, or no file passes, and unparseable counts as a credential. This holds
 # at start only: pi re-reads auth.json when it changes, so a /login mid-session
-# moves billing for that session. `:-` treats an empty PI_CODING_AGENT_DIR as
-# unset, the rule pi/lib/agent-dir.ts follows.
+# moves billing for that session. The agent dir follows pi's own rule, as
+# pi/lib/agent-dir.ts does: empty counts as unset, a leading ~ or ~/ is $HOME
+# (~user is not expanded), and a relative path is taken from $PWD. It is
+# exported, so pi reads the auth.json checked here.
 [[ "${USER:-}" =~ ^[A-Za-z0-9._-]+$ ]] || die "unexpected \$USER; it goes into a shell command in auth.json"
+if [[ "$mode" == host ]]; then
+  for arg in "$@"; do
+    [[ "$arg" == -- ]] && break
+    case "$arg" in
+      --agent-dir | --agent-dir=* | --api-key | --api-key=* | --provider | --provider=*)
+        die "refusing ${arg%%=*}: it would move pi's credentials or billing off the factory key" ;;
+    esac
+  done
+fi
 agent_dir="${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}"
+if [[ "$agent_dir" == "~" ]]; then
+  agent_dir="$HOME"
+elif [[ "$agent_dir" == \~/* ]]; then
+  agent_dir="$HOME/${agent_dir:2}"
+fi
+[[ "$agent_dir" == /* ]] || agent_dir="$PWD/$agent_dir"
+export PI_CODING_AGENT_DIR="$agent_dir"
 auth_json="$agent_dir/auth.json"
 expected="$(jq -cn --arg k "!$SECURITY find-generic-password -a $USER -s $KEYCHAIN_SERVICE -w" \
   '{anthropic: {type: "api_key", key: $k}}')"
