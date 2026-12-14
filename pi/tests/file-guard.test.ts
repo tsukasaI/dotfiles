@@ -100,6 +100,16 @@ describe("edit rules", () => {
 		}
 		expect(matchesAny("/Users/me/.pi/agent/auth.json", loadEditBlock(CLAUDE_SETTINGS, HOME))).toBe(true);
 	});
+	test("a ~/ PI_CODING_AGENT_DIR still puts auth.json under home", () => {
+		const prev = process.env.PI_CODING_AGENT_DIR;
+		process.env.PI_CODING_AGENT_DIR = "~/alt";
+		try {
+			expect(matchesAny("/Users/me/alt/auth.json", loadEditBlock(CLAUDE_SETTINGS, HOME))).toBe(true);
+		} finally {
+			if (prev === undefined) delete process.env.PI_CODING_AGENT_DIR;
+			else process.env.PI_CODING_AGENT_DIR = prev;
+		}
+	});
 	test("the hooks in any .claude directory are blocked, other hooks directories are not", () => {
 		const real = loadEditBlock(CLAUDE_SETTINGS, HOME);
 		expect(matchesAny("/Users/me/.claude/hooks/herdr-agent-state.sh", real)).toBe(true);
@@ -208,6 +218,21 @@ describe("filesystem", () => {
 		mkdirSync(hooks, { recursive: true });
 		symlinkSync(hooks, join(dir, "hlink"));
 		expect((await checkWrite(join(dir, "hlink", "new.sh"), allow, join(dir, "pi"), loadEditBlock(CLAUDE_SETTINGS, HOME)))?.block).toBe(true);
+	});
+	test("writing through a symlink to the agent dir's auth.json is blocked", async () => {
+		const agent = join(dir, "agent");
+		mkdirSync(agent, { recursive: true });
+		writeFileSync(join(agent, "auth.json"), "{}");
+		symlinkSync(join(agent, "auth.json"), join(dir, "alias.json"));
+		const prev = process.env.PI_CODING_AGENT_DIR;
+		process.env.PI_CODING_AGENT_DIR = agent;
+		try {
+			const edit = loadEditBlock(CLAUDE_SETTINGS, HOME);
+			expect((await checkWrite(join(dir, "alias.json"), allow, join(dir, "pi"), edit))?.block).toBe(true);
+		} finally {
+			if (prev === undefined) delete process.env.PI_CODING_AGENT_DIR;
+			else process.env.PI_CODING_AGENT_DIR = prev;
+		}
 	});
 	// macOS only: /.vol does not exist elsewhere, so the link would be dangling.
 	test.if(process.platform === "darwin")("a symlink to an inode path prefix is blocked", async () => {

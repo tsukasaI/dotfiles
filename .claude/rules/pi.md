@@ -10,10 +10,13 @@ Pi coding agent on API-key billing, kept off Claude Code's subscription.
 - `pi-factory` (→ `~/.local/bin`) keeps the key from Keychain service
   `claude-factory` out of pi's env on the host: it writes
   `~/.pi/agent/auth.json` with a `!/usr/bin/security …` key command, which
-  pi runs through a shell at startup and keeps in memory (checked in
-  1.9.0; pi leaves the file as written). It starts only when `auth.json` is
-  absent, `{}`, or exactly that form, so a stray `/login` cannot move
-  billing. Plain `pi` uses the same key. `--container` still reads the key
+  pi runs through a shell and keeps in memory (checked in 1.9.0; pi leaves
+  the file as written and re-reads it when it changes). A failed run (10 s
+  timeout, locked Keychain, empty item) is cached, so that session has no
+  key until pi restarts. It starts only when `auth.json` is absent, `{}`, or
+  exactly that form, so a stored `/login` credential cannot move billing at
+  start; one made mid-session does for that session. Plain `pi` uses the
+  same key. `--container` still reads the key
   and passes it in the env, since the container cannot reach the Keychain.
 - `--build` builds `pi-sandbox:<host pi --version>` from `Dockerfile.pi`
   (the host's nixpkgs Pi is the only version source).

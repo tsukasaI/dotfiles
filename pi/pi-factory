@@ -66,23 +66,25 @@ readonly KEYCHAIN_SERVICE="claude-factory"
 readonly SECURITY=/usr/bin/security
 
 # On the host the key never enters pi's env: auth.json holds a !command that
-# pi runs through a shell at startup and keeps in memory, hence the $USER check.
-# Pi prefers a stored auth.json credential over ANTHROPIC_API_KEY, so a stray
-# /login would silently move billing off the factory key: only that one form,
-# the {} Pi recreates on every start, or no file passes, and unparseable counts
-# as a credential. `:-` treats an empty PI_CODING_AGENT_DIR as unset, the rule
-# pi/lib/agent-dir.ts follows.
-[[ "$USER" =~ ^[A-Za-z0-9._-]+$ ]] || die "unexpected \$USER; it goes into a shell command in auth.json"
+# pi runs through a shell, hence the $USER check. Pi prefers a stored auth.json
+# credential over ANTHROPIC_API_KEY, so a stray /login would silently move
+# billing off the factory key: only that one form, the {} Pi recreates on every
+# start, or no file passes, and unparseable counts as a credential. This holds
+# at start only: pi re-reads auth.json when it changes, so a /login mid-session
+# moves billing for that session. `:-` treats an empty PI_CODING_AGENT_DIR as
+# unset, the rule pi/lib/agent-dir.ts follows.
+[[ "${USER:-}" =~ ^[A-Za-z0-9._-]+$ ]] || die "unexpected \$USER; it goes into a shell command in auth.json"
 agent_dir="${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}"
 auth_json="$agent_dir/auth.json"
 expected="$(jq -cn --arg k "!$SECURITY find-generic-password -a $USER -s $KEYCHAIN_SERVICE -w" \
   '{anthropic: {type: "api_key", key: $k}}')"
 auth_is_factory=false
 if [[ -e "$auth_json" ]]; then
-  if jq -e --argjson e "$expected" '. == $e' "$auth_json" >/dev/null 2>&1; then
+  # -s: without it jq judges only the last of several documents, which pi would refuse to parse.
+  if jq -se --argjson e "$expected" 'length == 1 and .[0] == $e' "$auth_json" >/dev/null 2>&1; then
     auth_is_factory=true
-  elif ! jq -e 'type == "object" and length == 0' "$auth_json" >/dev/null 2>&1; then
-    die "$auth_json holds a stored credential; remove it (/logout) so the factory key is used"
+  elif ! jq -se 'length == 1 and (.[0] | type == "object" and length == 0)' "$auth_json" >/dev/null 2>&1; then
+    die "$auth_json holds a stored credential or cannot be read; remove it (/logout) so the factory key is used"
   fi
 fi
 
@@ -115,10 +117,15 @@ fi
 "$SECURITY" find-generic-password -a "$USER" -s "$KEYCHAIN_SERVICE" >/dev/null 2>&1 \
   || die "no Keychain item for service $KEYCHAIN_SERVICE (account $USER)"
 if [[ "$auth_is_factory" == false ]]; then
-  mkdir -p "$agent_dir"
+  # Not a plain mv over these: mv replaces a symlink alias with a file, and
+  # ignores the lock a running pi holds while it writes auth.json.
+  [[ -L "$auth_json" || -e "$auth_json.lock" ]] \
+    && die "$auth_json is a symlink or locked by a running pi; write the factory form by hand or retry"
+  (umask 077 && mkdir -p "$agent_dir")
   # Not a redirect into auth.json: that is 0644 under the default umask and
   # leaves a half-written file if interrupted. mktemp makes it 0600.
   tmp="$(mktemp "$agent_dir/auth.json.XXXXXX")"
+  trap 'rm -f "$tmp"' EXIT
   printf '%s\n' "$expected" >"$tmp"
   mv -f "$tmp" "$auth_json"
 fi
