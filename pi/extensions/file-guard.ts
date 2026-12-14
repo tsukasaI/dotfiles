@@ -86,7 +86,7 @@ function ruleGlobs(lists: unknown[], tool: string): string[] {
 		});
 }
 
-// pi's auth.json follows PI_CODING_AGENT_DIR, so its deny rule does too.
+// pi's auth.json follows PI_CODING_AGENT_DIR, so its read and edit rules do too.
 export function loadReadDeny(settingsPath = CLAUDE_SETTINGS, home = homedir()): RegExp[] {
 	const deny = JSON.parse(readFileSync(settingsPath, "utf8"))?.permissions?.deny;
 	if (!Array.isArray(deny)) throw new Error("permissions.deny is not a list");
@@ -99,7 +99,7 @@ export function loadReadDeny(settingsPath = CLAUDE_SETTINGS, home = homedir()): 
 export function loadEditBlock(settingsPath = CLAUDE_SETTINGS, home = homedir()): RegExp[] {
 	const perms = JSON.parse(readFileSync(settingsPath, "utf8"))?.permissions;
 	const globs = ruleGlobs([perms?.deny, perms?.ask], "Edit");
-	return [...globs, ...EXTRA_EDIT_BLOCK].map((g) => globToRegex(g, home));
+	return [...globs, ...EXTRA_EDIT_BLOCK, join(piAgentDir(home), "auth.json")].map((g) => globToRegex(g, home));
 }
 
 // Not toLowerCase alone, nor the regex i flag: APFS also folds U+017F to s, U+212A to k and U+FB01 to fi.
