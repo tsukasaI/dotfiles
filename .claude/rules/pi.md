@@ -27,7 +27,7 @@ Pi coding agent on API-key billing, kept off Claude Code's subscription.
   the body; prompt templates do substitute), so shared skills must work
   under both: copy the literal-`$ARGUMENTS` fallback from `handover`, and
   put pi-only mechanics in an `## In pi` section as `review-gate` does.
-  The other skills depend on Claude Code tools (Workflow, MCP,
+  The other skills under `claude-code/skills/` (besides `rex`, which pi finds through `~/.agents/skills/`) depend on Claude Code tools (Workflow, MCP,
   AskUserQuestion, SendMessage) and are not wired in. The unused built-in `mcp` and `llama.cpp` extensions are
   disabled there (`-builtin:<name>`).
 - `themes/`: loaded through the `themes` setting. `flat-dark.json` is the
