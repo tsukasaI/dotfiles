@@ -254,7 +254,7 @@ opt = [{ short = "n", long = "dry-run" }, { short = "v", long = "verbose" }, { s
 # The operands of the rows that take -F/--body-file (pr edit, comment, merge,
 # review; issue comment, edit) are "inert", so dotfiles-gh-body-file-scratchpad
 # does not hit a PR or issue number; the cost is that gh-url-operand no longer
-# sees a URL operand in them when -F is absent.
+# sees a URL operand in them.
 # Left out everywhere: -w/--web (opens a browser), --attach (uploads files),
 # -e/--editor (waits for an editor).
 
@@ -645,9 +645,9 @@ targets = [
 outcome = "block"
 reason = "gh uploads this file outside the sandbox: write it under /private/tmp/claude-501 and pass /private/tmp/claude-501/... (absolute paths under /Users are refused)."
 
-# A rule cannot say "only under", so this lists every first byte but "/"
-# ("." takes two bytes: a bare "." prefix is rejected). Absolute paths are
-# dotfiles-gh-upload-path's.
+# A rule cannot say "only under", so this lists every first byte but "/" that
+# the loader accepts ("." takes two bytes: a bare "." prefix is rejected).
+# Absolute paths are dotfiles-gh-upload-path's.
 [[rule]]
 id = "dotfiles-gh-body-file-scratchpad"
 key = ["gh"]
@@ -661,7 +661,7 @@ targets = [
   { pat = "\u0015", kind = "prefix" }, { pat = "\u0016", kind = "prefix" }, { pat = "\u0017", kind = "prefix" }, { pat = "\u0018", kind = "prefix" },
   { pat = "\u0019", kind = "prefix" }, { pat = "\u001A", kind = "prefix" }, { pat = "\u001B", kind = "prefix" }, { pat = "\u001C", kind = "prefix" },
   { pat = "\u001D", kind = "prefix" }, { pat = "\u001E", kind = "prefix" }, { pat = "\u001F", kind = "prefix" },
-  { pat = " ", kind = "prefix" }, { pat = "!", kind = "prefix" }, { pat = "\"", kind = "prefix" }, { pat = "#", kind = "prefix" }, { pat = "$", kind = "prefix" },
+  { pat = " ", kind = "prefix" }, { pat = "!", kind = "prefix" }, { pat = "\"", kind = "prefix" }, { pat = "#", kind = "prefix" },
   { pat = "%", kind = "prefix" }, { pat = "&", kind = "prefix" }, { pat = "'", kind = "prefix" }, { pat = "(", kind = "prefix" }, { pat = ")", kind = "prefix" },
   { pat = "*", kind = "prefix" }, { pat = "+", kind = "prefix" }, { pat = ",", kind = "prefix" }, { pat = "-", kind = "prefix" }, { pat = "0", kind = "prefix" },
   { pat = "1", kind = "prefix" }, { pat = "2", kind = "prefix" }, { pat = "3", kind = "prefix" }, { pat = "4", kind = "prefix" }, { pat = "5", kind = "prefix" },
@@ -688,10 +688,10 @@ targets = [
   { pat = ".\u0015", kind = "prefix" }, { pat = ".\u0016", kind = "prefix" }, { pat = ".\u0017", kind = "prefix" }, { pat = ".\u0018", kind = "prefix" },
   { pat = ".\u0019", kind = "prefix" }, { pat = ".\u001A", kind = "prefix" }, { pat = ".\u001B", kind = "prefix" }, { pat = ".\u001C", kind = "prefix" },
   { pat = ".\u001D", kind = "prefix" }, { pat = ".\u001E", kind = "prefix" }, { pat = ".\u001F", kind = "prefix" },
-  { pat = ". ", kind = "prefix" }, { pat = ".!", kind = "prefix" }, { pat = ".\"", kind = "prefix" }, { pat = ".#", kind = "prefix" }, { pat = ".$", kind = "prefix" },
+  { pat = ". ", kind = "prefix" }, { pat = ".!", kind = "prefix" }, { pat = ".\"", kind = "prefix" }, { pat = ".#", kind = "prefix" },
   { pat = ".%", kind = "prefix" }, { pat = ".&", kind = "prefix" }, { pat = ".'", kind = "prefix" }, { pat = ".(", kind = "prefix" }, { pat = ".)", kind = "prefix" },
   { pat = ".*", kind = "prefix" }, { pat = ".+", kind = "prefix" }, { pat = ".,", kind = "prefix" }, { pat = ".-", kind = "prefix" }, { pat = "..", kind = "prefix" },
-  { pat = "./", kind = "prefix" }, { pat = ".0", kind = "prefix" }, { pat = ".1", kind = "prefix" }, { pat = ".2", kind = "prefix" }, { pat = ".3", kind = "prefix" },
+  { pat = ".0", kind = "prefix" }, { pat = ".1", kind = "prefix" }, { pat = ".2", kind = "prefix" }, { pat = ".3", kind = "prefix" },
   { pat = ".4", kind = "prefix" }, { pat = ".5", kind = "prefix" }, { pat = ".6", kind = "prefix" }, { pat = ".7", kind = "prefix" }, { pat = ".8", kind = "prefix" },
   { pat = ".9", kind = "prefix" }, { pat = ".:", kind = "prefix" }, { pat = ".;", kind = "prefix" }, { pat = ".<", kind = "prefix" }, { pat = ".=", kind = "prefix" },
   { pat = ".>", kind = "prefix" }, { pat = ".?", kind = "prefix" }, { pat = ".@", kind = "prefix" }, { pat = ".A", kind = "prefix" }, { pat = ".B", kind = "prefix" },

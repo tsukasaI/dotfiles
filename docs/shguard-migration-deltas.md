@@ -1193,16 +1193,16 @@ listed in its row and blocked by a named rule (`dotfiles-git-reset-discard-workt
 
 #28 also allowed body files from the repository, and a relative path passed.
 The new rule `dotfiles-gh-body-file-scratchpad` limits `-F/--body-file` to
-absolute paths: it blocks every value whose first byte is not `/`, listed as
-one prefix target per byte (a rule cannot say "only under"; `.` takes
-two-byte prefixes because a bare `.` prefix is rejected by the loader).
+absolute paths: it lists one prefix target per first byte other than `/`
+that the loader accepts (a rule cannot say "only under"; `.` takes
+two-byte prefixes because a bare `.` prefix is rejected).
 Absolute paths stay with `dotfiles-gh-upload-path`, now documented as
 `/private/tmp/claude-501/...` only.
 
 - The six rows that take `-F/--body-file` and an operand (`gh pr edit`,
   `comment`, `merge`, `review`; `gh issue comment`, `edit`) now declare the
   operand `inert`, so a PR or issue number is not hit by the new rule.
-- **cost** `gh-url-operand` no longer sees a URL operand in those rows when
-  `-F` is absent.
+- **cost** `gh-url-operand` no longer sees a URL operand in those rows, with
+  or without `-F`: no rule sees an `inert` word.
 - shguard matches targets lexically since 0.10 and has no
   `resolve_symlinks`; #27's table did not record that.

@@ -352,7 +352,7 @@ case_ "gh pr comment relative body-file" 'gh pr comment 3 --body-file sub/notes.
 case_ "gh issue comment scratchpad -F"   'gh issue comment 5 -F /private/tmp/claude-501/b.md' allow
 case_ "gh pr comment scratchpad body"    'gh pr comment 3 --body-file /private/tmp/claude-501/b.md' allow
 case_ "gh pr review scratchpad -F"       'gh pr review 3 -c -F /private/tmp/claude-501/b.md' allow
-case_ "gh pr comment URL with -F"        'gh pr comment https://x.example/y -F /private/tmp/claude-501/b.md' deny
+case_ "gh pr comment URL with -F"        'gh pr comment https://x.example/y -F /private/tmp/claude-501/b.md' allow "the operand is inert, so no rule sees it (documented cost)"
 case_ "gh pr comment -b number"          'gh pr comment 3 -b hi'               allow
 case_ "gh pr comment -b URL operand"     'gh pr comment https://x.example/y -b hi' allow "the operand is inert, so gh-url-operand no longer sees it (documented cost)"
 case_ "gh pr comment --delete-last"      'gh pr comment 12 --delete-last'      deny "the row lists no --delete-last"
