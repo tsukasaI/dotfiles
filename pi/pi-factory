@@ -105,8 +105,18 @@ if [[ -e "$auth_json" ]]; then
     die "$auth_json holds a stored credential or cannot be read; remove it (/logout) so the factory key is used"
   fi
 fi
+models_json="$agent_dir/models.json"
+# Not just .providers.anthropic: any provider's apiKey can be a !command that pi runs through a shell.
+if [[ "$mode" == host ]] && [[ -e "$models_json" || -L "$models_json" ]] \
+  && ! jq -se 'length == 1 and (.[0] | type == "object" and length == 0)' "$models_json" >/dev/null 2>&1; then
+  die "$models_json is not {} or cannot be read; move it aside so pi uses only its built-in providers"
+fi
 
-unset ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN ANTHROPIC_OAUTH_TOKEN CLAUDE_CODE_OAUTH_TOKEN
+unset ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN ANTHROPIC_OAUTH_TOKEN CLAUDE_CODE_OAUTH_TOKEN \
+  ANTHROPIC_BASE_URL ANTHROPIC_CUSTOM_HEADERS ANTHROPIC_PROFILE ANTHROPIC_CONFIG_DIR \
+  ANTHROPIC_FEDERATION_RULE_ID ANTHROPIC_ORGANIZATION_ID ANTHROPIC_SERVICE_ACCOUNT_ID \
+  ANTHROPIC_IDENTITY_TOKEN ANTHROPIC_IDENTITY_TOKEN_FILE ANTHROPIC_WORKSPACE_ID ANTHROPIC_SCOPE \
+  PI_PACKAGE_DIR PI_SELF_UPDATE_COMMAND
 export PI_TELEMETRY=0 PI_SKIP_VERSION_CHECK=1
 
 if [[ "$mode" == container ]]; then

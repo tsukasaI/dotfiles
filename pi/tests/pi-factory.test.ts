@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -45,5 +45,32 @@ describe("pi-factory host mode", () => {
 		expect(r.code).toBe(1);
 		expect(r.stderr.startsWith("pi-factory:")).toBe(true);
 		expect(r.stderr).toContain(join(tmp, "rel", "auth.json"));
+	});
+
+	for (const [name, body] of [
+		["a provider entry", '{"providers":{"x":{"apiKey":"!echo k"}}}'],
+		["an empty providers map", '{"providers":{}}'],
+		["two documents", "{}{}"],
+		["unparseable text", "{"],
+		["an array", "[]"],
+	] as const) {
+		test(`refuses a models.json holding ${name}`, () => {
+			const agent = join(tmp, `models-${name.replaceAll(" ", "-")}`);
+			mkdirSync(agent, { recursive: true });
+			writeFileSync(join(agent, "models.json"), body);
+			const r = run([], { PI_CODING_AGENT_DIR: agent });
+			expect(r.code).toBe(1);
+			expect(r.stderr.startsWith("pi-factory:")).toBe(true);
+			expect(r.stderr).toContain(join(agent, "models.json"));
+		});
+	}
+
+	test("refuses a dangling models.json symlink", () => {
+		const agent = join(tmp, "models-dangling");
+		mkdirSync(agent, { recursive: true });
+		symlinkSync(join(tmp, "nowhere.json"), join(agent, "models.json"));
+		const r = run([], { PI_CODING_AGENT_DIR: agent });
+		expect(r.code).toBe(1);
+		expect(r.stderr).toContain(join(agent, "models.json"));
 	});
 });

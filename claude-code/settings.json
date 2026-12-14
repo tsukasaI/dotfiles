@@ -105,7 +105,7 @@
       "Read(~/.zsh_history)",
       "Read(~/.bash_history)",
       "Read(~/.pi/agent/auth.json)",
-      "Edit(~/.pi/agent/auth.json)",
+      "Edit(~/.pi/agent/**)",
       "Read(~/.pi/agent/sessions/**)",
       "Read(~/.local/state/shguard/**)",
       "Read(~/.local/state/deck/**)",
