@@ -20,7 +20,9 @@ Pi coding agent on API-key billing, kept off Claude Code's subscription.
   `visual-explain`, `shell-tools`, `user-handoff`, `goal-loop`,
   `commit-format`;
   read-only reuse, no copies), plus the whole `/etc/pstack-skills` directory
-  (pstack, see `docs/pstack-adoption.md`). Pi ignores `allowed-tools`/`argument-hint`
+  (pstack, see `docs/pstack-adoption.md`). Pi also discovers
+  `~/.agents/skills/` on its own, so it loads `rex` from Rex's unmanaged copy
+  there, not from `claude-code/skills/rex`. Pi ignores `allowed-tools`/`argument-hint`
   and, for skills, does not substitute `$ARGUMENTS` (it appends args after
   the body; prompt templates do substitute), so shared skills must work
   under both: copy the literal-`$ARGUMENTS` fallback from `handover`, and
