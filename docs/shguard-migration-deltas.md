@@ -1188,3 +1188,21 @@ listed in its row and blocked by a named rule (`dotfiles-git-reset-discard-workt
   push (`dotfiles-git-fetch-url-remote`, `-pull-url-remote`); `git mv`
   onto a protected ancestor is blocked like cp
   (`dotfiles-rename-protected-ancestor-git-mv`).
+
+## 29. gh body files: scratchpad only, 2026-12-14
+
+#28 also allowed body files from the repository, and a relative path passed.
+The new rule `dotfiles-gh-body-file-scratchpad` limits `-F/--body-file` to
+absolute paths: it blocks every value whose first byte is not `/`, listed as
+one prefix target per byte (a rule cannot say "only under"; `.` takes
+two-byte prefixes because a bare `.` prefix is rejected by the loader).
+Absolute paths stay with `dotfiles-gh-upload-path`, now documented as
+`/private/tmp/claude-501/...` only.
+
+- The six rows that take `-F/--body-file` and an operand (`gh pr edit`,
+  `comment`, `merge`, `review`; `gh issue comment`, `edit`) now declare the
+  operand `inert`, so a PR or issue number is not hit by the new rule.
+- **cost** `gh-url-operand` no longer sees a URL operand in those rows when
+  `-F` is absent.
+- shguard matches targets lexically since 0.10 and has no
+  `resolve_symlinks`; #27's table did not record that.

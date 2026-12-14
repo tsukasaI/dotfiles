@@ -222,9 +222,10 @@ listed on each issue, scoped to that issue and that action only. Apply each:
 
 Any comment body that spans more than one line (every Triage comment, and
 most merge summaries) goes through `--body-file`: write it with Write to a
-file under the session's scratchpad directory first. A newline inside a
-`--body` argument makes `gh` run inside the Bash sandbox, where it cannot
-read its keychain token.
+file under the session's scratchpad directory first, and pass its absolute
+path. Markdown carries backquotes, and a backquote in a `--body` argument
+makes `gh` run inside the Bash sandbox, where it cannot read its keychain
+token.
 
 Get the date for the Triage comment with `date +%F` at the moment of
 writing; never write it from memory.
