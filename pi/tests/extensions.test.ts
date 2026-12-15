@@ -87,24 +87,30 @@ describe("git-checkpoint", () => {
 		expect((await createCheckpoint(repo, "s1", "next"))?.n).toBe(2);
 	});
 
-	test("a planted nested repo's config never runs, and the repo stays in the snapshot", async () => {
+	// A repo in `dir` that tracks the nested repo `name`; returns the nested repo's HEAD.
+	function nestedRepo(top: string, name: string): string {
+		const id = ["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgSign=false"];
+		for (const r of [top, join(top, name)]) {
+			mkdirSync(r);
+			sh(r, "init", "-q");
+			writeFileSync(join(r, "f"), "1\n");
+			sh(r, "add", "f");
+			sh(r, ...id, "commit", "-qm", "init");
+		}
+		const head = sh(join(top, name), "rev-parse", "HEAD");
+		execFileSync("git", ["update-index", "-z", "--index-info"], { cwd: top, input: `160000 ${head}\t${name}\0` });
+		return head;
+	}
+	test.each([["sub"], ["sub-é"]])("a planted nested repo %s never runs its config, and stays in the snapshot", async (name) => {
 		const dir = mkdtempSync(join(tmpdir(), "pi-cp-nested-"));
 		try {
 			const marker = join(dir, "ran");
 			const top = join(dir, "top");
-			const id = ["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgSign=false"];
-			for (const r of [top, join(top, "sub")]) {
-				mkdirSync(r);
-				sh(r, "init", "-q");
-				writeFileSync(join(r, "f"), "1\n");
-				sh(r, "add", "f");
-				sh(r, ...id, "commit", "-qm", "init");
-			}
-			sh(top, "add", "sub");
-			sh(join(top, "sub"), "config", "core.fsmonitor", `touch ${marker}; false`);
+			const head = nestedRepo(top, name);
+			sh(join(top, name), "config", "core.fsmonitor", `touch ${marker}; false`);
 
 			const cp = await createCheckpoint(top, "s1", "x");
-			expect(sh(top, "ls-tree", cp!.sha, "sub")).toContain("160000 commit");
+			expect(sh(top, "ls-tree", cp!.sha)).toContain(`160000 commit ${head}`);
 			const { api, commands } = fakePi();
 			gitCheckpoint(api);
 			await commands.get("checkpoints").handler("diff 1", fakeCtx(top, "s1").ctx);
@@ -112,6 +118,25 @@ describe("git-checkpoint", () => {
 
 			sh(top, "status");
 			expect(existsSync(marker)).toBe(true);
+		} finally {
+			rmSync(dir, { recursive: true, force: true });
+		}
+	});
+	test("an uninitialized and an ignored submodule stay in the snapshot, a deleted one does not", async () => {
+		const dir = mkdtempSync(join(tmpdir(), "pi-cp-sub-"));
+		try {
+			const top = join(dir, "top");
+			const head = nestedRepo(top, "ignored");
+			writeFileSync(join(top, ".gitignore"), "ignored\n");
+			mkdirSync(join(top, "empty"));
+			const input = ["empty", "deleted"].map((p) => `160000 ${head}\t${p}\0`).join("");
+			execFileSync("git", ["update-index", "-z", "--index-info"], { cwd: top, input });
+
+			const cp = await createCheckpoint(top, "s1", "x");
+			const tree = sh(top, "ls-tree", cp!.sha);
+			expect(tree).toContain(`160000 commit ${head}\tignored`);
+			expect(tree).toContain(`160000 commit ${head}\tempty`);
+			expect(tree).not.toContain("deleted");
 		} finally {
 			rmSync(dir, { recursive: true, force: true });
 		}

@@ -1,10 +1,13 @@
 import { beforeEach, describe, expect, mock, test } from "bun:test";
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { CLAUDE_SETTINGS } from "../extensions/file-guard.ts";
 import type { AskRule, Runner } from "../extensions/shguard.ts";
-import { piCodingAgentFake, spawned } from "./pi-coding-agent-fake.ts";
+import { bashToolFake, piCodingAgentFake, spawned } from "./pi-coding-agent-fake.ts";
+
+for (const k of Object.keys(process.env)) if (k.startsWith("GIT_")) delete process.env[k];
 
 mock.module("@earendil-works/pi-coding-agent", () => piCodingAgentFake);
 const {
@@ -16,6 +19,7 @@ const {
 	loadBashAsk,
 	loadExcluded,
 	matchesAsk,
+	nestedRepos,
 	parseVerdict,
 	probeSandbox,
 	runShguard,
@@ -146,7 +150,7 @@ describe("extension", () => {
 		spawned.length = 0;
 	});
 
-	function load({ stdout = answer("allow"), settingsPath = CLAUDE_SETTINGS, probe = async (): Promise<Error | undefined> => undefined } = {}) {
+	function load({ stdout = answer("allow"), settingsPath = CLAUDE_SETTINGS, probe = async (): Promise<Error | undefined> => undefined, cwd = "/work/repo" } = {}) {
 		let tool: any;
 		let source = SHGUARD_TS;
 		const handlers: Record<string, Function> = {};
@@ -154,7 +158,7 @@ describe("extension", () => {
 		const projects: string[] = [];
 		const probes: string[] = [];
 		const warnings: string[] = [];
-		const ctx = { cwd: "/work/repo", hasUI: true, ui: { notify: (text: string) => warnings.push(text) } };
+		const ctx = { cwd, hasUI: true, ui: { notify: (text: string) => warnings.push(text) } };
 		shguard(
 			{
 				on: (e: string, fn: Function) => (handlers[e] = fn),
@@ -198,14 +202,44 @@ describe("extension", () => {
 		}
 	});
 	test("the wrapper itself is the command, so a hook pi never calls cannot run the model's command", async () => {
-		const real = piCodingAgentFake.createBashToolDefinition;
-		piCodingAgentFake.createBashToolDefinition = (cwd, _options) => real(cwd, { spawnHook: (c: any) => c });
+		bashToolFake.ignoresSpawnHook = true;
 		try {
 			await load().bash({ command: "bun test" });
 			expect(spawned[0].command).toBe(BASH_SANDBOX);
+			expect(spawned[0].env.PI_BASH_CMD).toBeUndefined();
 		} finally {
-			piCodingAgentFake.createBashToolDefinition = real;
+			bashToolFake.ignoresSpawnHook = false;
 		}
+	});
+	test("a pi without the bash tool factory still blocks every bash call", async () => {
+		bashToolFake.throws = true;
+		try {
+			const h = load();
+			expect(h.tool).toBeUndefined();
+			expect((await h.toolCall("bash", "builtin:bash")).block).toBe(true);
+		} finally {
+			bashToolFake.throws = false;
+		}
+	});
+	test("git and gh outside the sandbox are refused while the index lists a nested repo", async () => {
+		const top = mkdtempSync(join(tmpdir(), "pi-shguard-"));
+		const git = (...args: string[]) => execFileSync("git", args, { cwd: top, stdio: "pipe" });
+		git("init", "-q");
+		mkdirSync(join(top, "sub"));
+		mkdirSync(join(top, "dir"));
+		git("update-index", "--add", "--cacheinfo", `160000,${"1".repeat(40)},sub`);
+		await load({ cwd: top }).bash({ command: "git fetch origin" });
+		expect(spawned).toHaveLength(1);
+
+		writeFileSync(join(top, "sub/.git"), "gitdir: ../x\n");
+		expect(await nestedRepos(join(top, "dir"))).toEqual(["sub"]);
+		for (const command of ["git fetch origin", "git pull origin", "gh pr create --fill"]) {
+			await expect(load({ cwd: top }).bash({ command })).rejects.toThrow('nested repository "sub"');
+		}
+		expect(spawned).toHaveLength(1);
+		await load({ cwd: top }).bash({ command: "rex ls" });
+		await load({ cwd: top }).bash({ command: "git status" });
+		expect(spawned.map((s) => s.command).slice(1)).toEqual(["rex ls", BASH_SANDBOX]);
 	});
 	test("a denial after a failed probe says the sandbox is unavailable", async () => {
 		const h = load({ stdout: answer("deny", "r"), probe: async () => new Error("exit 71") });
@@ -293,6 +327,9 @@ describe("extension", () => {
 		await h.bash({ command: 'ls "$HOME/x" ${HOME}/y' });
 		expect(h.payloads[0].tool_input.command).toBe(`ls "${home}/x" ${home}/y`);
 		expect(spawned[0].env.PI_BASH_CMD).toBe(`ls "${home}/x" ${home}/y`);
+		await h.bash({ command: 'gh pr create --body-file "$HOME/x"' });
+		expect(h.payloads[1].tool_input.command).toBe(`gh pr create --body-file "${home}/x"`);
+		expect(spawned[1].command).toBe(`gh pr create --body-file "${home}/x"`);
 	});
 	test("a rex run is blocked by the real permissions.ask list without running shguard", async () => {
 		const h = load();
@@ -366,8 +403,11 @@ describe("probeSandbox", () => {
 	});
 	test("a hang whose child holds stderr open fails at the timeout", async () => {
 		const started = Date.now();
-		expect((await probeSandbox(dir, script("hang", "sleep 4; :"), 200))?.message).toContain("no answer");
+		const survived = join(dir, "survived");
+		expect((await probeSandbox(dir, script("hang", `(sleep 1; touch ${survived}) & sleep 4; :`), 200))?.message).toContain("no answer");
 		expect(Date.now() - started).toBeLessThan(2000);
+		await Bun.sleep(1500);
+		expect(existsSync(survived)).toBe(false);
 	});
 });
 

@@ -100,11 +100,15 @@ Pi coding agent on API-key billing, kept off Claude Code's subscription.
   sandboxed, and `shellPath`/`shellCommandPrefix` in pi's settings do not
   reach the replaced tool. If another extension registered `bash` first (a
   trusted project's `.pi/extensions` load earlier), a `tool_call` handler
-  blocks every bash call. Known gap: the sandbox can still read the Keychain
+  blocks every bash call; that matters after `/reload`, since at startup pi
+  exits on the conflict. Known gap: the sandbox can still read the Keychain
   from a script. Git run outside the sandbox trusts files the sandbox can
-  write: the wrapper denies git's pointer files, and `git-checkpoint.ts` drops
-  tracked nested repos from its index before `git add`, because git would run
-  `git status` inside them under their own config. It first rewrites `$HOME` with `claude-code/mod/hooks/shell-canon.ts`
+  write, and runs inside nested repos its index lists, under their own
+  config. So the wrapper denies git's pointer files, `git-checkpoint.ts` drops
+  nested repos from its index before `git add`, and `shguard.ts` refuses an
+  unsandboxed `git` or `gh` while the index lists a nested repo with a `.git`
+  (initialized submodules included: ask the user to run it). Not covered: git
+  the user types, and a background process that races those checks. It first rewrites `$HOME` with `claude-code/mod/hooks/shell-canon.ts`
   (imported, not copied) and runs the rewritten command. It also blocks any
   command matching a `Bash(...)` entry in `permissions.ask` of
   `claude-code/settings.json` (pi cannot prompt), by ordered word match; if

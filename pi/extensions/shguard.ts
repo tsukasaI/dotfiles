@@ -1,6 +1,8 @@
-import { spawn } from "node:child_process";
-import { readFileSync, realpathSync } from "node:fs";
+import { execFile, spawn } from "node:child_process";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 import { type ExtensionAPI, createBashToolDefinition } from "@earendil-works/pi-coding-agent";
 import { canonicalize } from "../../claude-code/mod/hooks/shell-canon.ts";
 import { CLAUDE_SETTINGS } from "./file-guard.ts";
@@ -156,6 +158,29 @@ export function childEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
 	);
 }
 
+const git = async (cwd: string, args: string[]) =>
+	(await promisify(execFile)("git", args, { cwd, timeout: 10_000, maxBuffer: 128 * 1024 * 1024 })).stdout;
+
+/**
+ * Nested repositories in cwd's index. git and gh run git inside them under their own config, which sandboxed code can write.
+ * Real submodules count too: sandboxed code can also create a git dir under .git/modules.
+ */
+export async function nestedRepos(cwd: string): Promise<string[]> {
+	let root: string;
+	try {
+		root = (await git(cwd, ["rev-parse", "--show-toplevel"])).replace(/\n$/, "");
+	} catch (e) {
+		// A timeout says nothing about the repository; any other failure means git has none to enter here.
+		if ((e as { killed?: boolean }).killed) throw e;
+		return [];
+	}
+	return (await git(root, ["ls-files", "-s", "-z"]))
+		.split("\0")
+		.filter((e) => e.startsWith("160000 "))
+		.map((e) => e.slice(e.indexOf("\t") + 1))
+		.filter((p) => existsSync(join(root, p, ".git")));
+}
+
 export type Probe = (cwd: string) => Promise<Error | undefined>;
 
 export function probeSandbox(cwd: string, bin = BASH_SANDBOX, timeoutMs = 15_000): Promise<Error | undefined> {
@@ -233,8 +258,15 @@ export default function shguard(pi: ExtensionAPI, run: Runner = runShguard, sett
 	const bashTool = (extraEnv: NodeJS.ProcessEnv) =>
 		createBashToolDefinition(process.cwd(), { spawnHook: (c) => ({ ...c, env: { ...childEnv(c.env), ...extraEnv } }) });
 
+	let builtin: ReturnType<typeof bashTool>;
+	try {
+		builtin = bashTool({});
+	} catch {
+		// Not rethrown: on /reload pi would drop this extension, tool_call handler included, and keep its own bash.
+		return;
+	}
 	pi.registerTool({
-		...bashTool({}),
+		...builtin,
 		// Not in a tool_call handler: one that runs later could change the command after the verdict.
 		async execute(id, params, signal, onUpdate, ctx) {
 			if (typeof params?.command !== "string") throw new Error("shguard: bash call without a command string");
@@ -244,7 +276,13 @@ export default function shguard(pi: ExtensionAPI, run: Runner = runShguard, sett
 			const sandboxed = !failed && !runsUnsandboxed(command, excluded);
 			const verdict = await checkCommand(command, ctx.cwd, run, askRules, sandboxed);
 			if (!verdict.allow) throw new Error(failed ? `${verdict.reason} (bash sandbox unavailable this session: strict rules)` : verdict.reason);
-			if (!sandboxed) return bashTool({}).execute(id, { ...params, command }, signal, onUpdate, ctx);
+			if (!sandboxed) {
+				const nested = /^\s*(git|gh)\s/.test(command) ? await nestedRepos(ctx.cwd) : [];
+				if (nested.length > 0) {
+					throw new Error(`shguard.ts: git would run inside the nested repository ${JSON.stringify(nested[0])} outside the sandbox, under its config; ask the user to run this`);
+				}
+				return bashTool({}).execute(id, { ...params, command }, signal, onUpdate, ctx);
+			}
 			// Not the hook swapping in the wrapper: if pi stopped calling the hook, the command would run unsandboxed.
 			return bashTool({ PI_BASH_CMD: command }).execute(id, { ...params, command: BASH_SANDBOX }, signal, onUpdate, ctx);
 		},
