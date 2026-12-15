@@ -1,7 +1,7 @@
 // Lives outside pi/extensions/ because pi loads every .ts file there.
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import gitCheckpoint, { createCheckpoint } from "../extensions/git-checkpoint.ts";
@@ -85,6 +85,36 @@ describe("git-checkpoint", () => {
 		expect(await createCheckpoint(repo, "s1", "same")).toBeUndefined();
 		writeFileSync(join(repo, "new.txt"), "changed\n");
 		expect((await createCheckpoint(repo, "s1", "next"))?.n).toBe(2);
+	});
+
+	test("a planted nested repo's config never runs, and the repo stays in the snapshot", async () => {
+		const dir = mkdtempSync(join(tmpdir(), "pi-cp-nested-"));
+		try {
+			const marker = join(dir, "ran");
+			const top = join(dir, "top");
+			const id = ["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgSign=false"];
+			for (const r of [top, join(top, "sub")]) {
+				mkdirSync(r);
+				sh(r, "init", "-q");
+				writeFileSync(join(r, "f"), "1\n");
+				sh(r, "add", "f");
+				sh(r, ...id, "commit", "-qm", "init");
+			}
+			sh(top, "add", "sub");
+			sh(join(top, "sub"), "config", "core.fsmonitor", `touch ${marker}; false`);
+
+			const cp = await createCheckpoint(top, "s1", "x");
+			expect(sh(top, "ls-tree", cp!.sha, "sub")).toContain("160000 commit");
+			const { api, commands } = fakePi();
+			gitCheckpoint(api);
+			await commands.get("checkpoints").handler("diff 1", fakeCtx(top, "s1").ctx);
+			expect(existsSync(marker)).toBe(false);
+
+			sh(top, "status");
+			expect(existsSync(marker)).toBe(true);
+		} finally {
+			rmSync(dir, { recursive: true, force: true });
+		}
 	});
 
 	test("outside a git repo: no-op", async () => {

@@ -17,10 +17,11 @@ const {
 	loadExcluded,
 	matchesAsk,
 	parseVerdict,
+	probeSandbox,
 	runShguard,
 	runsUnsandboxed,
-	spawnContext,
 } = await import("../extensions/shguard.ts");
+const SHGUARD_TS = join(import.meta.dir, "../extensions/shguard.ts");
 
 const answer = (permissionDecision?: string, permissionDecisionReason?: string) =>
 	JSON.stringify({ hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision, permissionDecisionReason } });
@@ -147,14 +148,19 @@ describe("extension", () => {
 
 	function load({ stdout = answer("allow"), settingsPath = CLAUDE_SETTINGS, probe = async (): Promise<Error | undefined> => undefined } = {}) {
 		let tool: any;
-		let start: Function | undefined;
+		let source = SHGUARD_TS;
+		const handlers: Record<string, Function> = {};
 		const payloads: any[] = [];
 		const projects: string[] = [];
 		const probes: string[] = [];
 		const warnings: string[] = [];
 		const ctx = { cwd: "/work/repo", hasUI: true, ui: { notify: (text: string) => warnings.push(text) } };
 		shguard(
-			{ on: (e: string, fn: Function) => e === "session_start" && (start = fn), registerTool: (t: any) => (tool = t) } as any,
+			{
+				on: (e: string, fn: Function) => (handlers[e] = fn),
+				registerTool: (t: any) => (tool = t),
+				getAllTools: () => [{ name: "read" }, { name: "bash", sourceInfo: { path: source } }],
+			} as any,
 			async (stdin, projectDir) => {
 				payloads.push(JSON.parse(stdin));
 				projects.push(projectDir);
@@ -163,9 +169,54 @@ describe("extension", () => {
 			settingsPath,
 			(cwd) => (probes.push(cwd), probe()),
 		);
-		const bash = (params: any) => tool.execute("id", params, undefined, undefined, ctx);
-		return { tool, bash, start: () => start!({}, ctx), payloads, projects, probes, warnings };
+		const bash = (params: any, signal?: AbortSignal) => tool.execute("id", params, signal, undefined, ctx);
+		const start = (hasUI = true) => handlers.session_start({}, { ...ctx, hasUI });
+		const toolCall = (toolName: string, registeredBy = SHGUARD_TS) => ((source = registeredBy), handlers.tool_call({ toolName, input: {} }, ctx));
+		return { tool, bash, start, toolCall, payloads, projects, probes, warnings };
 	}
+
+	test("bash registered by another extension is blocked; this one's and other tools pass", async () => {
+		const h = load();
+		expect(await h.toolCall("bash")).toBeUndefined();
+		expect((await h.toolCall("bash", CLAUDE_SETTINGS)).block).toBe(true);
+		expect((await h.toolCall("bash", "builtin:bash")).block).toBe(true);
+		expect(await h.toolCall("read", CLAUDE_SETTINGS)).toBeUndefined();
+	});
+	test.each(["bun test", "git push origin feat/x"])("%s keeps the timeout and abort signal, and loses the API key", async (command) => {
+		const before = process.env.ANTHROPIC_API_KEY;
+		process.env.ANTHROPIC_API_KEY = "k";
+		try {
+			const { signal } = new AbortController();
+			await load().bash({ command, timeout: 7 }, signal);
+			expect(spawned[0].timeout).toBe(7);
+			expect(spawned[0].signal).toBe(signal);
+			expect(spawned[0].env.PATH).toBe(process.env.PATH);
+			expect("ANTHROPIC_API_KEY" in spawned[0].env).toBe(false);
+		} finally {
+			if (before === undefined) delete process.env.ANTHROPIC_API_KEY;
+			else process.env.ANTHROPIC_API_KEY = before;
+		}
+	});
+	test("the wrapper itself is the command, so a hook pi never calls cannot run the model's command", async () => {
+		const real = piCodingAgentFake.createBashToolDefinition;
+		piCodingAgentFake.createBashToolDefinition = (cwd, _options) => real(cwd, { spawnHook: (c: any) => c });
+		try {
+			await load().bash({ command: "bun test" });
+			expect(spawned[0].command).toBe(BASH_SANDBOX);
+		} finally {
+			piCodingAgentFake.createBashToolDefinition = real;
+		}
+	});
+	test("a denial after a failed probe says the sandbox is unavailable", async () => {
+		const h = load({ stdout: answer("deny", "r"), probe: async () => new Error("exit 71") });
+		await expect(h.bash({ command: "bun test" })).rejects.toThrow("sandbox unavailable");
+		await expect(load({ stdout: answer("deny", "r") }).bash({ command: "bun test" })).rejects.toThrow(/^shguard: deny \(r\)$/);
+	});
+	test("no warning without a UI", async () => {
+		const h = load({ probe: async () => new Error("exit 71") });
+		await h.start(false);
+		expect(h.warnings).toEqual([]);
+	});
 
 	test("replaces the built-in bash and keeps its prompt text", () => {
 		const { tool } = load();
@@ -292,25 +343,31 @@ describe("routing", () => {
 	});
 });
 
-describe("spawnContext", () => {
+test("childEnv drops the key, billing and self-update variables, the rest stays", () => {
 	const env = { PATH: "/bin", ANTHROPIC_API_KEY: "k", ANTHROPIC_BASE_URL: "u", PI_PACKAGE_DIR: "d", PI_SELF_UPDATE_COMMAND: "c", PI_CODING_AGENT_DIR: "/a" };
-	test("the key, billing and self-update variables are dropped, the rest stays", () => {
-		expect(childEnv(env)).toEqual({ PATH: "/bin", PI_CODING_AGENT_DIR: "/a" });
+	expect(childEnv(env)).toEqual({ PATH: "/bin", PI_CODING_AGENT_DIR: "/a" });
+});
+
+describe("probeSandbox", () => {
+	const dir = mkdtempSync(join(tmpdir(), "pi-shguard-"));
+	const script = (name: string, body: string) => {
+		const path = join(dir, name);
+		writeFileSync(path, `#!/bin/sh\n${body}\n`, { mode: 0o755 });
+		return path;
+	};
+	test("exit 0 with PI_BASH_CMD=true passes", async () => {
+		expect(await probeSandbox(dir, script("ok", '[ "$PI_BASH_CMD" = true ]'))).toBeUndefined();
 	});
-	test("sandboxed: the command moves to PI_BASH_CMD unquoted", () => {
-		const command = "echo \"a'b\" $x\nls";
-		expect(spawnContext({ command, cwd: "/w", env }, true)).toEqual({
-			command: BASH_SANDBOX,
-			cwd: "/w",
-			env: { PATH: "/bin", PI_CODING_AGENT_DIR: "/a", PI_BASH_CMD: command },
-		});
+	test("a nonzero exit fails with its stderr", async () => {
+		expect((await probeSandbox(dir, script("bad", "echo no seatbelt >&2; exit 71")))?.message).toBe("exit 71: no seatbelt");
 	});
-	test("unsandboxed: the command stays and the variables are still dropped", () => {
-		expect(spawnContext({ command: "git push", cwd: "/w", env }, false)).toEqual({
-			command: "git push",
-			cwd: "/w",
-			env: { PATH: "/bin", PI_CODING_AGENT_DIR: "/a" },
-		});
+	test("a missing wrapper fails", async () => {
+		expect((await probeSandbox(dir, join(dir, "absent")))?.message).toContain("ENOENT");
+	});
+	test("a hang whose child holds stderr open fails at the timeout", async () => {
+		const started = Date.now();
+		expect((await probeSandbox(dir, script("hang", "sleep 4; :"), 200))?.message).toContain("no answer");
+		expect(Date.now() - started).toBeLessThan(2000);
 	});
 });
 

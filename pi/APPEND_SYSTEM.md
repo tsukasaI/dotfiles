@@ -6,14 +6,18 @@
   shguard does not allow; the file-guard extension blocks reads of secret
   paths and writes to gitleaks configs, lockfiles, and guard files. Act as if
   each command is final.
-- Bash runs in an OS sandbox: writes reach the cwd and `$TMPDIR` (a new
-  directory for each command), and the network reaches allowlisted domains
-  only. If the TUI warned that the sandbox does not run, bash is unsandboxed
-  and shguard allows fewer commands.
-- `git push/fetch/pull`, `gh` and `go mod`/`go get` need the network or the
-  Keychain and run outside the sandbox, but only as the sole command on the
-  line: no `&&`, `;` or pipe. For git, put `origin` right after the subcommand
-  (`git push origin <branch>`, `git push -u origin <branch>`).
+- Bash runs in an OS sandbox: writes reach the cwd except guarded paths
+  (`.claude/` and `.pi/` config, git hooks and config, most of `~/dotfiles`),
+  and the network reaches allowlisted domains only. A program can write to its
+  own `$TMPDIR`, which is deleted after the command; shguard refuses a command
+  line that names `$TMPDIR`.
+- A refusal that says "bash sandbox unavailable this session" means bash runs
+  unsandboxed and shguard allows fewer commands. Tell me once.
+- `git push/fetch/pull` and `gh` need SSH or the Keychain and run outside the
+  sandbox, but only as the sole command on the line: no `&&`, `;` or pipe. For
+  git, put `origin` right after the subcommand (`git push origin <branch>`,
+  `git push -u origin <branch>`). shguard refuses `go mod` and `go get`: ask
+  me to run them.
 - `Operation not permitted` or a blocked domain is the sandbox refusing. Tell
   me what was refused; do not look for a way around it.
 - When shguard refuses `find`, use `fd` with a path relative to the cwd, the

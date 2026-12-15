@@ -60,6 +60,15 @@ export async function createCheckpoint(cwd: string, sessionId: string, label: st
 		if (existsSync(realIndex)) copyFileSync(realIndex, indexFile);
 		const env = { GIT_INDEX_FILE: indexFile };
 
+		// git runs `git status` inside a nested repo it already tracks, and that repo's config can name a command to run.
+		// `add` takes an untracked one without entering it.
+		const nested = (await gitOk(root, ["ls-files", "-s", "-z"], env))
+			.split("\0")
+			.filter((e) => e.startsWith("160000 "))
+			.map((e) => e.slice(e.indexOf("\t") + 1))
+			.filter((p) => existsSync(join(root, p, ".git")));
+		if (nested.length > 0) await gitOk(root, ["update-index", "--force-remove", "--", ...nested], env);
+
 		await gitOk(root, ["add", "-A", "--", "."], env);
 		const tree = await gitOk(root, ["write-tree"], env);
 
@@ -157,7 +166,7 @@ export default function gitCheckpoint(pi: ExtensionAPI) {
 				case "diff": {
 					const sha = await resolve(arg);
 					if (!sha) return say("Usage: /checkpoints diff <n>  (n from /checkpoints list)", "warning");
-					const stat = await gitOk(root, ["diff", "--stat", sha]);
+					const stat = await gitOk(root, ["diff", "--stat", "--ignore-submodules=dirty", sha]);
 					return say(stat ? `Changes since checkpoint ${arg} (tracked files):\n${stat}` : `No tracked changes since checkpoint ${arg}.`);
 				}
 				case "restore": {

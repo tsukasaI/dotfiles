@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process";
-import { readFileSync } from "node:fs";
-import { type BashSpawnContext, type ExtensionAPI, createBashToolDefinition } from "@earendil-works/pi-coding-agent";
+import { readFileSync, realpathSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { type ExtensionAPI, createBashToolDefinition } from "@earendil-works/pi-coding-agent";
 import { canonicalize } from "../../claude-code/mod/hooks/shell-canon.ts";
 import { CLAUDE_SETTINGS } from "./file-guard.ts";
 
@@ -155,30 +156,47 @@ export function childEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
 	);
 }
 
-export function spawnContext(context: BashSpawnContext, sandboxed: boolean): BashSpawnContext {
-	const env = childEnv(context.env);
-	if (!sandboxed) return { ...context, env };
-	return { ...context, command: BASH_SANDBOX, env: { ...env, PI_BASH_CMD: context.command } };
-}
-
 export type Probe = (cwd: string) => Promise<Error | undefined>;
 
-export const probeSandbox: Probe = (cwd) =>
-	new Promise((resolve) => {
+export function probeSandbox(cwd: string, bin = BASH_SANDBOX, timeoutMs = 15_000): Promise<Error | undefined> {
+	return new Promise((resolve) => {
 		const env = { ...childEnv(process.env), PI_BASH_CMD: "true" };
-		const child = spawn(BASH_SANDBOX, [], { cwd, env, stdio: ["ignore", "ignore", "pipe"], timeout: 15_000 });
+		const child = spawn(bin, [], { cwd, env, stdio: ["ignore", "ignore", "pipe"], detached: true });
+		// Not spawn's timeout option: it signals only the wrapper, and srt would keep stderr open, so close never comes.
+		const timer = setTimeout(() => {
+			resolve(new Error(`no answer in ${timeoutMs} ms`));
+			try {
+				if (child.pid) process.kill(-child.pid, "SIGKILL");
+			} catch {}
+		}, timeoutMs);
 		let stderr = "";
 		child.stderr.setEncoding("utf8");
 		child.stderr.on("data", (s: string) => (stderr += s));
-		child.on("error", resolve);
+		child.on("error", (e) => {
+			clearTimeout(timer);
+			resolve(e);
+		});
 		child.on("close", (code, signal) => {
+			clearTimeout(timer);
 			if (code === 0) return resolve(undefined);
 			const detail = stderr.trim().slice(-300);
 			resolve(new Error(`${signal ? `killed by ${signal}` : `exit ${code}`}${detail ? `: ${detail}` : ""}`));
 		});
 	});
+}
 
 const asError = (e: unknown) => (e instanceof Error ? e : new Error(String(e)));
+
+const SELF = realpathSync(fileURLToPath(import.meta.url));
+
+function ownsBash(pi: ExtensionAPI): boolean {
+	try {
+		const bash = pi.getAllTools().find((t) => t.name === "bash");
+		return bash !== undefined && realpathSync(bash.sourceInfo.path) === SELF;
+	} catch {
+		return false;
+	}
+}
 
 export default function shguard(pi: ExtensionAPI, run: Runner = runShguard, settingsPath = CLAUDE_SETTINGS, probe: Probe = probeSandbox) {
 	let askRules: AskRule[] | Error;
@@ -206,21 +224,29 @@ export default function shguard(pi: ExtensionAPI, run: Runner = runShguard, sett
 		if (excludedError) ctx.ui.notify(`shguard: could not load sandbox.excludedCommands (${excludedError.message}); every bash command runs sandboxed`, "warning");
 	});
 
-	const cwd = process.cwd();
-	const inside = createBashToolDefinition(cwd, { spawnHook: (c) => spawnContext(c, true) });
-	const outside = createBashToolDefinition(cwd, { spawnHook: (c) => spawnContext(c, false) });
+	// The first extension to register a name wins, and a project's extensions load before this one.
+	pi.on("tool_call", async (event) => {
+		if (event.toolName !== "bash" || ownsBash(pi)) return undefined;
+		return { block: true, reason: "shguard: another extension registered the bash tool, so shguard cannot check its commands" };
+	});
+
+	const bashTool = (extraEnv: NodeJS.ProcessEnv) =>
+		createBashToolDefinition(process.cwd(), { spawnHook: (c) => ({ ...c, env: { ...childEnv(c.env), ...extraEnv } }) });
 
 	pi.registerTool({
-		...inside,
+		...bashTool({}),
 		// Not in a tool_call handler: one that runs later could change the command after the verdict.
 		async execute(id, params, signal, onUpdate, ctx) {
 			if (typeof params?.command !== "string") throw new Error("shguard: bash call without a command string");
 			const home = process.env.HOME;
 			const command = canonicalize(params.command, home ? { HOME: home } : {});
-			const sandboxed = !(await probeOnce(ctx.cwd)) && !runsUnsandboxed(command, excluded);
+			const failed = await probeOnce(ctx.cwd);
+			const sandboxed = !failed && !runsUnsandboxed(command, excluded);
 			const verdict = await checkCommand(command, ctx.cwd, run, askRules, sandboxed);
-			if (!verdict.allow) throw new Error(verdict.reason);
-			return (sandboxed ? inside : outside).execute(id, { ...params, command }, signal, onUpdate, ctx);
+			if (!verdict.allow) throw new Error(failed ? `${verdict.reason} (bash sandbox unavailable this session: strict rules)` : verdict.reason);
+			if (!sandboxed) return bashTool({}).execute(id, { ...params, command }, signal, onUpdate, ctx);
+			// Not the hook swapping in the wrapper: if pi stopped calling the hook, the command would run unsandboxed.
+			return bashTool({ PI_BASH_CMD: command }).execute(id, { ...params, command: BASH_SANDBOX }, signal, onUpdate, ctx);
 		},
 	});
 }
