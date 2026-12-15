@@ -9,6 +9,10 @@
 # Not dead config: ~/oss/ doesn't exist yet; kept for future OSS work (#29).
 [includeIf "gitdir:~/oss/"]
 	path = ~/.config/git/gitconfig-oss
+# Not the default `all`: sandboxed code can lay out HEAD, objects, refs and
+# config in a work tree, and git outside the sandbox would run that config.
+[safe]
+	bareRepository = explicit
 [commit]
 	gpgsign = true
 [hook "agent-commit-msg"]
