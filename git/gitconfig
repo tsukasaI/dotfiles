@@ -27,6 +27,9 @@
 	rebase = false
 [fetch]
 	prune = true
+	# Not the default `on-demand`: fetch would run inside a nested repository
+	# that sandboxed code planted, under that repository's config.
+	recurseSubmodules = false
 [merge]
 	conflictstyle = zdiff3
 [rebase]

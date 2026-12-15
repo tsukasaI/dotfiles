@@ -6,11 +6,11 @@ def under($dir; $names): if $dir == "" then [] else $names | map($dir + "/" + .)
 # so denying .git/config alone is not enough.
 def pointers: ["commondir", "gitdir", "config.worktree"];
 def gitPointers:
-  [$dotGit]
+  $dotGits
   + under($gitDir; pointers)
   + under($common; pointers + ["branches", "remotes"] + (pointers | map("worktrees/*/" + .)))
   + ($worktrees | map(under(.; pointers)) | add // [])
-  + ($modules | map(under(.; pointers + ["config", "hooks"])) | add // [])
+  + ($modules | map(under(.; pointers + ["config", "hooks", "branches", "remotes"])) | add // [])
   + under("~/**/.git"; pointers);
 {
   network: {

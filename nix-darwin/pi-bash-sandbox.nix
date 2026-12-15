@@ -15,7 +15,20 @@ writeShellApplication {
     unset PI_BASH_CMD
 
     tmp=$(realpath "''${TMPDIR:-/tmp}")
-    common=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true)
+    cwd=$(pwd -P)
+    dotGit=$cwd/.git
+    if [ -d "$dotGit" ] && [ ! -L "$dotGit" ]; then
+      # Not rev-parse: sandboxed code can move .git/HEAD away, and the empty
+      # answer would drop every deny built from these paths.
+      common=$dotGit
+      gitDir=$dotGit
+      # Not denied as a whole: the deny covers everything below it, and git
+      # commit writes there.
+      dotGit=""
+    else
+      common=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true)
+      gitDir=$(git rev-parse --path-format=absolute --git-dir 2>/dev/null || true)
+    fi
 
     agent=''${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}
     agentReal=$agent
@@ -24,24 +37,38 @@ writeShellApplication {
     factoryReal=$factory
     if [ -e "$factory" ]; then factoryReal=$(realpath "$factory"); fi
 
-    cwd=$(pwd -P)
-    gitDir=$(git rev-parse --path-format=absolute --git-dir 2>/dev/null || true)
-    # Not when it is a real directory: the deny covers everything below it, and
-    # git commit writes there.
-    dotGit=$cwd/.git
-    if [ -d "$dotGit" ] && [ ! -L "$dotGit" ]; then dotGit=""; fi
     # Not a worktrees/* glob: srt pins a literal path's parents against rename,
     # but only the fixed part of a glob, so a worktree's git dir could be swapped.
     worktreeDirs=()
     moduleDirs=()
+    gitFiles=("$dotGit")
+    absolute() {
+      case "$2" in
+        /*) printf '%s' "$2" ;;
+        *) realpath -m -- "$1/$2" ;;
+      esac
+    }
     if [ -n "$common" ]; then
-      shopt -s globstar nullglob
-      for d in "$common"/worktrees/*/; do worktreeDirs+=("''${d%/}"); done
-      for d in "$common"/modules/**/objects/; do moduleDirs+=("''${d%/objects/}"); done
-      shopt -u globstar nullglob
+      shopt -s globstar nullglob dotglob
+      for d in "$common"/worktrees/*/; do
+        d=''${d%/}
+        worktreeDirs+=("$d")
+        if [ -f "$d/gitdir" ]; then gitFiles+=("$(absolute "$d" "$(<"$d/gitdir")")"); fi
+      done
+      # Found by config, not by objects or HEAD: config is denied, so sandboxed
+      # code cannot move it to hide a submodule from the next run.
+      for f in "$common"/modules/**/config "$common"/worktrees/*/modules/**/config; do
+        d=''${f%/config}
+        case "''${d#"$common"}/" in */refs/* | */logs/*) continue ;; esac
+        moduleDirs+=("$d")
+        tree=$(git config --file "$f" core.worktree 2>/dev/null || true)
+        if [ -n "$tree" ]; then gitFiles+=("$(absolute "$d" "$tree")/.git"); fi
+      done
+      shopt -u globstar nullglob dotglob
     fi
     worktrees=$(jq -n '$ARGS.positional' --args -- "''${worktreeDirs[@]}")
     modules=$(jq -n '$ARGS.positional' --args -- "''${moduleDirs[@]}")
+    dotGits=$(jq -n '$ARGS.positional' --args -- "''${gitFiles[@]}")
     home=$(realpath "$HOME")
     dropDot=0
     case "$cwd" in
@@ -71,7 +98,7 @@ writeShellApplication {
     jq -n --argjson base "$base" --slurpfile cs ${../claude-code/settings.json} \
       --arg agent "$agent" --arg agentReal "$agentReal" --arg factoryReal "$factoryReal" \
       --arg cwd "$cwd" --arg dropDot "$dropDot" \
-      --arg common "$common" --arg gitDir "$gitDir" --arg dotGit "$dotGit" \
+      --arg common "$common" --arg gitDir "$gitDir" --argjson dotGits "$dotGits" \
       --argjson worktrees "$worktrees" --argjson modules "$modules" \
       -f ${./pi-bash-sandbox/srt-settings.jq} >"$file"
     chmod 444 "$file"
