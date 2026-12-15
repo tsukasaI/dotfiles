@@ -30,6 +30,18 @@ writeShellApplication {
     # git commit writes there.
     dotGit=$cwd/.git
     if [ -d "$dotGit" ] && [ ! -L "$dotGit" ]; then dotGit=""; fi
+    # Not a worktrees/* glob: srt pins a literal path's parents against rename,
+    # but only the fixed part of a glob, so a worktree's git dir could be swapped.
+    worktreeDirs=()
+    moduleDirs=()
+    if [ -n "$common" ]; then
+      shopt -s globstar nullglob
+      for d in "$common"/worktrees/*/; do worktreeDirs+=("''${d%/}"); done
+      for d in "$common"/modules/**/objects/; do moduleDirs+=("''${d%/objects/}"); done
+      shopt -u globstar nullglob
+    fi
+    worktrees=$(jq -n '$ARGS.positional' --args -- "''${worktreeDirs[@]}")
+    modules=$(jq -n '$ARGS.positional' --args -- "''${moduleDirs[@]}")
     home=$(realpath "$HOME")
     dropDot=0
     case "$cwd" in
@@ -60,6 +72,7 @@ writeShellApplication {
       --arg agent "$agent" --arg agentReal "$agentReal" --arg factoryReal "$factoryReal" \
       --arg cwd "$cwd" --arg dropDot "$dropDot" \
       --arg common "$common" --arg gitDir "$gitDir" --arg dotGit "$dotGit" \
+      --argjson worktrees "$worktrees" --argjson modules "$modules" \
       -f ${./pi-bash-sandbox/srt-settings.jq} >"$file"
     chmod 444 "$file"
 

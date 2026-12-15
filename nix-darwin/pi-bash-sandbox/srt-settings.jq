@@ -8,9 +8,9 @@ def pointers: ["commondir", "gitdir", "config.worktree"];
 def gitPointers:
   [$dotGit]
   + under($gitDir; pointers)
-  + under($common; pointers
-      + (pointers | map("worktrees/*/" + .))
-      + ["modules/**/config", "modules/**/hooks", "modules/**/commondir", "modules/**/config.worktree"])
+  + under($common; pointers + ["branches", "remotes"] + (pointers | map("worktrees/*/" + .)))
+  + ($worktrees | map(under(.; pointers)) | add // [])
+  + ($modules | map(under(.; pointers + ["config", "hooks"])) | add // [])
   + under("~/**/.git"; pointers);
 {
   network: {
