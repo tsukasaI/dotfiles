@@ -1,6 +1,17 @@
 # Rendered per run: base comes from prepush's template (no second copy of its lists), so $base is that render.
 $cs[0].sandbox as $claude
 | def clean: map(select(. != "" and . != "/hooks" and . != "/config")) | unique;
+def under($dir; $names): if $dir == "" then [] else $names | map($dir + "/" + .) end;
+# git outside the sandbox follows these to a config that can name a command to run (core.fsmonitor, core.sshCommand),
+# so denying .git/config alone is not enough.
+def pointers: ["commondir", "gitdir", "config.worktree"];
+def gitPointers:
+  $dotGits
+  + under($gitDir; pointers)
+  + under($common; pointers + ["branches", "remotes"] + (pointers | map("worktrees/*/" + .)))
+  + ($worktrees | map(under(.; pointers)) | add // [])
+  + ($modules | map(under(.; pointers + ["config", "hooks", "branches", "remotes"])) | add // [])
+  + under("~/**/.git"; pointers);
 {
   network: {
     allowedDomains: $claude.network.allowedDomains,
@@ -19,7 +30,7 @@ $cs[0].sandbox as $claude
       | map(select(. != "~/.cache" and ($dropDot != "1" or . != ".")))
       | clean
     ),
-    denyWrite: ($base.filesystem.denyWrite + $claude.filesystem.denyWrite + [
+    denyWrite: ($base.filesystem.denyWrite + $claude.filesystem.denyWrite + gitPointers + [
       $agent, $agentReal, "~/.pi/agent",
       "~/.zshenv", "~/.zprofile", "~/.zshrc",
       "~/.local/bin", $factoryReal,
