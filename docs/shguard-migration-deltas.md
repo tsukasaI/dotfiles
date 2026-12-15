@@ -1179,6 +1179,11 @@ listed in its row and blocked by a named rule (`dotfiles-git-reset-discard-workt
 `restore`, `clean`, `rm` get no row. Also allowed by decision: `gh pr merge`
 (review-gate decides when) and `git stash drop|clear`.
 
+Update 2026-12-15 (owner decision): the `gh pr checkout` row is removed.
+gh runs outside the sandbox, so its checkout is not bound by denyWrite.
+Checking out a branch is left to the user (`worktree-flow`:
+`git worktree add`).
+
 - **gap (pending upstream)** `git push --force-with-lease` stays refused
   although the owner wants it: the embedded `git-push-force-with-lease` is
   an Ask, and a user config can neither disable an embedded rule nor

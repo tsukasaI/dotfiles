@@ -165,7 +165,7 @@ case_ "fetch origin"                     'git fetch origin'                    a
 case_ "pull --rebase origin main"        'git pull --rebase origin main'       allow
 case_ "gh extension install"             'gh extension install a/b'            deny
 case_ "gh alias set --shell"             "gh alias set x --shell 'sh -c y'"    deny
-case_ "gh pr checkout"                   'gh pr checkout 5'                    allow "only --force is blocked"
+case_ "gh pr checkout"                   'gh pr checkout 5'                    deny "no row: gh writes the PR branch outside the sandbox"
 case_ "gh release download"              'gh release download -R a/b -D x'    deny
 case_ "gh issue --body-file"             'gh issue create -t t --body-file /etc/x/.netrc' deny "dotfiles-gh-upload-path lists every existing root entry but /private/tmp and /tmp"
 case_ "gh api -F @file"                  'gh api x -F k=@/x/.netrc'            deny
@@ -345,7 +345,7 @@ case_ "gh body-file case-folded"         'gh issue create -t t -F /PRIVATE/VAR/r
 case_ "gh body-file /tmp scratch"        'gh issue create -t t -F /tmp/claude-501/b.md' allow
 case_ "gh body-file in repo"             'gh issue create -t t -F docs/body.md' allow
 case_ "gh pr comment --delete-last"      'gh pr comment 12 --delete-last'      deny "the row lists no --delete-last"
-case_ "gh pr checkout --force"           'gh pr checkout 12 --force'           deny "not in the row"
+case_ "gh pr checkout --force"           'gh pr checkout 12 --force'           deny "no row"
 case_ "gh pr merge squash"               'gh pr merge 12 --squash --delete-branch' allow "owner decision; review-gate decides when"
 case_ "gh pr merge --admin"              'gh pr merge 12 --squash --admin'     deny "not in the row"
 case_ "gh issue close"                   'gh issue close 5 --reason completed' allow
