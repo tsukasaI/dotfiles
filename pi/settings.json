@@ -2,7 +2,7 @@
   "defaultProvider": "anthropic",
   "defaultModel": "claude-opus-5-5",
   "enableInstallTelemetry": false,
-  "lastChangelogVersion": "1.9.0",
+  "lastChangelogVersion": "1.10.0",
   "extensions": [
     "~/dotfiles/pi/extensions",
     "-builtin:mcp",
