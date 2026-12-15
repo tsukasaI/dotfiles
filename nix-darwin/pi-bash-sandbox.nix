@@ -25,6 +25,11 @@ writeShellApplication {
     if [ -e "$factory" ]; then factoryReal=$(realpath "$factory"); fi
 
     cwd=$(pwd -P)
+    gitDir=$(git rev-parse --path-format=absolute --git-dir 2>/dev/null || true)
+    # Not when it is a real directory: the deny covers everything below it, and
+    # git commit writes there.
+    dotGit=$cwd/.git
+    if [ -d "$dotGit" ] && [ ! -L "$dotGit" ]; then dotGit=""; fi
     home=$(realpath "$HOME")
     dropDot=0
     case "$cwd" in
@@ -54,6 +59,7 @@ writeShellApplication {
     jq -n --argjson base "$base" --slurpfile cs ${../claude-code/settings.json} \
       --arg agent "$agent" --arg agentReal "$agentReal" --arg factoryReal "$factoryReal" \
       --arg cwd "$cwd" --arg dropDot "$dropDot" \
+      --arg common "$common" --arg gitDir "$gitDir" --arg dotGit "$dotGit" \
       -f ${./pi-bash-sandbox/srt-settings.jq} >"$file"
     chmod 444 "$file"
 
