@@ -14,12 +14,22 @@ $cs[0].sandbox as $claude
       "~/.local/state/pi-bash-sandbox"
     ] | clean),
     allowRead: ($claude.filesystem.allowRead | clean),
-    allowWrite: ($base.filesystem.allowWrite + $claude.filesystem.allowWrite | clean),
+    allowWrite: (
+      $base.filesystem.allowWrite + $claude.filesystem.allowWrite
+      | map(select(. != "~/.cache" and ($dropDot != "1" or . != ".")))
+      | clean
+    ),
     denyWrite: ($base.filesystem.denyWrite + $claude.filesystem.denyWrite + [
       $agent, $agentReal, "~/.pi/agent",
       "~/.zshenv", "~/.zprofile", "~/.zshrc",
       "~/.local/bin", $factoryReal,
-      "~/.local/state/pi-bash-sandbox"
+      "~/.local/state/pi-bash-sandbox", "~/.cache/zsh",
+      ($cwd + "/.pi"), ($cwd + "/.claude/settings.json"),
+      ($cwd + "/.claude/settings.local.json"), ($cwd + "/.claude/hooks"),
+      ($cwd + "/.claude/skills"),
+      "~/**/.pi/extensions", "~/**/.pi/settings.json",
+      "~/**/.claude/settings.json", "~/**/.claude/settings.local.json",
+      "~/**/.claude/hooks", "~/**/.claude/skills"
     ] | clean)
   }
 }

@@ -32,7 +32,7 @@
     denyWrite: [
       "~/**/lefthook.*", "~/**/lefthook-local.*", "~/**/.lefthook*",
       "~/**/.gitleaks.toml", "~/**/.gitleaksignore",
-      "~/**/.git/hooks", "~/**/.githooks", "~/**/.git/config",
+      "~/**/.git/hooks", "~/**/.githooks", "~/**/.git/config", "~/.cache/zsh",
       ($common + "/hooks"), ($common + "/config")
     ]
   }

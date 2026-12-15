@@ -24,12 +24,25 @@ writeShellApplication {
     factoryReal=$factory
     if [ -e "$factory" ]; then factoryReal=$(realpath "$factory"); fi
 
+    cwd=$(pwd -P)
+    home=$(realpath "$HOME")
+    dropDot=0
+    case "$cwd" in
+      / | "$home") dropDot=1 ;;
+      "$home"/.* | "$home"/.*/* | "$home"/Library | "$home"/Library/*) dropDot=1 ;;
+    esac
+    case "$home/" in
+      "$cwd"/*) dropDot=1 ;;
+    esac
+
     state=$HOME/.local/state/pi-bash-sandbox
+    file=""
+    tmpdir=""
+    trap 'rm -rf -- ''${file:+"$file"} ''${tmpdir:+"$tmpdir"}' EXIT
     mkdir -p "$state"
     chmod 700 "$state"
     file=$(mktemp "$state/srt.XXXXXX")
     tmpdir=$(mktemp -d "$tmp/pi-bash-sandbox.XXXXXX")
-    trap 'rm -rf "$file" "$tmpdir"' EXIT
 
     # srt sets the child's TMPDIR to this, or to /tmp/claude, which exists only
     # while a Claude Code session runs.
@@ -40,6 +53,7 @@ writeShellApplication {
       -f ${./prepush-sandbox/srt-settings.jq})
     jq -n --argjson base "$base" --slurpfile cs ${../claude-code/settings.json} \
       --arg agent "$agent" --arg agentReal "$agentReal" --arg factoryReal "$factoryReal" \
+      --arg cwd "$cwd" --arg dropDot "$dropDot" \
       -f ${./pi-bash-sandbox/srt-settings.jq} >"$file"
     chmod 444 "$file"
 
