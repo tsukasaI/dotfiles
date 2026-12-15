@@ -63,6 +63,7 @@
 10. pi: 拒否パスの親に対する grep/find/ls、`extensions/` の新規ファイルによるツール登録、`!` コマンドは対象外（`.claude/rules/pi.md` の Known gaps）
 11. mod のフックは fail-open。安全を担うものは置かない設計（`claude-code/hooks/README.md`）
 12. cloud の gitleaks はバージョン固定のみ（`claude-code/cloud/CLAUDE.md`）
+13. agent-guard は環境変数（`CLAUDECODE`、`PI_AGENT`）でエージェントのコミットを見分ける規約の検査で、境界ではない。エージェントが自分の子プロセスで外せる。main を守るのは GitHub の ruleset（PR 必須、force push と削除の禁止）（`git/agent-guard`、2026-12-15 に所有者が受容）
 
 ### 既知だが、受容と明記されていないもの
 
