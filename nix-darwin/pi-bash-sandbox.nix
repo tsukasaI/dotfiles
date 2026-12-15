@@ -56,10 +56,12 @@ writeShellApplication {
         if [ -f "$d/gitdir" ]; then gitFiles+=("$(absolute "$d" "$(<"$d/gitdir")")"); fi
       done
       # Found by config, not by objects or HEAD: config is denied, so sandboxed
-      # code cannot move it to hide a submodule from the next run.
+      # code cannot move it to hide a submodule from the next run. Branches named
+      # */config match too; skipping refs/ would miss a submodule named so.
       for f in "$common"/modules/**/config "$common"/worktrees/*/modules/**/config; do
+        # A planted FIFO would hang git config.
+        [ -f "$f" ] || continue
         d=''${f%/config}
-        case "''${d#"$common"}/" in */refs/* | */logs/*) continue ;; esac
         moduleDirs+=("$d")
         tree=$(git config --file "$f" core.worktree 2>/dev/null || true)
         if [ -n "$tree" ]; then gitFiles+=("$(absolute "$d" "$tree")/.git"); fi
