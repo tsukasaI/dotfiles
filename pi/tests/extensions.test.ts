@@ -122,6 +122,19 @@ describe("git-checkpoint", () => {
 			rmSync(dir, { recursive: true, force: true });
 		}
 	});
+	test("a SHA-256 repo with a submodule gets a checkpoint", async () => {
+		const top = mkdtempSync(join(tmpdir(), "pi-cp-sha256-"));
+		try {
+			sh(top, "init", "-q", "--object-format=sha256");
+			mkdirSync(join(top, "sub"));
+			const head = "1".repeat(64);
+			execFileSync("git", ["update-index", "-z", "--index-info"], { cwd: top, input: `160000 ${head}\tsub\0` });
+			const cp = await createCheckpoint(top, "s1", "x");
+			expect(sh(top, "ls-tree", cp!.sha)).toContain(`160000 commit ${head}\tsub`);
+		} finally {
+			rmSync(top, { recursive: true, force: true });
+		}
+	});
 	test("an uninitialized and an ignored submodule stay in the snapshot, a deleted one does not", async () => {
 		const dir = mkdtempSync(join(tmpdir(), "pi-cp-sub-"));
 		try {

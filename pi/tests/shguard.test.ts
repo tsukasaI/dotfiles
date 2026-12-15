@@ -240,6 +240,12 @@ describe("extension", () => {
 		await load({ cwd: top }).bash({ command: "rex ls" });
 		await load({ cwd: top }).bash({ command: "git status" });
 		expect(spawned.map((s) => s.command).slice(1)).toEqual(["rex ls", BASH_SANDBOX]);
+
+		const unsandboxed = load({ cwd: top, probe: async () => new Error("exit 71") });
+		for (const command of ["git status", "ls && git status", "ls; /usr/bin/git status"]) {
+			await expect(unsandboxed.bash({ command })).rejects.toThrow('nested repository "sub"');
+		}
+		expect(spawned).toHaveLength(3);
 	});
 	test("a denial after a failed probe says the sandbox is unavailable", async () => {
 		const h = load({ stdout: answer("deny", "r"), probe: async () => new Error("exit 71") });

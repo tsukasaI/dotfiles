@@ -252,7 +252,7 @@ export default function shguard(pi: ExtensionAPI, run: Runner = runShguard, sett
 	// The first extension to register a name wins, and a project's extensions load before this one.
 	pi.on("tool_call", async (event) => {
 		if (event.toolName !== "bash" || ownsBash(pi)) return undefined;
-		return { block: true, reason: "shguard: another extension registered the bash tool, so shguard cannot check its commands" };
+		return { block: true, reason: "shguard: the bash tool is not shguard's (another extension registered it first, or pi's tool factory failed), so its commands go unchecked" };
 	});
 
 	const bashTool = (extraEnv: NodeJS.ProcessEnv) =>
@@ -277,7 +277,8 @@ export default function shguard(pi: ExtensionAPI, run: Runner = runShguard, sett
 			const verdict = await checkCommand(command, ctx.cwd, run, askRules, sandboxed);
 			if (!verdict.allow) throw new Error(failed ? `${verdict.reason} (bash sandbox unavailable this session: strict rules)` : verdict.reason);
 			if (!sandboxed) {
-				const nested = /^\s*(git|gh)\s/.test(command) ? await nestedRepos(ctx.cwd) : [];
+				// Anywhere on the line: after a failed probe, compound lines run here too.
+				const nested = tokens(command).some((t) => t === "git" || t === "gh") ? await nestedRepos(ctx.cwd) : [];
 				if (nested.length > 0) {
 					throw new Error(`shguard.ts: git would run inside the nested repository ${JSON.stringify(nested[0])} outside the sandbox, under its config; ask the user to run this`);
 				}

@@ -69,7 +69,7 @@ export async function createCheckpoint(cwd: string, sessionId: string, label: st
 		const pathOf = (entry: string) => entry.slice(entry.indexOf("\t") + 1);
 		const nested = (await entries()).filter((e) => e.startsWith("160000 "));
 		const updateIndex = (lines: string[]) => gitOk(root, ["update-index", "-z", "--index-info"], env, lines.map((l) => `${l}\0`).join(""));
-		if (nested.length > 0) await updateIndex(nested.map((e) => `0 ${"0".repeat(40)}\t${pathOf(e)}`));
+		if (nested.length > 0) await updateIndex(nested.map((e) => `0 ${"0".repeat(e.split(" ")[1].length)}\t${pathOf(e)}`));
 
 		await gitOk(root, ["add", "-A", "--", "."], env);
 
