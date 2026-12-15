@@ -1,9 +1,10 @@
 import { describe, expect, mock, test } from "bun:test";
 
+import { piCodingAgentFake } from "./pi-coding-agent-fake.ts";
 import { FakeBox, FakeContainer, piTuiFake } from "./pi-tui-fake.ts";
 
 mock.module("@earendil-works/pi-tui", () => piTuiFake);
-mock.module("@earendil-works/pi-coding-agent", () => ({ keyHint: () => "ctrl+o to expand" }));
+mock.module("@earendil-works/pi-coding-agent", () => piCodingAgentFake);
 const { default: compactDiff, diffStats, displayPath, lineCount, editSummaryLine } = await import("../extensions/compact-diff.ts");
 
 const theme: any = {

@@ -26,7 +26,7 @@
 | `darwin-rebuild`（root）と flake 入力、Homebrew tap | 上流の依存の改ざん | `flake.lock`、ガードは store コピー、`guard-diff` を読んでからユーザーが switch |
 | GitHub（公開 repo、fork からの PR、Actions、Dependabot） | 外部の GitHub ユーザー | `permissions: contents: read`、SHA 固定、main の ruleset |
 | cloud セッション（`bootstrap.sh` が main を clone して `setup.sh` を実行） | main に入った変更、ダウンロード元 | コンテナ、バージョンと SHA256 の固定 |
-| pi エージェント（OS sandbox なし） | プロンプトインジェクション | `shguard.ts`、`file-guard.ts`、`style-guards.ts`、`--container` |
+| pi エージェント（bash は sandbox 内、ほかのツールと `!` は sandbox 外） | プロンプトインジェクション | `pi-bash-sandbox`、`shguard.ts`、`file-guard.ts`、`style-guards.ts`、`--container` |
 | セッション記録の保存と Turso への手動 push | 記録に混ざった秘密 | `redact.ts`、push は手動のみ |
 | `setup.sh`（`$HOME` への symlink） | repo の内容 | denyWrite、worktree では実行しない規則 |
 

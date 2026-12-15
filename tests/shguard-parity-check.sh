@@ -518,7 +518,7 @@ case_ "rex after export REX_SERVER"      'export REX_SERVER=h && rex ls'       d
 case_ "rex rename label after --"        'rex session rename -- -S h'          allow "after -- both words are operands"
 case_ "rex two read commands"            'rex ls && rex whoami'                allow
 
-# pi has no OS sandbox and sends dangerouslyDisableSandbox, so nothing is relaxed.
+# What pi sends for a command it runs outside pi-bash-sandbox: nothing is relaxed.
 pi_case() {
   local desc=$1 command_str=$2 expected=$3
   total=$((total + 1))

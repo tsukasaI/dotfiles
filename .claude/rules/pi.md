@@ -80,14 +80,35 @@ Pi coding agent on API-key billing, kept off Claude Code's subscription.
   the prompt stays fixed: a rule edit takes effect in the next session.
   Pi itself (checked in 1.8.0) reads neither directory, and the extension never
   matches `paths:` against files: the model decides which listed rule to read.
-  `shguard.ts` runs each model-issued bash command through
-  `shguard-hook` on stdin as the same PreToolUse JSON the Claude Code hook
-  gets (same store copy of `config.toml`), with `dangerouslyDisableSandbox:
-  true` because pi has no OS sandbox, so shguard's `[sandbox]` relaxation
-  never applies to pi; it reads
+  `shguard.ts` replaces the built-in `bash` tool. Each command runs inside
+  `pi-bash-sandbox` (`nix-darwin/pi-bash-sandbox.nix`: srt, with the sandbox
+  settings of `claude-code/settings.json` plus pi's own write denials),
+  except a single command matching `sandbox.excludedCommands` there (git
+  push/fetch/pull, gh, go mod/get, rex reads), which runs outside it. A
+  compound line or a pipe always runs inside. The verdict comes first, in the
+  tool's `execute()`: `shguard-hook` gets the same PreToolUse JSON on stdin as
+  from the Claude Code hook (same store copy of `config.toml`), with
+  `dangerouslyDisableSandbox: false` for a sandboxed command, so shguard's
+  `[sandbox]` relaxation applies, and `true` otherwise. Keep that pairing:
+  nothing may run outside the sandbox on a relaxed verdict. It reads
   `hookSpecificOutput.permissionDecision`, and blocks anything but `allow`
-  (including `ask`), fail-closed; `!` commands are not
-  gated. It first rewrites `$HOME` with `claude-code/mod/hooks/shell-canon.ts`
+  (including `ask`), fail-closed. `ANTHROPIC_*`, `PI_PACKAGE_DIR` and
+  `PI_SELF_UPDATE_COMMAND` are dropped from every command's environment.
+  `session_start` runs `true` in the sandbox; if that fails, the session's
+  commands all run unsandboxed under the strict verdict, with a TUI warning
+  (a session without a UI shows none). `!` commands are neither gated nor
+  sandboxed, and `shellPath`/`shellCommandPrefix` in pi's settings do not
+  reach the replaced tool. If another extension registered `bash` first (a
+  trusted project's `.pi/extensions` load earlier), a `tool_call` handler
+  blocks every bash call; that matters after `/reload`, since at startup pi
+  exits on the conflict. Known gap: the sandbox can still read the Keychain
+  from a script. Git run outside the sandbox trusts files the sandbox can
+  write, and runs inside nested repos its index lists, under their own
+  config. So the wrapper denies git's pointer files, `git-checkpoint.ts` drops
+  nested repos from its index before `git add`, and `shguard.ts` refuses an
+  unsandboxed `git` or `gh` while the index lists a nested repo with a `.git`
+  (initialized submodules included: ask the user to run it). Not covered: git
+  the user types, and a background process that races those checks. It first rewrites `$HOME` with `claude-code/mod/hooks/shell-canon.ts`
   (imported, not copied) and runs the rewritten command. It also blocks any
   command matching a `Bash(...)` entry in `permissions.ask` of
   `claude-code/settings.json` (pi cannot prompt), by ordered word match; if
