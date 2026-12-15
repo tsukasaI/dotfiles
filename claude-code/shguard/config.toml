@@ -1250,7 +1250,8 @@ positionals = []
 # strict heads, and relaxing them would hide the wrapped command from the Block
 # rules. A strict head also matches by prefix: sh blocks sha256sum and shguard,
 # git blocks gitleaks, which is why those keep their rows.
-# pi has no sandbox, so it sends dangerouslyDisableSandbox and gets no relaxation.
+# pi gets the relaxation only for a command it runs in pi-bash-sandbox; for any
+# other it sends dangerouslyDisableSandbox.
 [sandbox]
 strict_heads = [
   "git", "gh", "go", "security", "nix", "darwin-rebuild", "gpg", "launchctl",

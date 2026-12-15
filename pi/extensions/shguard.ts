@@ -1,13 +1,13 @@
 import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
-import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { type BashSpawnContext, type ExtensionAPI, createBashToolDefinition } from "@earendil-works/pi-coding-agent";
 import { canonicalize } from "../../claude-code/mod/hooks/shell-canon.ts";
 import { CLAUDE_SETTINGS } from "./file-guard.ts";
 
 export type Verdict = { allow: true } | { allow: false; reason: string };
 
-export function hookPayload(command: string, cwd: string): string {
-	return JSON.stringify({ tool_name: "Bash", tool_input: { command, dangerouslyDisableSandbox: true }, hook_event_name: "PreToolUse", cwd });
+export function hookPayload(command: string, cwd: string, sandboxed: boolean): string {
+	return JSON.stringify({ tool_name: "Bash", tool_input: { command, dangerouslyDisableSandbox: !sandboxed }, hook_event_name: "PreToolUse", cwd });
 }
 
 /** Interprets shguard's hook output; anything but a well-formed allow is a block (Ask included: pi cannot answer one). */
@@ -105,31 +105,122 @@ function askBlock(command: string, rules: AskRule[] | Error): Verdict | undefine
 
 // Not two directories: pi starts every bash call in the session's cwd, so a
 // `cd` never carries over and the cwd is always the project.
-export async function checkCommand(command: string, cwd: string, run: Runner, askRules: AskRule[] | Error): Promise<Verdict> {
+export async function checkCommand(command: string, cwd: string, run: Runner, askRules: AskRule[] | Error, sandboxed = false): Promise<Verdict> {
 	const blocked = askBlock(command, askRules);
 	if (blocked) return blocked;
-	const { stdout, error } = await run(hookPayload(command, cwd), cwd);
+	const { stdout, error } = await run(hookPayload(command, cwd, sandboxed), cwd);
 	if (!stdout.trim()) return { allow: false, reason: `shguard did not run: ${error?.message ?? "no output"}` };
 	return parseVerdict(stdout);
 }
 
-export default function shguard(pi: ExtensionAPI, run: Runner = runShguard, settingsPath = CLAUDE_SETTINGS) {
+export type Exclusion = { text: string; prefix: boolean };
+
+// An entry this cannot read is dropped, not an error: a command no entry matches runs sandboxed.
+export function loadExcluded(settingsPath = CLAUDE_SETTINGS): Exclusion[] {
+	const list = JSON.parse(readFileSync(settingsPath, "utf8"))?.sandbox?.excludedCommands;
+	if (!Array.isArray(list)) throw new Error("sandbox.excludedCommands is not a list");
+	return list
+		.filter((e): e is string => typeof e === "string")
+		.map((e) => ({ text: e.replace(/:\*$/, "").trim(), prefix: e.endsWith(":*") }))
+		.filter((e) => e.text !== "" && !e.text.includes("*"));
+}
+
+function isSingleCommand(command: string): boolean {
+	let quote = "";
+	for (let i = 0; i < command.length; i++) {
+		const c = command[i];
+		if (quote === "'") {
+			if (c === "'") quote = "";
+		} else if (c === "\\") i++;
+		else if (c === "`" || (c === "$" && command[i + 1] === "(")) return false;
+		else if (quote === '"') {
+			if (c === '"') quote = "";
+		} else if (c === "'" || c === '"') quote = c;
+		else if (/[;|()\n\r]/.test(c) || (c === "&" && command[i - 1] !== ">")) return false;
+	}
+	return quote === "";
+}
+
+/** Routing only, not a permission: a command routed outside the sandbox still needs shguard's strict verdict. */
+export function runsUnsandboxed(command: string, excluded: Exclusion[]): boolean {
+	const cmd = command.trim();
+	return isSingleCommand(cmd) && excluded.some((e) => cmd === e.text || (e.prefix && cmd.startsWith(`${e.text} `)));
+}
+
+export const BASH_SANDBOX = "/run/current-system/sw/bin/pi-bash-sandbox";
+
+export function childEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+	return Object.fromEntries(
+		Object.entries(env).filter(([k]) => !k.startsWith("ANTHROPIC_") && k !== "PI_PACKAGE_DIR" && k !== "PI_SELF_UPDATE_COMMAND"),
+	);
+}
+
+export function spawnContext(context: BashSpawnContext, sandboxed: boolean): BashSpawnContext {
+	const env = childEnv(context.env);
+	if (!sandboxed) return { ...context, env };
+	return { ...context, command: BASH_SANDBOX, env: { ...env, PI_BASH_CMD: context.command } };
+}
+
+export type Probe = (cwd: string) => Promise<Error | undefined>;
+
+export const probeSandbox: Probe = (cwd) =>
+	new Promise((resolve) => {
+		const env = { ...childEnv(process.env), PI_BASH_CMD: "true" };
+		const child = spawn(BASH_SANDBOX, [], { cwd, env, stdio: ["ignore", "ignore", "pipe"], timeout: 15_000 });
+		let stderr = "";
+		child.stderr.setEncoding("utf8");
+		child.stderr.on("data", (s: string) => (stderr += s));
+		child.on("error", resolve);
+		child.on("close", (code, signal) => {
+			if (code === 0) return resolve(undefined);
+			const detail = stderr.trim().slice(-300);
+			resolve(new Error(`${signal ? `killed by ${signal}` : `exit ${code}`}${detail ? `: ${detail}` : ""}`));
+		});
+	});
+
+const asError = (e: unknown) => (e instanceof Error ? e : new Error(String(e)));
+
+export default function shguard(pi: ExtensionAPI, run: Runner = runShguard, settingsPath = CLAUDE_SETTINGS, probe: Probe = probeSandbox) {
 	let askRules: AskRule[] | Error;
 	try {
 		askRules = loadBashAsk(settingsPath);
 	} catch (e) {
-		askRules = e instanceof Error ? e : new Error(String(e));
+		askRules = asError(e);
+	}
+	let excluded: Exclusion[] = [];
+	let excludedError: Error | undefined;
+	try {
+		excluded = loadExcluded(settingsPath);
+	} catch (e) {
+		excludedError = asError(e);
 	}
 
-	pi.on("tool_call", async (event, ctx) => {
-		if (event.toolName !== "bash") return undefined;
-		const command = (event.input as { command?: unknown }).command;
-		if (typeof command !== "string") return { block: true, reason: "shguard: bash call without a command string" };
-		const home = process.env.HOME;
-		const canon = canonicalize(command, home ? { HOME: home } : {});
-		const verdict = await checkCommand(canon, ctx.cwd, run, askRules);
-		if (!verdict.allow) return { block: true, reason: verdict.reason };
-		(event.input as { command: string }).command = canon;
-		return undefined;
+	let probed: Promise<Error | undefined> | undefined;
+	const probeOnce = (cwd: string) => (probed ??= probe(cwd).catch(asError));
+
+	pi.on("session_start", async (_event, ctx) => {
+		probed = undefined;
+		const failed = await probeOnce(ctx.cwd);
+		if (!ctx.hasUI) return;
+		if (failed) ctx.ui.notify(`shguard: pi-bash-sandbox does not run (${failed.message}); bash runs without a sandbox, under shguard's strict rules`, "warning");
+		if (excludedError) ctx.ui.notify(`shguard: could not load sandbox.excludedCommands (${excludedError.message}); every bash command runs sandboxed`, "warning");
+	});
+
+	const cwd = process.cwd();
+	const inside = createBashToolDefinition(cwd, { spawnHook: (c) => spawnContext(c, true) });
+	const outside = createBashToolDefinition(cwd, { spawnHook: (c) => spawnContext(c, false) });
+
+	pi.registerTool({
+		...inside,
+		// Not in a tool_call handler: one that runs later could change the command after the verdict.
+		async execute(id, params, signal, onUpdate, ctx) {
+			if (typeof params?.command !== "string") throw new Error("shguard: bash call without a command string");
+			const home = process.env.HOME;
+			const command = canonicalize(params.command, home ? { HOME: home } : {});
+			const sandboxed = !(await probeOnce(ctx.cwd)) && !runsUnsandboxed(command, excluded);
+			const verdict = await checkCommand(command, ctx.cwd, run, askRules, sandboxed);
+			if (!verdict.allow) throw new Error(verdict.reason);
+			return (sandboxed ? inside : outside).execute(id, { ...params, command }, signal, onUpdate, ctx);
+		},
 	});
 }

@@ -1,12 +1,21 @@
 # Pi
 
-## Safety (pi has no sandbox; tools are gated only by extensions)
+## Safety (bash is sandboxed; other tools are gated only by extensions)
 
-- Every tool call runs with my user's permissions and nothing asks for
-  approval. The shguard extension blocks every bash command shguard does not
-  allow; the file-guard extension blocks reads of secret paths and writes to
-  gitleaks configs, lockfiles, and guard files. Neither is a sandbox. Act as
-  if each command is final.
+- Nothing asks for approval. The shguard extension blocks every bash command
+  shguard does not allow; the file-guard extension blocks reads of secret
+  paths and writes to gitleaks configs, lockfiles, and guard files. Act as if
+  each command is final.
+- Bash runs in an OS sandbox: writes reach the cwd and `$TMPDIR` (a new
+  directory for each command), and the network reaches allowlisted domains
+  only. If the TUI warned that the sandbox does not run, bash is unsandboxed
+  and shguard allows fewer commands.
+- `git push/fetch/pull`, `gh` and `go mod`/`go get` need the network or the
+  Keychain and run outside the sandbox, but only as the sole command on the
+  line: no `&&`, `;` or pipe. For git, put `origin` right after the subcommand
+  (`git push origin <branch>`, `git push -u origin <branch>`).
+- `Operation not permitted` or a blocked domain is the sandbox refusing. Tell
+  me what was refused; do not look for a way around it.
 - When shguard refuses `find`, use `fd` with a path relative to the cwd, the
   built-in file search, or `rg --files` at once.
 - Never run destructive commands without my explicit go-ahead in this

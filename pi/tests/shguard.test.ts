@@ -1,9 +1,26 @@
-import { describe, expect, test } from "bun:test";
+import { beforeEach, describe, expect, mock, test } from "bun:test";
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { CLAUDE_SETTINGS } from "../extensions/file-guard.ts";
-import shguard, { SHGUARD_HOOK, type AskRule, type Runner, checkCommand, loadBashAsk, matchesAsk, parseVerdict, runShguard } from "../extensions/shguard.ts";
+import type { AskRule, Runner } from "../extensions/shguard.ts";
+import { piCodingAgentFake, spawned } from "./pi-coding-agent-fake.ts";
+
+mock.module("@earendil-works/pi-coding-agent", () => piCodingAgentFake);
+const {
+	default: shguard,
+	BASH_SANDBOX,
+	SHGUARD_HOOK,
+	checkCommand,
+	childEnv,
+	loadBashAsk,
+	loadExcluded,
+	matchesAsk,
+	parseVerdict,
+	runShguard,
+	runsUnsandboxed,
+	spawnContext,
+} = await import("../extensions/shguard.ts");
 
 const answer = (permissionDecision?: string, permissionDecisionReason?: string) =>
 	JSON.stringify({ hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision, permissionDecisionReason } });
@@ -124,52 +141,182 @@ describe("permissions.ask rules", () => {
 });
 
 describe("extension", () => {
-	function handlerWith(stdout: string) {
-		let h: Function | undefined;
-		const seen: string[] = [];
-		const dirs: string[] = [];
-		shguard({ on: (_e: string, fn: Function) => (h = fn) } as any, async (stdin, projectDir) => {
-			const payload = JSON.parse(stdin);
-			seen.push(payload.tool_input.command);
-			dirs.push(payload.cwd, projectDir);
-			return { stdout };
-		});
-		return { call: (event: any) => h!(event, { cwd: "/work/repo" }), seen, dirs };
+	beforeEach(() => {
+		spawned.length = 0;
+	});
+
+	function load({ stdout = answer("allow"), settingsPath = CLAUDE_SETTINGS, probe = async (): Promise<Error | undefined> => undefined } = {}) {
+		let tool: any;
+		let start: Function | undefined;
+		const payloads: any[] = [];
+		const projects: string[] = [];
+		const probes: string[] = [];
+		const warnings: string[] = [];
+		const ctx = { cwd: "/work/repo", hasUI: true, ui: { notify: (text: string) => warnings.push(text) } };
+		shguard(
+			{ on: (e: string, fn: Function) => e === "session_start" && (start = fn), registerTool: (t: any) => (tool = t) } as any,
+			async (stdin, projectDir) => {
+				payloads.push(JSON.parse(stdin));
+				projects.push(projectDir);
+				return { stdout };
+			},
+			settingsPath,
+			(cwd) => (probes.push(cwd), probe()),
+		);
+		const bash = (params: any) => tool.execute("id", params, undefined, undefined, ctx);
+		return { tool, bash, start: () => start!({}, ctx), payloads, projects, probes, warnings };
 	}
-	test("the session's cwd is sent as the cwd and the project", async () => {
-		const { call, dirs } = handlerWith(answer("allow"));
-		await call({ toolName: "bash", input: { command: "ls" } });
-		expect(dirs).toEqual(["/work/repo", "/work/repo"]);
+
+	test("replaces the built-in bash and keeps its prompt text", () => {
+		const { tool } = load();
+		expect(tool.name).toBe("bash");
+		expect(tool.promptSnippet).toBe("built-in snippet");
+		expect(tool.promptGuidelines).toEqual(["built-in guideline"]);
 	});
-	test("only bash is checked", async () => {
-		const { call, seen } = handlerWith(answer("deny"));
-		expect(await call({ toolName: "read", input: { path: "x" } })).toBeUndefined();
-		expect(seen).toEqual([]);
+	test("a command runs in the sandbox under the relaxed verdict", async () => {
+		const h = load();
+		await h.bash({ command: "bun test" });
+		expect(h.payloads[0].tool_input).toEqual({ command: "bun test", dangerouslyDisableSandbox: false });
+		expect([h.payloads[0].cwd, h.projects[0]]).toEqual(["/work/repo", "/work/repo"]);
+		expect(spawned).toHaveLength(1);
+		expect(spawned[0].command).toBe(BASH_SANDBOX);
+		expect(spawned[0].env.PI_BASH_CMD).toBe("bun test");
 	});
-	test("allowed bash passes, denied bash is blocked with the reason", async () => {
-		expect(await handlerWith(answer("allow")).call({ toolName: "bash", input: { command: "ls" } })).toBeUndefined();
-		const res = await handlerWith(answer("deny", "r")).call({ toolName: "bash", input: { command: "git push -f" } });
-		expect(res).toEqual({ block: true, reason: "shguard: deny (r)" });
+	test("an excluded command runs as is under the strict verdict", async () => {
+		const h = load();
+		await h.bash({ command: "git push origin feat/x" });
+		expect(h.payloads[0].tool_input.dangerouslyDisableSandbox).toBe(true);
+		expect(spawned[0].command).toBe("git push origin feat/x");
+		expect(spawned[0].env.PI_BASH_CMD).toBeUndefined();
 	});
-	test("$HOME is checked and run as the literal path; a blocked command is left as written", async () => {
+	test("a compound line starting with an excluded command stays in the sandbox", async () => {
+		const h = load();
+		await h.bash({ command: "git push origin feat/x && node x.js" });
+		expect(h.payloads[0].tool_input.dangerouslyDisableSandbox).toBe(false);
+		expect(spawned[0].command).toBe(BASH_SANDBOX);
+	});
+	test("a denied command is an error with the reason and never spawns", async () => {
+		await expect(load({ stdout: answer("deny", "r") }).bash({ command: "git push -f" })).rejects.toThrow("shguard: deny (r)");
+		expect(spawned).toEqual([]);
+	});
+	test("a failed probe returns to the strict verdict without the sandbox, and warns", async () => {
+		const h = load({ probe: async () => new Error("exit 71") });
+		await h.start();
+		expect(h.warnings).toHaveLength(1);
+		expect(h.warnings[0]).toContain("exit 71");
+		await h.bash({ command: "bun test" });
+		expect(h.payloads[0].tool_input.dangerouslyDisableSandbox).toBe(true);
+		expect(spawned[0].command).toBe("bun test");
+	});
+	test("a probe that throws counts as failed", async () => {
+		const h = load({
+			probe: async () => {
+				throw new Error("boom");
+			},
+		});
+		await h.bash({ command: "bun test" });
+		expect(h.payloads[0].tool_input.dangerouslyDisableSandbox).toBe(true);
+	});
+	test("the probe runs once per session, also when no session_start came first", async () => {
+		const h = load();
+		await h.bash({ command: "ls" });
+		await h.bash({ command: "ls" });
+		expect(h.probes).toEqual(["/work/repo"]);
+		await h.start();
+		await h.bash({ command: "ls" });
+		expect(h.probes).toHaveLength(2);
+		expect(h.warnings).toEqual([]);
+	});
+	test("without a readable excludedCommands every command runs sandboxed, with a warning", async () => {
+		const path = join(mkdtempSync(join(tmpdir(), "pi-shguard-")), "settings.json");
+		writeFileSync(path, JSON.stringify({ permissions: { ask: [] } }));
+		const h = load({ settingsPath: path });
+		await h.start();
+		expect(h.warnings[0]).toContain("excludedCommands");
+		await h.bash({ command: "git push origin feat/x" });
+		expect(spawned[0].command).toBe(BASH_SANDBOX);
+	});
+	test("$HOME is checked and run as the literal path", async () => {
 		const home = process.env.HOME!;
-		const ok = handlerWith(answer("allow"));
-		const input = { command: 'ls "$HOME/x" ${HOME}/y' };
-		expect(await ok.call({ toolName: "bash", input })).toBeUndefined();
-		expect(ok.seen).toEqual([`ls "${home}/x" ${home}/y`]);
-		expect(input.command).toBe(`ls "${home}/x" ${home}/y`);
-		const blocked = { command: "cat $HOME/.netrc" };
-		await handlerWith(answer("deny")).call({ toolName: "bash", input: blocked });
-		expect(blocked.command).toBe("cat $HOME/.netrc");
+		const h = load();
+		await h.bash({ command: 'ls "$HOME/x" ${HOME}/y' });
+		expect(h.payloads[0].tool_input.command).toBe(`ls "${home}/x" ${home}/y`);
+		expect(spawned[0].env.PI_BASH_CMD).toBe(`ls "${home}/x" ${home}/y`);
 	});
 	test("a rex run is blocked by the real permissions.ask list without running shguard", async () => {
-		const h = handlerWith(answer("allow"));
-		expect((await h.call({ toolName: "bash", input: { command: "rex run -- ls" } })).block).toBe(true);
-		expect(h.seen).toEqual([]);
+		const h = load();
+		await expect(h.bash({ command: "rex run -- ls" })).rejects.toThrow("permissions.ask");
+		expect(h.payloads).toEqual([]);
+		expect(spawned).toEqual([]);
 	});
 	test("a bash call without a command string is blocked", async () => {
-		expect((await handlerWith(answer("allow")).call({ toolName: "bash", input: {} })).block).toBe(true);
+		await expect(load().bash({})).rejects.toThrow("without a command string");
+		expect(spawned).toEqual([]);
 	});
+});
+
+describe("routing", () => {
+	const real = loadExcluded();
+	test.each([
+		"git push",
+		"git push origin feat/x",
+		"git push origin feat/x 2>&1",
+		"gh pr view 1 2>/dev/null",
+		'gh pr create --title "a; b | c && (d)" --body "x\ny"',
+		"gh pr create --title 'costs $(5) `x`'",
+		"gh issue list --search a\\;b",
+		"rex ls",
+	])("runs %s outside the sandbox", (cmd) => {
+		expect(runsUnsandboxed(cmd, real)).toBe(true);
+	});
+	test.each([
+		"",
+		"ls",
+		"git status",
+		"git push --force origin main",
+		"ghx pr",
+		"git push && node x.js",
+		"gh pr view 1 | sh",
+		"gh pr view 1; node x.js",
+		"gh pr view 1 & node x.js",
+		"gh pr view 1 &> x",
+		"gh pr view 1\nnode x.js",
+		"gh pr view $(node x.js)",
+		'gh pr view "$(node x.js)"',
+		'gh pr view "`node x.js`"',
+		"gh pr view <(node x.js)",
+		"gh pr view 'open",
+		"cd x && git push",
+	])("keeps %s in the sandbox", (cmd) => {
+		expect(runsUnsandboxed(cmd, real)).toBe(false);
+	});
+});
+
+describe("spawnContext", () => {
+	const env = { PATH: "/bin", ANTHROPIC_API_KEY: "k", ANTHROPIC_BASE_URL: "u", PI_PACKAGE_DIR: "d", PI_SELF_UPDATE_COMMAND: "c", PI_CODING_AGENT_DIR: "/a" };
+	test("the key, billing and self-update variables are dropped, the rest stays", () => {
+		expect(childEnv(env)).toEqual({ PATH: "/bin", PI_CODING_AGENT_DIR: "/a" });
+	});
+	test("sandboxed: the command moves to PI_BASH_CMD unquoted", () => {
+		const command = "echo \"a'b\" $x\nls";
+		expect(spawnContext({ command, cwd: "/w", env }, true)).toEqual({
+			command: BASH_SANDBOX,
+			cwd: "/w",
+			env: { PATH: "/bin", PI_CODING_AGENT_DIR: "/a", PI_BASH_CMD: command },
+		});
+	});
+	test("unsandboxed: the command stays and the variables are still dropped", () => {
+		expect(spawnContext({ command: "git push", cwd: "/w", env }, false)).toEqual({
+			command: "git push",
+			cwd: "/w",
+			env: { PATH: "/bin", PI_CODING_AGENT_DIR: "/a" },
+		});
+	});
+});
+
+test.skipIf(!existsSync(SHGUARD_HOOK))("real shguard: a command with no row is allowed only in the sandbox", async () => {
+	expect((await checkCommand("bun test", process.cwd(), runShguard, [], true)).allow).toBe(true);
+	expect((await checkCommand("bun test", process.cwd(), runShguard, [], false)).allow).toBe(false);
 });
 
 // Commands whose decision does not depend on the shguard version or on
