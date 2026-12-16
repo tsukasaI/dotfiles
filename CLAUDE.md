@@ -28,7 +28,7 @@ then hooks apply on the next tool call, `settings.json` on the next session.
 | `nvim/` | lazy.nvim: a plugin's keymaps live inside its own spec in `lua/plugins/`, not in `init.lua`. |
 | `git/` | Global gitconfig; `gitconfig-oss` swaps `user.email` for `~/oss/**` via `includeIf`. `agent-guard` checks agent commits (Conventional Commits, English, no main outside ops) in every repo through config-based hooks (`hook.*`, git 2.54+), not `core.hooksPath` (see Pitfalls). |
 | `docs/` | Investigation memos specific to this repo (see Personal knowledge store in Concepts). |
-| `ghostty/`, `wezterm/` | Terminals: ghostty primary, wezterm fallback, deliberately identical theme/font. |
+| `ghostty/` | Terminal config. |
 | `pi/` | Pi coding agent on API-key billing, kept off Claude Code's subscription (details: `.claude/rules/pi.md`, loaded when working under `pi/`). |
 | `karabiner/`, `ssh/`, `mise/` | Small configs. `mise/config.toml` is near-empty on purpose — toolchains come from Nix. |
 

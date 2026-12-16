@@ -17,7 +17,6 @@ const NOT_LIVE = ['docs/', '.claude/', 'tests/', '.github/']
 const SYMLINKED: ReadonlyArray<readonly [link: string, target: string]> = [
   ['.config/nvim', 'nvim'],
   ['.config/ghostty', 'ghostty'],
-  ['.config/wezterm', 'wezterm'],
   ['.config/mise/config.toml', 'mise/config.toml'],
   ['.config/karabiner/karabiner.json', 'karabiner/karabiner.json'],
   ['.zshrc', 'zsh/zshrc'],
