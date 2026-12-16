@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, mock, test } from "bun:test";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { CLAUDE_SETTINGS } from "../extensions/file-guard.ts";
@@ -24,6 +24,7 @@ const {
 	probeSandbox,
 	runShguard,
 	runsUnsandboxed,
+	WrapperMissing,
 } = await import("../extensions/shguard.ts");
 const SHGUARD_TS = join(import.meta.dir, "../extensions/shguard.ts");
 
@@ -241,15 +242,15 @@ describe("extension", () => {
 		await load({ cwd: top }).bash({ command: "git status" });
 		expect(spawned.map((s) => s.command).slice(1)).toEqual(["rex ls", BASH_SANDBOX]);
 
-		const unsandboxed = load({ cwd: top, probe: async () => new Error("exit 71") });
+		const unsandboxed = load({ cwd: top, probe: async () => new WrapperMissing("absent") });
 		for (const command of ["git status", "ls && git status", "ls; /usr/bin/git status"]) {
 			await expect(unsandboxed.bash({ command })).rejects.toThrow('nested repository "sub"');
 		}
 		expect(spawned).toHaveLength(3);
 	});
-	test("a denial after a failed probe says the sandbox is unavailable", async () => {
-		const h = load({ stdout: answer("deny", "r"), probe: async () => new Error("exit 71") });
-		await expect(h.bash({ command: "bun test" })).rejects.toThrow("sandbox unavailable");
+	test("a denial without the wrapper says the sandbox is not installed", async () => {
+		const h = load({ stdout: answer("deny", "r"), probe: async () => new WrapperMissing("absent") });
+		await expect(h.bash({ command: "bun test" })).rejects.toThrow("bash sandbox not installed");
 		await expect(load({ stdout: answer("deny", "r") }).bash({ command: "bun test" })).rejects.toThrow(/^shguard: deny \(r\)$/);
 	});
 	test("no warning without a UI", async () => {
@@ -290,23 +291,53 @@ describe("extension", () => {
 		await expect(load({ stdout: answer("deny", "r") }).bash({ command: "git push -f" })).rejects.toThrow("shguard: deny (r)");
 		expect(spawned).toEqual([]);
 	});
-	test("a failed probe returns to the strict verdict without the sandbox, and warns", async () => {
-		const h = load({ probe: async () => new Error("exit 71") });
+	test("a missing wrapper returns to the strict verdict without the sandbox, and warns", async () => {
+		const h = load({ probe: async () => new WrapperMissing("spawn x ENOENT") });
 		await h.start();
 		expect(h.warnings).toHaveLength(1);
-		expect(h.warnings[0]).toContain("exit 71");
+		expect(h.warnings[0]).toContain("not installed");
 		await h.bash({ command: "bun test" });
 		expect(h.payloads[0].tool_input.dangerouslyDisableSandbox).toBe(true);
 		expect(spawned[0].command).toBe("bun test");
 	});
-	test("a probe that throws counts as failed", async () => {
+	test("any other probe failure refuses every bash call, also those that run outside the sandbox", async () => {
+		const h = load({ probe: async () => new Error("exit 71") });
+		for (const command of ["bun test", "git push origin feat/x", "gh pr view 1"]) {
+			const err = await h.bash({ command }).catch((e: Error) => e);
+			expect(err).toBeInstanceOf(Error);
+			expect((err as Error).message).toContain("exit 71");
+			expect((err as Error).message).toContain("bash is disabled this session");
+		}
+		expect(h.payloads).toEqual([]);
+		expect(spawned).toEqual([]);
+	});
+	test("a later session_start whose probe passes makes bash work again", async () => {
+		let fail = true;
+		const h = load({ probe: async () => (fail ? new Error("exit 71") : undefined) });
+		await expect(h.bash({ command: "bun test" })).rejects.toThrow("bash is disabled this session");
+		fail = false;
+		await h.start();
+		await h.bash({ command: "bun test" });
+		expect(spawned[0].command).toBe(BASH_SANDBOX);
+	});
+	test("the two session_start warnings differ", async () => {
+		const missing = load({ probe: async () => new WrapperMissing("absent") });
+		await missing.start();
+		const failed = load({ probe: async () => new Error("exit 71") });
+		await failed.start();
+		expect(failed.warnings).toHaveLength(1);
+		expect(failed.warnings[0]).toContain("exit 71");
+		expect(failed.warnings[0]).toContain("every bash call is refused");
+		expect(failed.warnings[0]).not.toBe(missing.warnings[0]);
+	});
+	test("a probe that throws refuses bash", async () => {
 		const h = load({
 			probe: async () => {
 				throw new Error("boom");
 			},
 		});
-		await h.bash({ command: "bun test" });
-		expect(h.payloads[0].tool_input.dangerouslyDisableSandbox).toBe(true);
+		await expect(h.bash({ command: "bun test" })).rejects.toThrow("boom");
+		expect(h.payloads).toEqual([]);
 	});
 	test("the probe runs once per session, also when no session_start came first", async () => {
 		const h = load();
@@ -404,8 +435,23 @@ describe("probeSandbox", () => {
 	test("a nonzero exit fails with its stderr", async () => {
 		expect((await probeSandbox(dir, script("bad", "echo no seatbelt >&2; exit 71")))?.message).toBe("exit 71: no seatbelt");
 	});
-	test("a missing wrapper fails", async () => {
-		expect((await probeSandbox(dir, join(dir, "absent")))?.message).toContain("ENOENT");
+	test("a missing wrapper is WrapperMissing", async () => {
+		const r = await probeSandbox(dir, join(dir, "absent"));
+		expect(r).toBeInstanceOf(WrapperMissing);
+		expect(r?.message).toContain("ENOENT");
+	});
+	test("a wrapper that is present but cannot start is an ordinary failure", async () => {
+		const ok = script("present", "true");
+		const cases = {
+			"a missing cwd": probeSandbox(join(dir, "no-such-cwd"), ok),
+			"a dangling symlink": probeSandbox(dir, (symlinkSync(join(dir, "nowhere"), join(dir, "dangling")), join(dir, "dangling"))),
+			"a missing interpreter": probeSandbox(dir, (writeFileSync(join(dir, "noint"), "#!/no/such/interpreter\n", { mode: 0o755 }), join(dir, "noint"))),
+		};
+		for (const [name, promise] of Object.entries(cases)) {
+			const r = await promise;
+			expect(r, name).toBeInstanceOf(Error);
+			expect(r, name).not.toBeInstanceOf(WrapperMissing);
+		}
 	});
 	test("a hang whose child holds stderr open fails at the timeout", async () => {
 		const started = Date.now();

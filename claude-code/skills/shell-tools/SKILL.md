@@ -61,6 +61,8 @@ command). A word starting with `~` in option position is also refused, so
 ## In pi
 
 pi's bash runs in an OS sandbox with the same shguard relaxation as Claude
-Code. If that sandbox fails at session start, shguard relaxes nothing: a
-command with no catalog row is refused, as are `sed`, `awk`, `curl` and
-interpreters. `$HOME` is rewritten in pi, `$TMPDIR` is not.
+Code. If the sandbox is not installed, shguard relaxes nothing: a command
+with no catalog row is refused, as are `sed`, `awk`, `curl` and
+interpreters. If it is installed but fails at session start, every bash call
+is refused ("bash is disabled this session"). `$HOME` is rewritten in pi,
+`$TMPDIR` is not.

@@ -1,5 +1,5 @@
 import { execFile, spawn } from "node:child_process";
-import { existsSync, readFileSync, realpathSync } from "node:fs";
+import { existsSync, lstatSync, readFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
@@ -181,9 +181,19 @@ export async function nestedRepos(cwd: string): Promise<string[]> {
 		.filter((p) => existsSync(join(root, p, ".git")));
 }
 
+/** The wrapper file is absent: the only probe failure that lets bash run without the sandbox. */
+export class WrapperMissing extends Error {}
+
 export type Probe = (cwd: string) => Promise<Error | undefined>;
 
 export function probeSandbox(cwd: string, bin = BASH_SANDBOX, timeoutMs = 15_000): Promise<Error | undefined> {
+	// lstat, not stat: a dangling symlink is a broken wrapper, not a missing one. Not spawn's ENOENT: a missing cwd or interpreter gives that too.
+	try {
+		lstatSync(bin);
+	} catch (e) {
+		if ((e as NodeJS.ErrnoException).code === "ENOENT") return Promise.resolve(new WrapperMissing(`spawn ${bin} ENOENT`));
+		return Promise.resolve(asError(e));
+	}
 	return new Promise((resolve) => {
 		const env = { ...childEnv(process.env), PI_BASH_CMD: "true" };
 		const child = spawn(bin, [], { cwd, env, stdio: ["ignore", "ignore", "pipe"], detached: true });
@@ -245,7 +255,11 @@ export default function shguard(pi: ExtensionAPI, run: Runner = runShguard, sett
 		probed = undefined;
 		const failed = await probeOnce(ctx.cwd);
 		if (!ctx.hasUI) return;
-		if (failed) ctx.ui.notify(`shguard: pi-bash-sandbox does not run (${failed.message}); bash runs without a sandbox, under shguard's strict rules`, "warning");
+		if (failed instanceof WrapperMissing) {
+			ctx.ui.notify("shguard: pi-bash-sandbox is not installed; bash runs without a sandbox, under shguard's strict rules", "warning");
+		} else if (failed) {
+			ctx.ui.notify(`shguard: pi-bash-sandbox failed (${failed.message}); every bash call is refused this session, fix it and restart pi`, "warning");
+		}
 		if (excludedError) ctx.ui.notify(`shguard: could not load sandbox.excludedCommands (${excludedError.message}); every bash command runs sandboxed`, "warning");
 	});
 
@@ -273,11 +287,16 @@ export default function shguard(pi: ExtensionAPI, run: Runner = runShguard, sett
 			const home = process.env.HOME;
 			const command = canonicalize(params.command, home ? { HOME: home } : {});
 			const failed = await probeOnce(ctx.cwd);
+			if (failed && !(failed instanceof WrapperMissing)) {
+				throw new Error(
+					`shguard.ts: pi-bash-sandbox failed (${failed.message}); bash is disabled this session. Do not work around it: tell the user to fix pi-bash-sandbox and restart pi`,
+				);
+			}
 			const sandboxed = !failed && !runsUnsandboxed(command, excluded);
 			const verdict = await checkCommand(command, ctx.cwd, run, askRules, sandboxed);
-			if (!verdict.allow) throw new Error(failed ? `${verdict.reason} (bash sandbox unavailable this session: strict rules)` : verdict.reason);
+			if (!verdict.allow) throw new Error(failed ? `${verdict.reason} (bash sandbox not installed: strict rules)` : verdict.reason);
 			if (!sandboxed) {
-				// Anywhere on the line: after a failed probe, compound lines run here too.
+				// Anywhere on the line: without the wrapper, compound lines run here too.
 				const nested = tokens(command).some((t) => t === "git" || t === "gh") ? await nestedRepos(ctx.cwd) : [];
 				if (nested.length > 0) {
 					throw new Error(`shguard.ts: git would run inside the nested repository ${JSON.stringify(nested[0])} outside the sandbox, under its config; ask the user to run this`);
