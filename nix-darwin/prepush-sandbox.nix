@@ -1,4 +1,7 @@
-{ coreutils, git, gnused, jq, sandbox-runtime, writeShellApplication }:
+{ callPackage, coreutils, git, gnused, jq, sandbox-runtime, writeShellApplication }:
+let
+  gitSandboxPaths = callPackage ./git-sandbox-paths.nix { };
+in
 writeShellApplication {
   name = "prepush-sandbox";
   runtimeInputs = [ coreutils git gnused jq ];
@@ -10,7 +13,7 @@ writeShellApplication {
       echo "prepush-sandbox: usage: prepush-sandbox <command> [args...]" >&2
       exit 2
     fi
-    common=$(git rev-parse --path-format=absolute --git-common-dir)
+    git=$(${gitSandboxPaths}/bin/git-sandbox-paths)
     dir=$(mktemp -d)
     trap 'rm -rf "$dir"' EXIT
     # Not $TMPDIR as given: it can be /var/... or /tmp/..., and the kernel
@@ -21,7 +24,7 @@ writeShellApplication {
     mkdir "$dir/tmp"
     export CLAUDE_CODE_TMPDIR
     CLAUDE_CODE_TMPDIR=$(realpath "$dir/tmp")
-    jq -n --arg tmp "$tmp" --arg common "$common" --arg uid "$(id -u)" \
+    jq -n --arg tmp "$tmp" --argjson git "$git" --arg uid "$(id -u)" \
       -f ${./prepush-sandbox/srt-settings.jq} >"$dir/srt.json"
     # Not srt's own argv: it dropped operands in a test (sh -c '...' _ 'a b'
     # printed nothing), so each word is single-quoted into one -c string.

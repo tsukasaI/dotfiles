@@ -104,7 +104,10 @@ Pi coding agent on API-key billing, kept off Claude Code's subscription.
   exits on the conflict. Known gap: the sandbox can still read the Keychain
   from a script. Git run outside the sandbox trusts files the sandbox can
   write, and runs inside nested repos its index lists, under their own
-  config. So the wrapper denies git's pointer files and adds the git common
+  config. So the wrapper denies git's pointer files (the paths come from
+  `nix-darwin/git-sandbox-paths.sh` and the deny list from
+  `nix-darwin/prepush-sandbox/srt-settings.jq`, both shared with
+  `prepush-sandbox`) and adds the git common
   dir to the writable paths only when a real `.git` directory is at or above
   the cwd (accepted without a back-pointer check), or when the repository's
   own record (a worktree's `gitdir`, a submodule's `core.worktree`) points
