@@ -242,3 +242,27 @@ test("the template grants the common dir only when trusted, and denies its hooks
 	expectNoBrokenPaths(fsNone);
 	expect(fsNone.allowWrite).not.toContain("");
 });
+
+bunTest("the template denies every pointer file under each path it is given", () => {
+	const paths: Paths = {
+		common: "/c/.git",
+		gitDir: "/g/.git",
+		trusted: true,
+		dotGits: ["/d/sub/.git"],
+		worktrees: ["/c/.git/worktrees/w"],
+		modules: ["/c/.git/modules/m"],
+	};
+	const pointers = ["commondir", "gitdir", "config.worktree"];
+	const under = (dir: string, names: string[]) => names.map((n) => `${dir}/${n}`);
+	const expected = [
+		...paths.dotGits,
+		...under(paths.gitDir, pointers),
+		...under(paths.common, [...pointers, "branches", "remotes", "hooks", "config"]),
+		...under(paths.common, pointers.map((p) => `worktrees/*/${p}`)),
+		...under(paths.worktrees[0], pointers),
+		...under(paths.modules[0], [...pointers, "config", "hooks", "branches", "remotes"]),
+		...under("~/**/.git", pointers),
+	];
+	const denied = render(paths).denyWrite;
+	for (const p of expected) expect(denied, p).toContain(p);
+});
