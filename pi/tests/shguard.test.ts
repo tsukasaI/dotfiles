@@ -444,6 +444,7 @@ describe("probeSandbox", () => {
 		const ok = script("present", "true");
 		const cases = {
 			"a missing cwd": probeSandbox(join(dir, "no-such-cwd"), ok),
+			"a path below a file": probeSandbox(dir, join(ok, "x")),
 			"a dangling symlink": probeSandbox(dir, (symlinkSync(join(dir, "nowhere"), join(dir, "dangling")), join(dir, "dangling"))),
 			"a missing interpreter": probeSandbox(dir, (writeFileSync(join(dir, "noint"), "#!/no/such/interpreter\n", { mode: 0o755 }), join(dir, "noint"))),
 		};
