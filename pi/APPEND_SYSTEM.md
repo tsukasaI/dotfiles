@@ -11,8 +11,10 @@
   and the network reaches allowlisted domains only. A program can write to its
   own `$TMPDIR`, which is deleted after the command; shguard refuses a command
   line that names `$TMPDIR`.
-- A refusal that says "bash sandbox unavailable this session" means bash runs
-  unsandboxed and shguard allows fewer commands. Tell me once.
+- A refusal that says "bash sandbox not installed" means bash runs
+  unsandboxed and shguard allows fewer commands. Tell me once. One that says
+  "bash is disabled this session" means every bash call is refused: do not
+  work around it, tell me.
 - `git push/fetch/pull` and `gh` need SSH or the Keychain and run outside the
   sandbox, but only as the sole command on the line: no `&&`, `;` or pipe. For
   git, put `origin` right after the subcommand (`git push origin <branch>`,

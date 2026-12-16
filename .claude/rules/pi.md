@@ -94,9 +94,11 @@ Pi coding agent on API-key billing, kept off Claude Code's subscription.
   `hookSpecificOutput.permissionDecision`, and blocks anything but `allow`
   (including `ask`), fail-closed. `ANTHROPIC_*`, `PI_PACKAGE_DIR` and
   `PI_SELF_UPDATE_COMMAND` are dropped from every command's environment.
-  `session_start` runs `true` in the sandbox; if that fails, the session's
-  commands all run unsandboxed under the strict verdict, with a TUI warning
-  (a session without a UI shows none). `!` commands are neither gated nor
+  `session_start` runs `true` in the sandbox. If the wrapper file is absent,
+  the session's commands all run unsandboxed under the strict verdict, with a
+  TUI warning; if it exists and the run fails for any reason, every bash call
+  of the session is refused, git and gh included, with a TUI warning (a
+  session without a UI shows none). `!` commands are neither gated nor
   sandboxed, and `shellPath`/`shellCommandPrefix` in pi's settings do not
   reach the replaced tool. If another extension registered `bash` first (a
   trusted project's `.pi/extensions` load earlier), a `tool_call` handler
