@@ -104,11 +104,12 @@ Pi coding agent on API-key billing, kept off Claude Code's subscription.
   exits on the conflict. Known gap: the sandbox can still read the Keychain
   from a script. Git run outside the sandbox trusts files the sandbox can
   write, and runs inside nested repos its index lists, under their own
-  config. So the wrapper denies git's pointer files and makes the git common
-  dir writable only when a real `.git` directory is found, or when the
-  repository's own record (a worktree's `gitdir`, a submodule's
-  `core.worktree`) points back to it; a symlinked `.git` or a
-  `--separate-git-dir` repository gets a read-only git dir. `git-checkpoint.ts` drops
+  config. So the wrapper denies git's pointer files and adds the git common
+  dir to the writable paths only when a real `.git` directory is at or above
+  the cwd (accepted without a back-pointer check), or when the repository's
+  own record (a worktree's `gitdir`, a submodule's `core.worktree`) points
+  back to the `.git` file; with a symlinked `.git` or `--separate-git-dir`,
+  the git dir gets no write access of its own. `git-checkpoint.ts` drops
   nested repos from its index before `git add`, and `shguard.ts` refuses an
   unsandboxed `git` or `gh` while the index lists a nested repo with a `.git`
   (initialized submodules included: ask the user to run it). Not covered: git

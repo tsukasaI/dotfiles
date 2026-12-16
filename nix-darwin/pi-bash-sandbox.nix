@@ -68,7 +68,7 @@ writeShellApplication {
         fi
       fi
       if [ "$trusted" = 0 ] && [ -n "$common" ]; then
-        echo "pi-bash-sandbox: $top/.git does not match its repository's record; the git dir is read-only" >&2
+        echo "pi-bash-sandbox: $top/.git does not match its repository's record; no extra write access to the git dir" >&2
       fi
     fi
 
