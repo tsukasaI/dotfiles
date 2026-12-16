@@ -169,7 +169,6 @@
 
         casks = [
           "ghostty"
-          "wezterm"
           "rex-app"
           "karabiner-elements"
           "session-manager-plugin"

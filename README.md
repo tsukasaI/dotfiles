@@ -9,8 +9,7 @@ Personal dotfiles for macOS (Apple Silicon) managed with nix-darwin.
 ├── nix-darwin/    # System configuration (packages, Homebrew, macOS defaults)
 ├── nvim/          # Neovim with lazy.nvim
 ├── zsh/           # Shell config and aliases
-├── ghostty/       # Terminal emulator (primary)
-├── wezterm/       # Terminal emulator (fallback)
+├── ghostty/       # Terminal emulator
 ├── karabiner/     # Keyboard remapping
 ├── ssh/           # SSH client config
 ├── mise/          # Near-empty on purpose; toolchains come from Nix
@@ -84,7 +83,7 @@ Zsh with modern CLI aliases:
 
 ## Terminal
 
-Primary: Ghostty (GitHub Dark theme, BlexMono Nerd Font, 80% opacity). WezTerm is kept as a fallback.
+Ghostty (GitHub Dark theme, BlexMono Nerd Font, 80% opacity).
 
 ## Claude Code
 
