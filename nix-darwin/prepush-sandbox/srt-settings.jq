@@ -1,4 +1,15 @@
 # Rendered per run: $TMPDIR and a worktree's git common dir differ per invocation.
+def under($dir; $names): if $dir == "" then [] else $names | map($dir + "/" + .) end;
+# git outside the sandbox follows these to a config that can name a command to run (core.fsmonitor, core.sshCommand),
+# so denying .git/config alone is not enough.
+def pointers: ["commondir", "gitdir", "config.worktree"];
+def gitPointers:
+  $git.dotGits
+  + under($git.gitDir; pointers)
+  + under($git.common; pointers + ["branches", "remotes"] + (pointers | map("worktrees/*/" + .)))
+  + ($git.worktrees | map(under(.; pointers)) | add // [])
+  + ($git.modules | map(under(.; pointers + ["config", "hooks", "branches", "remotes"])) | add // [])
+  + under("~/**/.git"; pointers);
 {
   # Loopback bind only: workerd/miniflare test runtimes listen on 127.0.0.1.
   network: { allowedDomains: [], deniedDomains: [], allowLocalBinding: true },
@@ -16,7 +27,8 @@
     # other repos and unwrapped runs install. A frozen install that is already
     # up to date only takes these locks (paths from the kernel's deny log).
     allowWrite: [
-      ".", $tmp, "~/.cache", $common,
+      ".", $tmp, "~/.cache"
+    ] + (if $git.trusted and $git.common != "" then [$git.common] else [] end) + [
       # srt points TMPDIR inside the sandbox here but does not allow it.
       "/private/tmp/claude-\($uid)",
       "/private/tmp/pnpm-dir-locks-\($uid)",
@@ -32,8 +44,7 @@
     denyWrite: [
       "~/**/lefthook.*", "~/**/lefthook-local.*", "~/**/.lefthook*",
       "~/**/.gitleaks.toml", "~/**/.gitleaksignore",
-      "~/**/.git/hooks", "~/**/.githooks", "~/**/.git/config", "~/.cache/zsh",
-      ($common + "/hooks"), ($common + "/config")
-    ]
+      "~/**/.git/hooks", "~/**/.githooks", "~/**/.git/config", "~/.cache/zsh"
+    ] + under($git.common; ["hooks", "config"]) + gitPointers
   }
 }
