@@ -27,7 +27,7 @@ def gitPointers:
     allowRead: ($claude.filesystem.allowRead | clean),
     allowWrite: (
       $base.filesystem.allowWrite + $claude.filesystem.allowWrite
-      | map(select(. != "~/.cache" and ($dropDot != "1" or . != ".")))
+      | map(select(. != "~/.cache" and ($dropDot != "1" or . != ".") and ($trusted == "1" or . != $common)))
       | clean
     ),
     denyWrite: ($base.filesystem.denyWrite + $claude.filesystem.denyWrite + gitPointers + [

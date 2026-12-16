@@ -16,18 +16,60 @@ writeShellApplication {
 
     tmp=$(realpath "''${TMPDIR:-/tmp}")
     cwd=$(pwd -P)
+    absolute() {
+      case "$2" in
+        /*) printf '%s' "$2" ;;
+        *) realpath -m -- "$1/$2" ;;
+      esac
+    }
+
+    top=$cwd
+    while [ ! -e "$top/.git" ] && [ ! -L "$top/.git" ]; do
+      [ -n "$top" ] || break
+      top=''${top%/*}
+    done
+
     dotGit=$cwd/.git
     if [ -d "$dotGit" ] && [ ! -L "$dotGit" ]; then
-      # Not rev-parse: sandboxed code can move .git/HEAD away, and the empty
-      # answer would drop every deny built from these paths.
-      common=$dotGit
-      gitDir=$dotGit
       # Not denied as a whole: the deny covers everything below it, and git
       # commit writes there.
       dotGit=""
+    fi
+
+    trusted=0
+    if [ -d "$top/.git" ] && [ ! -L "$top/.git" ]; then
+      # Not rev-parse: sandboxed code can move .git/HEAD away, and the empty
+      # answer would drop every deny built from these paths.
+      common=$top/.git
+      gitDir=$top/.git
+      trusted=1
     else
       common=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true)
       gitDir=$(git rev-parse --path-format=absolute --git-dir 2>/dev/null || true)
+      # Not trusted on rev-parse alone: a .git file planted in a subdirectory can
+      # name any repository. That repository's own record points back, and this
+      # sandbox cannot write it.
+      if [ -f "$top/.git" ] && [ ! -L "$top/.git" ] && [ -n "$common" ] && [ -n "$gitDir" ]; then
+        commonReal=$(realpath -m -- "$common")
+        gitDirReal=$(realpath -m -- "$gitDir")
+        topReal=$(realpath -m -- "$top")
+        if [ "''${gitDirReal%/*}" = "$commonReal/worktrees" ] && [ -f "$gitDir/gitdir" ]; then
+          record=$(cat -- "$gitDir/gitdir" 2>/dev/null || true)
+          if [ -n "$record" ] &&
+            [ "$(realpath -m -- "$(absolute "$gitDir" "$record")")" = "$(realpath -m -- "$top/.git")" ]; then
+            trusted=1
+          fi
+        elif [ "$gitDirReal" = "$commonReal" ] && [ -f "$common/config" ]; then
+          tree=$(git config --file "$common/config" core.worktree 2>/dev/null || true)
+          if [ -n "$tree" ] &&
+            [ "$(realpath -m -- "$(absolute "$common" "$tree")")" = "$topReal" ]; then
+            trusted=1
+          fi
+        fi
+      fi
+      if [ "$trusted" = 0 ] && [ -n "$common" ]; then
+        echo "pi-bash-sandbox: $top/.git does not match its repository's record; no extra write access to the git dir" >&2
+      fi
     fi
 
     agent=''${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}
@@ -42,12 +84,6 @@ writeShellApplication {
     worktreeDirs=()
     moduleDirs=()
     gitFiles=("$dotGit")
-    absolute() {
-      case "$2" in
-        /*) printf '%s' "$2" ;;
-        *) realpath -m -- "$1/$2" ;;
-      esac
-    }
     if [ -n "$common" ]; then
       shopt -s globstar nullglob dotglob
       for d in "$common"/worktrees/*/; do
@@ -100,7 +136,7 @@ writeShellApplication {
     jq -n --argjson base "$base" --slurpfile cs ${../claude-code/settings.json} \
       --arg agent "$agent" --arg agentReal "$agentReal" --arg factoryReal "$factoryReal" \
       --arg cwd "$cwd" --arg dropDot "$dropDot" \
-      --arg common "$common" --arg gitDir "$gitDir" --argjson dotGits "$dotGits" \
+      --arg common "$common" --arg gitDir "$gitDir" --arg trusted "$trusted" --argjson dotGits "$dotGits" \
       --argjson worktrees "$worktrees" --argjson modules "$modules" \
       -f ${./pi-bash-sandbox/srt-settings.jq} >"$file"
     chmod 444 "$file"
