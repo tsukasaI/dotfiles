@@ -114,7 +114,14 @@ Pi coding agent on API-key billing, kept off Claude Code's subscription.
   the cwd (accepted without a back-pointer check), or when the repository's
   own record (a worktree's `gitdir`, a submodule's `core.worktree`) points
   back to the `.git` file; with a symlinked `.git` or `--separate-git-dir`,
-  the git dir gets no write access of its own. `git-checkpoint.ts` drops
+  the git dir gets no write access of its own. Every `.git` above the cwd,
+  and the repository a caller's `GIT_DIR` names, gets the same denies; a
+  `.git` or `GIT_DIR` that cannot be resolved stops the script, so the wrapper
+  fails and pi's bash is refused. Known gap: srt pins only the fixed part of a
+  glob against rename, so a directory made elsewhere can be renamed into
+  `.git/worktrees/` of a repository under the cwd, and a later session started
+  where its forged record points gets write access to that repository's git
+  dir. `git-checkpoint.ts` drops
   nested repos from its index before `git add`, and `shguard.ts` refuses an
   unsandboxed `git` or `gh` while the index lists a nested repo with a `.git`
   (initialized submodules included: ask the user to run it). Not covered: git
