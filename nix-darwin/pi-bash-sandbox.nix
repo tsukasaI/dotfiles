@@ -17,7 +17,11 @@ writeShellApplication {
     cmd=$PI_BASH_CMD
     unset PI_BASH_CMD
 
-    tmp=$(realpath "''${TMPDIR:-/tmp}")
+    tmpBase=''${TMPDIR:-}
+    if [ -z "$tmpBase" ]; then
+      tmpBase=$(/usr/bin/getconf DARWIN_USER_TEMP_DIR)
+    fi
+    tmp=$(realpath "$tmpBase")
     cwd=$(pwd -P)
     git=$(${gitSandboxPaths}/bin/git-sandbox-paths)
 
@@ -56,7 +60,7 @@ writeShellApplication {
       -f ${./prepush-sandbox/srt-settings.jq})
     jq -n --argjson base "$base" --slurpfile cs ${../claude-code/settings.json} \
       --arg agent "$agent" --arg agentReal "$agentReal" --arg factoryReal "$factoryReal" \
-      --arg cwd "$cwd" --arg dropDot "$dropDot" \
+      --arg cwd "$cwd" --arg dropDot "$dropDot" --arg ownTmp "$CLAUDE_CODE_TMPDIR" \
       -f ${./pi-bash-sandbox/srt-settings.jq} >"$file"
     chmod 444 "$file"
 
