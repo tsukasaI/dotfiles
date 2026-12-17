@@ -137,7 +137,7 @@
 
 - 品質や安全を担保するものを、fail-open な層やランタイム固有の層（mod plugin、autoMode のカスタム規則）だけに置かない。
 - 環境間の同等性とは、どの環境でも同じ指示ファイルと同じ完了ゲートが効くこと。事前拒否（ガード）の同一性は求めない。
-- repo 側で強制できないもの（ops の main 直 push 禁止）は、cloud では指示による保護で許容する。dotfiles の main は GitHub の ruleset で PR を必須にしている（2026-12-10 設定、bypass なし）。
+- repo 側で強制できないもの（ops の main 直 push 禁止）は、cloud では指示による保護で許容する。dotfiles の main は GitHub の ruleset で PR を必須にしている（2026-12-10 設定、bypass なし）。マージに必須の CI は `bun-test`、`shguard-parity-check`、`gitleaks` だけにし、ほかの検査は lefthook に任せる（2026-12-17 決定。運用を重くしないため）。
 
 ## 12. 安全の床
 
