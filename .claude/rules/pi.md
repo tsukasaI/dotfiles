@@ -119,7 +119,8 @@ Pi coding agent on API-key billing, kept off Claude Code's subscription.
   `.git` or `GIT_DIR` that cannot be resolved stops the script, so the wrapper
   fails and pi's bash is refused. Known gap: srt pins only the fixed part of a
   glob against rename, so a directory made elsewhere can be renamed into
-  `.git/worktrees/` of a repository under the cwd, and a later session started
+  `.git/worktrees/` of any repository the sandbox can write (one under the cwd,
+  or the trusted common dir), and a later session started
   where its forged record points gets write access to that repository's git
   dir. `git-checkpoint.ts` drops
   nested repos from its index before `git add`, and `shguard.ts` refuses an

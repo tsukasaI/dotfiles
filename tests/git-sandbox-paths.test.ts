@@ -239,13 +239,48 @@ test("a nested .git directory does not hide the repository above it", () => {
 	const deep = join(a, "sub", "deep");
 	mkdirSync(deep, { recursive: true });
 	mkdirSync(join(a, "sub", ".git"));
+	const wt = join(dir("nested-wt-parent"), "wt");
+	git(a, "worktree", "add", "-q", "-b", "feat", wt);
+	const lib = repo("nested-lib");
+	git(a, "submodule", "add", "-q", lib, "msub");
+	git(a, "commit", "-q", "-m", "add msub");
 	const { paths } = run(deep);
 	expect(paths.common).toBe(join(a, "sub", ".git"));
 	expect(norm(paths.denyCommons)).toEqual([real(join(a, ".git"))]);
+	expect(norm(paths.worktrees)).toEqual([real(join(a, ".git", "worktrees", "wt"))]);
+	expect(norm(paths.modules)).toEqual([real(join(a, ".git", "modules", "msub"))]);
+	expect(norm(paths.dotGits)).toContain(real(join(wt, ".git")));
+	expect(norm(paths.dotGits)).toContain(real(join(a, "msub", ".git")));
 	const fs = render(paths);
 	expect(fs.denyWrite).toContain(`${paths.denyCommons[0]}/config`);
 	expect(fs.denyWrite).toContain(`${paths.denyCommons[0]}/hooks`);
 	expect(fs.allowWrite).not.toContain(paths.denyCommons[0]);
+});
+
+test("a relative GIT_DIR is resolved against the cwd and denied", () => {
+	const a = repo("rel-a");
+	const b = repo("rel-b");
+	const { paths } = run(a, { GIT_DIR: relative(a, join(b, ".git")) });
+	expect(norm(paths.denyCommons)).toEqual([real(join(b, ".git"))]);
+});
+
+test("config.worktree is ignored while extensions.worktreeConfig is off", () => {
+	const lib = repo("wtcfg-lib");
+	const sup = repo("wtcfg-super");
+	git(sup, "submodule", "add", "-q", lib, "sub");
+	git(sup, "commit", "-q", "-m", "add sub");
+	const modules = join(sup, ".git", "modules", "sub");
+	writeFileSync(join(modules, "config.worktree"), "[core]\n\tworktree = /nonexistent\n");
+	expectTrusted(join(sup, "sub"), modules);
+	expect(norm(expectTrusted(sup, join(sup, ".git")).dotGits)).toContain(real(join(sup, "sub", ".git")));
+});
+
+test("a worktree record naming another file in the cwd is not trusted", () => {
+	const r = repo("record-main");
+	const wt = join(dir("record-wt-parent"), "wt");
+	git(r, "worktree", "add", "-q", "-b", "feat", wt);
+	writeFileSync(join(r, ".git", "worktrees", "wt", "gitdir"), `${join(wt, "other")}\n`);
+	expectUntrusted(wt, wt);
 });
 
 test("denyCommons does not list the common dir again, however it is spelled", () => {
