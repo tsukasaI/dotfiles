@@ -3,13 +3,15 @@ def under($dir; $names): if $dir == "" then [] else $names | map($dir + "/" + .)
 # git outside the sandbox follows these to a config that can name a command to run (core.fsmonitor, core.sshCommand),
 # so denying .git/config alone is not enough.
 def pointers: ["commondir", "gitdir", "config.worktree"];
+def worktreePointers: pointers | map("worktrees/*/" + .);
+def commonDenies($c): under($c; ["hooks", "config"] + pointers + ["branches", "remotes"] + worktreePointers);
 def gitPointers:
   $git.dotGits
   + under($git.gitDir; pointers)
-  + under($git.common; pointers + ["branches", "remotes"] + (pointers | map("worktrees/*/" + .)))
+  + ([$git.common] + $git.denyCommons | map(commonDenies(.)) | add)
   + ($git.worktrees | map(under(.; pointers)) | add // [])
   + ($git.modules | map(under(.; pointers + ["config", "hooks", "branches", "remotes"])) | add // [])
-  + under("~/**/.git"; pointers);
+  + under("~/**/.git"; pointers + worktreePointers);
 {
   # Loopback bind only: workerd/miniflare test runtimes listen on 127.0.0.1.
   network: { allowedDomains: [], deniedDomains: [], allowLocalBinding: true },
@@ -45,6 +47,6 @@ def gitPointers:
       "~/**/lefthook.*", "~/**/lefthook-local.*", "~/**/.lefthook*",
       "~/**/.gitleaks.toml", "~/**/.gitleaksignore",
       "~/**/.git/hooks", "~/**/.githooks", "~/**/.git/config", "~/.cache/zsh"
-    ] + under($git.common; ["hooks", "config"]) + gitPointers
+    ] + gitPointers
   }
 }
