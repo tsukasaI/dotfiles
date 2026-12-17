@@ -52,12 +52,15 @@ writeShellApplication {
     trap 'rm -rf -- ''${file:+"$file"} ''${tmpdir:+"$tmpdir"}' EXIT
     mkdir -p "$state"
     chmod 700 "$state"
-    # Failures are ignored: a leftover that cannot be deleted must not cost pi
-    # its bash.
-    /usr/bin/find "$state" -maxdepth 1 -type f -name 'srt.*' -mmin +1440 \
-      -exec rm -f -- {} + 2>/dev/null || true
-    /usr/bin/find "$tmp" -maxdepth 1 -type d -name 'pi-bash-sandbox.*' -mmin +1440 \
-      -exec rm -rf -- {} + 2>/dev/null || true
+    # Not in the foreground, and failures are ignored: pi refuses bash for the
+    # session when its startup probe fails or takes 15 s. Not on the caller's
+    # stderr: pi waits until every holder of that pipe exits.
+    (
+      /usr/bin/find "$state" -maxdepth 1 -type f -name 'srt.*' -mmin +1440 \
+        -exec rm -f -- {} + || true
+      /usr/bin/find "$tmp" -maxdepth 1 -type d -name 'pi-bash-sandbox.*' -mmin +1440 \
+        -exec rm -rf -- {} + || true
+    ) </dev/null >/dev/null 2>&1 &
     file=$(mktemp "$state/srt.XXXXXX")
     tmpdir=$(mktemp -d "$tmp/pi-bash-sandbox.XXXXXX")
 
@@ -75,7 +78,11 @@ writeShellApplication {
     chmod 444 "$file"
 
     status=0
-    PATH=$callerPath ${sandbox-runtime}/bin/srt --settings "$file" -c "$cmd" || status=$?
+    # Not PATH=$callerPath on srt itself: srt looks up env in PATH before the
+    # sandbox starts, and the caller's PATH can hold a directory that wrapped
+    # code writes to (.venv/bin, node_modules/.bin).
+    printf -v quotedPath '%q' "$callerPath"
+    ${sandbox-runtime}/bin/srt --settings "$file" -c "export PATH=$quotedPath; $cmd" || status=$?
     exit "$status"
   '';
 }
