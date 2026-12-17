@@ -94,6 +94,16 @@ Pi coding agent on API-key billing, kept off Claude Code's subscription.
   `hookSpecificOutput.permissionDecision`, and blocks anything but `allow`
   (including `ask`), fail-closed. `ANTHROPIC_*`, `PI_PACKAGE_DIR` and
   `PI_SELF_UPDATE_COMMAND` are dropped from every command's environment.
+  The wrapper also takes the `Read(...)` rules of `permissions.deny` as read
+  denials and the `Edit(...)` rules of `permissions.deny` and `permissions.ask`
+  as write denials (a trailing `/**` removed). srt anchors a `**/` rule at the
+  cwd, so a `*secret*`-style file outside the cwd stays readable; `.wrangler`
+  is the exception, denied under all of `~` except the paths in
+  `sandbox.filesystem.allowRead`. A missing list, no `Read` rule,
+  or a rule not starting with `~/` or `**/` stops the wrapper. Claude Code's
+  own temp directory is not writable and its sockets are not reachable; an
+  unset `TMPDIR` falls back to the per-user temp dir, but an explicit
+  `TMPDIR=/tmp` still makes `/private/tmp` writable.
   `session_start` runs `true` in the sandbox. If the wrapper file is absent,
   the session's commands all run unsandboxed under the strict verdict, with a
   TUI warning; if it exists and the run fails for any reason, every bash call
