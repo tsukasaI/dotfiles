@@ -27,6 +27,7 @@ jobs:
       - name: every tracked *.json must parse
         run: git ls-files '*.json' | xargs -n1 jq empty
 
+  # Required check in the main ruleset: a rename blocks every PR until it is updated.
   shguard-parity-check:
     # Not a downloaded release: building the derivation nix-darwin installs
     # tracks flake.lock, with no second version to bump by hand.
@@ -63,6 +64,7 @@ jobs:
 
   # Not `claude plugin test claude-code/mod`: the runner has no Claude Code
   # CLI, so that suite stays on lefthook's pre-push.
+  # Required check: see shguard-parity-check before renaming.
   bun-test:
     runs-on: ubuntu-latest
     steps:
@@ -96,6 +98,7 @@ jobs:
       - name: ja-lint unit tests
         run: python3 -I claude-code/skills/ja-lint/scripts/test_yomiyasu_lint.py
 
+  # Required check: see shguard-parity-check before renaming.
   gitleaks:
     runs-on: ubuntu-latest
     steps:
