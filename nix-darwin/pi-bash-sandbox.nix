@@ -1,11 +1,15 @@
-{ callPackage, coreutils, git, jq, sandbox-runtime, writeShellApplication }:
+{ callPackage, coreutils, git, jq, lib, sandbox-runtime, writeShellApplication }:
 let
   gitSandboxPaths = callPackage ./git-sandbox-paths.nix { };
 in
 writeShellApplication {
   name = "pi-bash-sandbox";
-  runtimeInputs = [ coreutils git jq ];
   text = ''
+    # Not runtimeInputs: it changes PATH before this text runs, and the
+    # wrapped command has to get the caller's own PATH.
+    callerPath=$PATH
+    PATH=${lib.makeBinPath [ coreutils git jq ]}:$PATH
+
     if [ "$#" -ne 0 ]; then
       echo "pi-bash-sandbox: takes no arguments; the command comes from PI_BASH_CMD" >&2
       exit 2
@@ -48,6 +52,12 @@ writeShellApplication {
     trap 'rm -rf -- ''${file:+"$file"} ''${tmpdir:+"$tmpdir"}' EXIT
     mkdir -p "$state"
     chmod 700 "$state"
+    # Failures are ignored: a leftover that cannot be deleted must not cost pi
+    # its bash.
+    /usr/bin/find "$state" -maxdepth 1 -type f -name 'srt.*' -mmin +1440 \
+      -exec rm -f -- {} + 2>/dev/null || true
+    /usr/bin/find "$tmp" -maxdepth 1 -type d -name 'pi-bash-sandbox.*' -mmin +1440 \
+      -exec rm -rf -- {} + 2>/dev/null || true
     file=$(mktemp "$state/srt.XXXXXX")
     tmpdir=$(mktemp -d "$tmp/pi-bash-sandbox.XXXXXX")
 
@@ -65,7 +75,7 @@ writeShellApplication {
     chmod 444 "$file"
 
     status=0
-    ${sandbox-runtime}/bin/srt --settings "$file" -c "$cmd" || status=$?
+    PATH=$callerPath ${sandbox-runtime}/bin/srt --settings "$file" -c "$cmd" || status=$?
     exit "$status"
   '';
 }

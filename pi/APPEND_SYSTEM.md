@@ -9,8 +9,8 @@
 - Bash runs in an OS sandbox: writes reach the cwd except guarded paths
   (`.claude/` and `.pi/` config, git hooks and config, most of `~/dotfiles`),
   and the network reaches allowlisted domains only. A program can write to its
-  own `$TMPDIR`, which is deleted after the command; shguard refuses a command
-  line that names `$TMPDIR`.
+  own `$TMPDIR`, which is deleted after the command (a killed command's stays
+  for a day or more); shguard refuses a command line that names `$TMPDIR`.
 - A refusal that says "bash sandbox not installed" means bash runs
   unsandboxed and shguard allows fewer commands. Tell me once. One that says
   "bash is disabled this session" means every bash call is refused: do not
