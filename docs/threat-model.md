@@ -17,14 +17,14 @@
 
 | 入口 | 到達できる者 | 守り |
 |---|---|---|
-| モデルが出す Bash コマンド | プロンプトインジェクション（Web、issue や PR の本文、他 repo のファイル、MCP の結果） | shguard（PreToolUse、fail-closed）、Seatbelt sandbox、`allowUnsandboxedCommands: false`、`strictAllowlist` |
+| モデルが出す Bash コマンド | プロンプトインジェクション（Web、issue や PR の本文、他 repo のファイル、MCP の結果） | shguard（PreToolUse、fail-closed）、Seatbelt sandbox、`failIfUnavailable`、`allowUnsandboxedCommands: false`、`strictAllowlist` |
 | sandbox 外で動く行（`excludedCommands`: origin 向けの git push/fetch/pull、`gh`、`go mod`/`go get`、rex の読み取りと実行） | 同上 | shguard の行と規則、pre-push を包む `prepush-sandbox`、rex の実行系は `permissions.ask`（Claude Code）と `shguard.ts` の ask ブロック（pi） |
 | Edit/Write ツール | 同上 | `block-config-edit`、`permissions.ask`、Claude Code の保護パス、PR レビュー |
 | Read ツールと sandbox 内の読み取り | 同上 | `permissions.deny` の `Read(...)`、`denyRead`、資格情報プリセット |
 | MCP（agent-browser は sandbox 外、cc-memory、Gmail、Calendar） | 同上、および閲覧先のページ | `agent-browser-guard`、`deniedMcpServers`、許可リスト |
 | git フック（pre-commit、pre-push、agent-guard） | repo のファイルを書き換えられる者 | sandbox、`prepush-sandbox`、denyWrite |
 | `darwin-rebuild`（root）と flake 入力、Homebrew tap | 上流の依存の改ざん | `flake.lock`、ガードは store コピー、`guard-diff` を読んでからユーザーが switch |
-| GitHub（公開 repo、fork からの PR、Actions、Dependabot） | 外部の GitHub ユーザー | `permissions: contents: read`、SHA 固定、main の ruleset |
+| GitHub（公開 repo、fork からの PR、Actions、Dependabot） | 外部の GitHub ユーザー | `permissions: contents: read`、SHA 固定、main の ruleset（PR と一部の CI が必須） |
 | cloud セッション（`bootstrap.sh` が main を clone して `setup.sh` を実行） | main に入った変更、ダウンロード元 | コンテナ、バージョンと SHA256 の固定 |
 | pi エージェント（bash は sandbox 内、ほかのツールと `!` は sandbox 外） | プロンプトインジェクション | `pi-bash-sandbox`、`shguard.ts`、`file-guard.ts`、`style-guards.ts`、`--container` |
 | セッション記録の保存と Turso への手動 push | 記録に混ざった秘密 | `redact.ts`、push は手動のみ |
