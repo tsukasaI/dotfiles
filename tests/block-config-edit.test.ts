@@ -117,10 +117,29 @@ describe("secret-scan config", () => {
 });
 
 describe("lockfiles", () => {
-  test.each(["package-lock.json", "pnpm-lock.yaml", "yarn.lock", "bun.lock", "bun.lockb", "Cargo.lock", "go.sum"])(
-    "%s",
-    (name) => {
-      expectBlocked(run("Edit", `/x/proj/sub/${name}`), "LOCKFILE_PROTECTION");
+  test.each([
+    "package-lock.json",
+    "npm-shrinkwrap.json",
+    "pnpm-lock.yaml",
+    "yarn.lock",
+    "bun.lock",
+    "bun.lockb",
+    "Cargo.lock",
+    "go.sum",
+    "flake.lock",
+    "uv.lock",
+    "unlisted-tool.lock",
+    ".terraform.lock.hcl",
+    "Package.resolved",
+    "gradle.lockfile",
+  ])("%s", (name) => {
+    expectBlocked(run("Edit", `/x/proj/sub/${name}`), "LOCKFILE_PROTECTION");
+  });
+
+  test.each(["/x/proj/src/lock.ts", "/x/proj/block", "/x/proj/flake.nix", "/x/proj/my.lock/a.ts"])(
+    "%s stays editable",
+    (path) => {
+      expect(run("Edit", path).code).toBe(0);
     },
   );
 });
