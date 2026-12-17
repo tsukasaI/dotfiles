@@ -102,8 +102,9 @@ Ask the user to apply the change manually; a real leaked credential is rotated, 
   esac
 
   case "$basename" in
-    package-lock.json | pnpm-lock.yaml | yarn.lock | bun.lock | bun.lockb | Cargo.lock | go.sum)
-      deny "LOCKFILE_PROTECTION" "\"$basename\" is tool-generated; run the tool instead of editing it directly (e.g. npm install, cargo build, go mod tidy)."
+    *.lock | package-lock.json | npm-shrinkwrap.json | pnpm-lock.yaml | bun.lockb | go.sum | \
+    .terraform.lock.hcl | Package.resolved | gradle.lockfile)
+      deny "LOCKFILE_PROTECTION" "\"$basename\" is tool-generated; run the tool instead of editing it directly (e.g. npm install, cargo build, go mod tidy). If no tool generates this file, or you cannot run the tool (nix flake lock), ask the user to make the change."
       ;;
   esac
 }
