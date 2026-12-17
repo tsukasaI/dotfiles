@@ -136,12 +136,16 @@ describe("lockfiles", () => {
     expectBlocked(run("Edit", `/x/proj/sub/${name}`), "LOCKFILE_PROTECTION");
   });
 
-  test.each(["/x/proj/src/lock.ts", "/x/proj/block", "/x/proj/flake.nix", "/x/proj/my.lock/a.ts"])(
-    "%s stays editable",
-    (path) => {
-      expect(run("Edit", path).code).toBe(0);
-    },
-  );
+  test.each([
+    "/x/proj/src/lock.ts",
+    "/x/proj/src/db.lock.ts",
+    "/x/proj/block",
+    "/x/proj/flake.nix",
+    "/x/proj/gradle.lockfile.md",
+    "/x/proj/my.lock/a.ts",
+  ])("%s stays editable", (path) => {
+    expect(run("Edit", path).code).toBe(0);
+  });
 });
 
 describe("symlinks", () => {
