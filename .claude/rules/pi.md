@@ -98,7 +98,8 @@ Pi coding agent on API-key billing, kept off Claude Code's subscription.
   denials and the `Edit(...)` rules of `permissions.deny` and `permissions.ask`
   as write denials (a trailing `/**` removed). srt anchors a `**/` rule at the
   cwd, so a `*secret*`-style file outside the cwd stays readable; `.wrangler`
-  is the exception, denied under all of `~`. A missing list, no `Read` rule,
+  is the exception, denied under all of `~` except the paths in
+  `sandbox.filesystem.allowRead`. A missing list, no `Read` rule,
   or a rule not starting with `~/` or `**/` stops the wrapper. Claude Code's
   own temp directory is not writable and its sockets are not reachable; an
   unset `TMPDIR` falls back to the per-user temp dir, but an explicit
