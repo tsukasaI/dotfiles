@@ -1,5 +1,5 @@
 import { expect, test as bunTest } from "bun:test";
-import { mkdirSync, mkdtempSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, linkSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, relative, resolve } from "node:path";
 
@@ -28,6 +28,7 @@ type Paths = {
 	common: string;
 	gitDir: string;
 	trusted: boolean;
+	denyCommons: string[];
 	dotGits: string[];
 	worktrees: string[];
 	modules: string[];
@@ -60,6 +61,18 @@ function run(cwd: string, extraEnv: Record<string, string> = {}): { paths: Paths
 	const r = Bun.spawnSync(["bash", SCRIPT], { cwd, env: { ...baseEnv, ...extraEnv } });
 	if (r.exitCode !== 0) throw new Error(`script failed in ${cwd}: ${r.stderr.toString()}`);
 	return { paths: JSON.parse(r.stdout.toString()) as Paths, stderr: r.stderr.toString() };
+}
+
+function runFail(cwd: string, extraEnv: Record<string, string> = {}): { exitCode: number; stdout: string; stderr: string } {
+	const r = Bun.spawnSync(["bash", SCRIPT], { cwd, env: { ...baseEnv, ...extraEnv } });
+	return { exitCode: r.exitCode ?? -1, stdout: r.stdout.toString(), stderr: r.stderr.toString() };
+}
+
+function expectStops(cwd: string, culprit: string, extraEnv: Record<string, string> = {}) {
+	const r = runFail(cwd, extraEnv);
+	expect(r.exitCode).not.toBe(0);
+	expect(r.stdout).toBe("");
+	expect(r.stderr).toContain(culprit);
 }
 
 function real(p: string): string {
@@ -181,19 +194,147 @@ test("outside a repository common is empty and nothing is trusted", () => {
 	expect(paths.modules).toEqual([]);
 });
 
-test("GIT_DIR from the caller does not change the result", () => {
+test("GIT_DIR from the caller does not change what is granted, and its repository is denied", () => {
 	const a = repo("env-a");
 	const b = repo("env-b");
 	const leak = { GIT_DIR: join(b, ".git"), GIT_COMMON_DIR: join(b, ".git"), GIT_WORK_TREE: b };
-	expect(run(a, leak).paths).toEqual(run(a).paths);
+	const plain = run(a).paths;
+	const leaked = run(a, leak).paths;
+	expect({ ...leaked, denyCommons: [] }).toEqual({ ...plain, denyCommons: [] });
+	expect(norm(leaked.denyCommons)).toEqual([real(join(b, ".git"))]);
 
 	const wt = join(dir("env-wt-parent"), "wt");
 	git(a, "worktree", "add", "-q", "-b", "feat", wt);
-	expect(run(wt, leak).paths).toEqual(run(wt).paths);
+	const own = { GIT_DIR: join(a, ".git", "worktrees", "wt") };
+	expect(run(wt, own).paths).toEqual(run(wt).paths);
+	const wtLeaked = run(wt, leak).paths;
+	expect({ ...wtLeaked, denyCommons: [] }).toEqual({ ...run(wt).paths, denyCommons: [] });
+	expect(norm(wtLeaked.denyCommons)).toContain(real(join(b, ".git")));
 
 	const none = dir("env-none");
-	expect(run(none, leak).paths).toEqual(run(none).paths);
-	expect(run(none, leak).paths.common).toBe("");
+	const noneLeaked = run(none, leak).paths;
+	expect(noneLeaked.common).toBe("");
+	expect(noneLeaked.trusted).toBe(false);
+	expect(norm(noneLeaked.denyCommons)).toEqual([real(join(b, ".git"))]);
+});
+
+test("a submodule stays trusted after sparse-checkout moves core.worktree to config.worktree", () => {
+	const lib = repo("sparse-lib");
+	mkdirSync(join(lib, "x"));
+	writeFileSync(join(lib, "x", "f"), "1");
+	git(lib, "add", "x/f");
+	git(lib, "commit", "-q", "-m", "x");
+	const sup = repo("sparse-super");
+	git(sup, "submodule", "add", "-q", lib, "sub");
+	git(sup, "commit", "-q", "-m", "add sub");
+	git(join(sup, "sub"), "sparse-checkout", "set", "x");
+	const modules = join(sup, ".git", "modules", "sub");
+	expectTrusted(join(sup, "sub"), modules);
+	const top = expectTrusted(sup, join(sup, ".git"));
+	expect(norm(top.dotGits)).toContain(real(join(sup, "sub", ".git")));
+});
+
+test("a nested .git directory does not hide the repository above it", () => {
+	const a = repo("nested-a");
+	const deep = join(a, "sub", "deep");
+	mkdirSync(deep, { recursive: true });
+	mkdirSync(join(a, "sub", ".git"));
+	const { paths } = run(deep);
+	expect(paths.common).toBe(join(a, "sub", ".git"));
+	expect(norm(paths.denyCommons)).toEqual([real(join(a, ".git"))]);
+	const fs = render(paths);
+	expect(fs.denyWrite).toContain(`${paths.denyCommons[0]}/config`);
+	expect(fs.denyWrite).toContain(`${paths.denyCommons[0]}/hooks`);
+	expect(fs.allowWrite).not.toContain(paths.denyCommons[0]);
+});
+
+test("denyCommons does not list the common dir again, however it is spelled", () => {
+	const a = repo("dedupe");
+	const wt = join(dir("dedupe-wt-parent"), "wt");
+	git(a, "worktree", "add", "-q", "-b", "feat", wt);
+	const link = join(dir("dedupe-link"), "alias");
+	symlinkSync(join(a, ".git"), link);
+	const { paths } = run(wt, { GIT_DIR: link });
+	expect(paths.denyCommons).toEqual([]);
+});
+
+test("a GIT_DIR with another name is denied, alone and inside an outer repository", () => {
+	for (const outer of [false, true]) {
+		const base = `env-cfg-${outer ? "outer" : "alone"}`;
+		const parent = outer ? repo(base) : dir(base);
+		const w = join(parent, "w");
+		mkdirSync(w);
+		git(w, "init", "-q", "--bare", ".cfg");
+		const { paths } = run(w, { GIT_DIR: join(w, ".cfg"), GIT_WORK_TREE: w });
+		expect(paths.common).toBe(outer ? join(parent, ".git") : "");
+		expect(norm(paths.denyCommons)).toEqual([real(join(w, ".cfg"))]);
+		const fs = render(paths);
+		expect(fs.denyWrite).toContain(`${paths.denyCommons[0]}/config`);
+		expect(fs.denyWrite).toContain(`${paths.denyCommons[0]}/hooks`);
+		expect(fs.allowWrite).not.toContain(paths.denyCommons[0]);
+	}
+});
+
+test("a GIT_DIR that cannot be resolved stops the script", () => {
+	const a = repo("env-broken");
+	expectStops(a, "missing-gitdir", { GIT_DIR: join(a, "missing-gitdir") });
+	const w = dir("env-broken-head");
+	git(w, "init", "-q", "--bare", ".cfg");
+	rmSync(join(w, ".cfg", "HEAD"));
+	expectStops(w, ".cfg", { GIT_DIR: join(w, ".cfg") });
+});
+
+for (const kind of ["file", "symlink"]) {
+	for (const outer of [false, true]) {
+		test(`a ${kind} .git that cannot be resolved stops the script${outer ? ", inside an outer repository" : ""}`, () => {
+			const base = `unresolvable-${kind}-${outer ? "outer" : "alone"}`;
+			const parent = outer ? repo(base) : dir(base);
+			const proj = join(parent, "proj");
+			mkdirSync(proj);
+			git(proj, "init", "-q", "--bare", ".bare");
+			if (kind === "file") writeFileSync(join(proj, ".git"), "gitdir: ./.bare\n");
+			else symlinkSync(".bare", join(proj, ".git"));
+			expect(run(proj).paths.common).not.toBe("");
+			rmSync(join(proj, ".bare", "HEAD"));
+			expectStops(proj, join(proj, ".git"));
+		});
+	}
+}
+
+test("an unresolvable .git above a healthy repository stops the script", () => {
+	const proj = join(dir("unresolvable-above"), "proj");
+	mkdirSync(proj);
+	git(proj, "init", "-q", "--bare", ".bare");
+	writeFileSync(join(proj, ".git"), "gitdir: ./.bare\n");
+	rmSync(join(proj, ".bare", "HEAD"));
+	const inner = join(proj, "inner");
+	mkdirSync(inner);
+	git(inner, "init", "-q");
+	expectStops(inner, join(proj, ".git"));
+});
+
+test("a .git file that is a hard link to another repository's .git file is not trusted", () => {
+	const other = repo("hardlink-other");
+	const w = join(dir("hardlink-wt-parent"), "w");
+	git(other, "worktree", "add", "-q", "-b", "feat", w);
+	const victim = dir("hardlink-victim");
+	linkSync(join(w, ".git"), join(victim, ".git"));
+	expectUntrusted(victim, victim);
+});
+
+const caseProbe = dir("case-probe");
+mkdirSync(join(caseProbe, "Probe"));
+const caseInsensitive = existsSync(join(caseProbe, "probe"));
+const caseTest = gnuRealpath || process.env.CI ? (caseInsensitive ? bunTest : bunTest.skip) : bunTest.skip;
+
+caseTest("a worktree is trusted when the cwd differs from its record only in case", () => {
+	const r = repo("case-main");
+	const parent = dir("case-wt-parent");
+	git(r, "worktree", "add", "-q", "-b", "feat", join(parent, "Foo"));
+	const lower = join(parent, "foo");
+	const { paths, stderr } = run(lower, { PWD: lower });
+	expect(paths.trusted).toBe(true);
+	expect(stderr).not.toContain(WARNING);
 });
 
 function render(paths: Paths): { allowWrite: string[]; denyWrite: string[]; denyRead: string[] } {
@@ -243,11 +384,18 @@ test("the template grants the common dir only when trusted, and denies its hooks
 	expect(fsNone.allowWrite).not.toContain("");
 });
 
+bunTest("the template denies worktree records under any repository below home", () => {
+	const none: Paths = { common: "", gitDir: "", trusted: false, denyCommons: [], dotGits: [], worktrees: [], modules: [] };
+	const denied = render(none).denyWrite;
+	for (const n of ["gitdir", "commondir", "config.worktree"]) expect(denied).toContain(`~/**/.git/worktrees/*/${n}`);
+});
+
 bunTest("the template denies every pointer file under each path it is given", () => {
 	const paths: Paths = {
 		common: "/c/.git",
 		gitDir: "/g/.git",
 		trusted: true,
+		denyCommons: ["/o/.git"],
 		dotGits: ["/d/sub/.git"],
 		worktrees: ["/c/.git/worktrees/w"],
 		modules: ["/c/.git/modules/m"],
@@ -259,9 +407,12 @@ bunTest("the template denies every pointer file under each path it is given", ()
 		...under(paths.gitDir, pointers),
 		...under(paths.common, [...pointers, "branches", "remotes", "hooks", "config"]),
 		...under(paths.common, pointers.map((p) => `worktrees/*/${p}`)),
+		...under(paths.denyCommons[0], [...pointers, "branches", "remotes", "hooks", "config"]),
+		...under(paths.denyCommons[0], pointers.map((p) => `worktrees/*/${p}`)),
 		...under(paths.worktrees[0], pointers),
 		...under(paths.modules[0], [...pointers, "config", "hooks", "branches", "remotes"]),
 		...under("~/**/.git", pointers),
+		...under("~/**/.git", pointers.map((p) => `worktrees/*/${p}`)),
 	];
 	const denied = render(paths).denyWrite;
 	for (const p of expected) expect(denied, p).toContain(p);
