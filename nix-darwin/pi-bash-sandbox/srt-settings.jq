@@ -22,7 +22,7 @@ rules("deny"; "Read") as $readRules
   filesystem: {
     denyRead: ($base.filesystem.denyRead + $sandbox.filesystem.denyRead + $readRules + [
       "~/.gnupg/private-keys-v1.d", "~/.gnupg/openpgp-revocs.d",
-      "~/.local/state/pi-bash-sandbox", "~/**/.wrangler",
+      "~/**/.wrangler",
       ($agent + "/auth.json"), ($agent + "/sessions"),
       ($agentReal + "/auth.json"), ($agentReal + "/sessions")
     ] | clean),
@@ -38,7 +38,7 @@ rules("deny"; "Read") as $readRules
       $agent, $agentReal, "~/.pi/agent",
       "~/.zshenv", "~/.zprofile", "~/.zshrc",
       "~/.local/bin", $factoryReal,
-      "~/.local/state/pi-bash-sandbox", "~/.cache/zsh",
+      "~/.cache/zsh",
       ($cwd + "/.pi"), ($cwd + "/.claude/settings.json"),
       ($cwd + "/.claude/settings.local.json"), ($cwd + "/.claude/hooks"),
       ($cwd + "/.claude/skills"),

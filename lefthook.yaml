@@ -36,6 +36,7 @@ pre-push:
         - "tests/*.ts"
         - "git/agent-guard"
         - "nix-darwin/git-sandbox-paths.sh"
+        - "nix-darwin/sandbox-tmpdir.sh"
         - "nix-darwin/prepush-sandbox/srt-settings.jq"
         - "nix-darwin/pi-bash-sandbox/srt-settings.jq"
         - "claude-code/settings.json"
