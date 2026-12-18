@@ -5,11 +5,12 @@ paths:
   - "**/SKILL.md"
   - "**/rules/*.md"
   - "**/agents/*.md"
+  - "**/output-styles/*.md"
 ---
 
 # Prompt style
 
-Loaded when editing a prompt file itself (rule/skill/agent/CLAUDE.md), not on
+Loaded when editing a prompt file itself (rule/skill/agent/output style/CLAUDE.md), not on
 every session; this file is about writing these files, not about code. The
 usual defects are broken tool references, stale worked examples, cross-file
 contradictions, and unscoped clusters of unreasoned prohibitions, not length.
