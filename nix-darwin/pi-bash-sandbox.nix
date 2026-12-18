@@ -1,11 +1,15 @@
-{ callPackage, coreutils, git, jq, sandbox-runtime, writeShellApplication }:
+{ callPackage, coreutils, git, jq, lib, sandbox-runtime, writeShellApplication }:
 let
   gitSandboxPaths = callPackage ./git-sandbox-paths.nix { };
 in
 writeShellApplication {
   name = "pi-bash-sandbox";
-  runtimeInputs = [ coreutils git jq ];
   text = ''
+    # Not runtimeInputs: it changes PATH before this text runs, and the
+    # wrapped command has to get the caller's own PATH.
+    callerPath=$PATH
+    PATH=${lib.makeBinPath [ coreutils git jq ]}:$PATH
+
     if [ "$#" -ne 0 ]; then
       echo "pi-bash-sandbox: takes no arguments; the command comes from PI_BASH_CMD" >&2
       exit 2
@@ -48,13 +52,24 @@ writeShellApplication {
     trap 'rm -rf -- ''${file:+"$file"} ''${tmpdir:+"$tmpdir"}' EXIT
     mkdir -p "$state"
     chmod 700 "$state"
+    # Not in the foreground, and failures are ignored: pi refuses bash for the
+    # session when its startup probe fails or takes 15 s. Not on the caller's
+    # stderr: pi waits until every holder of that pipe exits.
+    (
+      /usr/bin/find "$state" -maxdepth 1 -type f -name 'srt.*' -mmin +1440 \
+        -exec rm -f -- {} + || true
+      /usr/bin/find "$tmp" -maxdepth 1 -type d -name 'pi-bash-sandbox.*' -mmin +1440 \
+        -exec rm -rf -- {} + || true
+    ) </dev/null >/dev/null 2>&1 &
     file=$(mktemp "$state/srt.XXXXXX")
     tmpdir=$(mktemp -d "$tmp/pi-bash-sandbox.XXXXXX")
 
     # srt sets the child's TMPDIR to this, or to /tmp/claude, which exists only
     # while a Claude Code session runs.
     export CLAUDE_CODE_TMPDIR
-    CLAUDE_CODE_TMPDIR=$(realpath "$tmpdir")
+    # Not realpath: $tmp is already resolved, and a second resolution would
+    # follow whatever wrapped code put at this path since mktemp.
+    CLAUDE_CODE_TMPDIR=$tmpdir
 
     base=$(jq -n --arg tmp "$tmp" --argjson git "$git" --arg uid "$(id -u)" \
       -f ${./prepush-sandbox/srt-settings.jq})
@@ -65,7 +80,11 @@ writeShellApplication {
     chmod 444 "$file"
 
     status=0
-    ${sandbox-runtime}/bin/srt --settings "$file" -c "$cmd" || status=$?
+    # Not PATH=$callerPath on srt itself: srt looks up env in PATH before the
+    # sandbox starts, and the caller's PATH can hold a directory that wrapped
+    # code writes to (.venv/bin, node_modules/.bin).
+    printf -v quotedPath '%q' "$callerPath"
+    ${sandbox-runtime}/bin/srt --settings "$file" -c "export PATH=$quotedPath; $cmd" || status=$?
     exit "$status"
   '';
 }

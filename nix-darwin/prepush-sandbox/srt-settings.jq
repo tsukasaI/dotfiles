@@ -46,7 +46,10 @@ def gitPointers:
     denyWrite: [
       "~/**/lefthook.*", "~/**/lefthook-local.*", "~/**/.lefthook*",
       "~/**/.gitleaks.toml", "~/**/.gitleaksignore",
-      "~/**/.git/hooks", "~/**/.githooks", "~/**/.git/config", "~/.cache/zsh"
+      "~/**/.git/hooks", "~/**/.githooks", "~/**/.git/config", "~/.cache/zsh",
+      # pi loads code from both caches outside the sandbox. Keep the second even
+      # if that stops: srt also pins the parents of a denied path.
+      "~/.cache/pi", $tmp + "/node-compile-cache"
     ] + gitPointers
   }
 }

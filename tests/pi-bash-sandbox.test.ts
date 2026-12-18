@@ -114,6 +114,17 @@ test("allowWrite keeps no Claude Code directory except the wrapper's own", () =>
 	}
 });
 
+test("both sandboxes deny a path in the writable temp dir, which keeps the temp dir itself in place, and pi's caches", () => {
+	const tmp = "/private/var/folders/x/T";
+	const base = jq(["--arg", "tmp", tmp, "--argjson", "git", NO_GIT, "--arg", "uid", "501"], PREPUSH);
+	const prepush = JSON.parse(base.stdout) as { filesystem: { denyWrite: string[]; allowWrite: string[] } };
+	for (const { allowWrite, denyWrite } of [prepush.filesystem, fs({ tmp }).filesystem]) {
+		expect(allowWrite).toContain(tmp);
+		expect(denyWrite).toContain(`${tmp}/node-compile-cache`);
+		expect(denyWrite).toContain("~/.cache/pi");
+	}
+});
+
 test("the sockets drop the Claude Code directories and keep the ones pi needs", () => {
 	const socks = fs().network.allowUnixSockets;
 	expect(socks).not.toContain("/tmp/claude-501");
