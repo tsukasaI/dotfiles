@@ -129,7 +129,7 @@ test("the prepush render allows its temp dir and pnpm's locks, not Claude Code's
 	const tmp = "/private/var/folders/x/T";
 	const base = jq(["--arg", "tmp", tmp, "--argjson", "git", NO_GIT, "--arg", "uid", "501"], PREPUSH);
 	const { allowWrite } = (JSON.parse(base.stdout) as { filesystem: { allowWrite: string[] } }).filesystem;
-	expect(allowWrite.filter((p) => p.startsWith("/private/tmp/"))).toEqual([
+	expect(allowWrite.filter((p) => /^(\/private)?\/tmp(\/|$)/.test(p))).toEqual([
 		"/private/tmp/pnpm-dir-locks-501",
 		"/private/tmp/pnpm-store-operation-locks-501",
 	]);

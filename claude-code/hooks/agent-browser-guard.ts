@@ -43,13 +43,13 @@ function isPlainObject(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null && !Array.isArray(v);
 }
 
-// Trailing slash on purpose: not a bare startsWith(ALLOWED_ROOT), which would
+// Trailing slash on purpose: not a bare startsWith(root), which would
 // accept the sibling /private/tmp/claude-501-evil.
-function isUnderRoot(p: string): boolean {
-  return p.startsWith(`${ALLOWED_ROOT}/`);
+function isUnderRoot(p: string, root: string): boolean {
+  return p.startsWith(`${root}/`);
 }
 
-function checkPath(key: string, value: unknown): string | null {
+function checkPath(key: string, value: unknown, root: string): string | null {
   if (typeof value !== "string" || value === "") return `${PREFIX}${key} must be a non-empty string`;
   if (value.includes("\0")) return `${PREFIX}${key} contains NUL`;
   if (value.split(/[\\/]/).includes("..")) return `${PREFIX}${key} contains a ".." segment`;
@@ -60,14 +60,14 @@ function checkPath(key: string, value: unknown): string | null {
   // macOS /tmp is a symlink to /private/tmp; compare in the canonical spelling.
   const normalized = value.startsWith("/tmp/") ? `/private${value}` : value;
   const resolved = resolve(normalized);
-  if (!isUnderRoot(resolved)) return `${PREFIX}${key} must be under ${ALLOWED_ROOT}/`;
+  if (!isUnderRoot(resolved, root)) return `${PREFIX}${key} must be under ${root}/`;
 
   let probe = resolved;
   for (;;) {
     try {
       const real = realpathSync(probe);
-      if (real !== ALLOWED_ROOT && !isUnderRoot(real)) {
-        return `${PREFIX}${key} escapes ${ALLOWED_ROOT}/ via symlink`;
+      if (real !== root && !isUnderRoot(real, root)) {
+        return `${PREFIX}${key} escapes ${root}/ via symlink`;
       }
       return null;
     } catch (e) {
@@ -105,7 +105,7 @@ function hasFileScheme(v: unknown, depth = 0): boolean {
   return false;
 }
 
-export function decide(payload: unknown): string | null {
+export function decide(payload: unknown, root = ALLOWED_ROOT): string | null {
   if (!isPlainObject(payload)) return `${PREFIX}payload must be an object`;
   const toolName = payload.tool_name;
   if (typeof toolName !== "string" || !toolName.startsWith(TOOL_PREFIX)) {
@@ -120,7 +120,7 @@ export function decide(payload: unknown): string | null {
   for (const [key, value] of Object.entries(input)) {
     if (FORBIDDEN_KEYS.has(key)) return `${PREFIX}argument "${key}" is forbidden`;
     let verdict: string | null = null;
-    if (PATH_KEYS.has(key)) verdict = checkPath(key, value);
+    if (PATH_KEYS.has(key)) verdict = checkPath(key, value, root);
     else if (URL_KEYS.has(key)) verdict = checkUrl(key, value);
     else if (NAME_KEYS.has(key)) verdict = checkName(key, value);
     else if (SUSPICIOUS_KEY.test(key)) verdict = `${PREFIX}argument "${key}" is not vetted`;
