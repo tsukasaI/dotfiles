@@ -56,6 +56,7 @@ link_with_backup "$DOTFILES/claude-code/skills" ~/.claude/skills
 link_with_backup "$DOTFILES/claude-code/rules" ~/.claude/rules
 link_with_backup "$DOTFILES/claude-code/agents" ~/.claude/agents
 link_with_backup "$DOTFILES/claude-code/themes" ~/.claude/themes
+link_with_backup "$DOTFILES/claude-code/output-styles" ~/.claude/output-styles
 link_with_backup "$DOTFILES/claude-code/settings.json" ~/.claude/settings.json
 link_with_backup "$DOTFILES/claude-code/CLAUDE.md" ~/.claude/CLAUDE.md
 link_with_backup "$DOTFILES/claude-code/AGENTS.md" ~/.claude/AGENTS.md
