@@ -80,6 +80,8 @@ describe("guardrail files", () => {
     "/x/dotfiles/.claude/worktrees/wt/pi/settings.json",
     "/x/dotfiles/.claude/worktrees/wt/pi/extensions/file-guard.ts",
     "/x/dotfiles/.claude/worktrees/wt/pi/pi-factory",
+    "/x/dotfiles/.claude/worktrees/wt/pi/pi-container",
+    "/x/dotfiles/pi/pi-container",
     "/x/dotfiles/.claude/worktrees/wt/claude-code/lib/a.ts",
   ])("%s", (path) => {
     expectBlocked(run("Edit", path), "GUARDRAIL_PROTECTION");

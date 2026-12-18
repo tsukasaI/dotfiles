@@ -75,12 +75,14 @@ check_path() {
     */.claude/skills/ja-lint/scripts/* | \
     */engineer/ops/scripts/check_career_consistency.py | \
     */dotfiles/pi/pi-factory | \
+    */dotfiles/pi/pi-container | \
     */dotfiles/pi/Dockerfile.pi | \
     */dotfiles/pi/settings.json | \
     */dotfiles/pi/extensions/file-guard.ts | \
     */dotfiles/pi/extensions/shguard.ts | \
     */dotfiles/pi/extensions/style-guards.ts | \
     */dotfiles/.claude/worktrees/*/pi/pi-factory | \
+    */dotfiles/.claude/worktrees/*/pi/pi-container | \
     */dotfiles/.claude/worktrees/*/pi/Dockerfile.pi | \
     */dotfiles/.claude/worktrees/*/pi/settings.json | \
     */dotfiles/.claude/worktrees/*/pi/extensions/file-guard.ts | \

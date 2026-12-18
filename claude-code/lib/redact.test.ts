@@ -201,6 +201,37 @@ describe("redactTranscript structure", () => {
   });
 });
 
+describe("redactSecrets: time on long runs", () => {
+  const MB = 1024 * 1024;
+  for (const unit of ["a.", "eyJ-", "-eyJaaaaaaaaaa"]) {
+    test(`1 MB of ${unit} is redacted in under a second`, () => {
+      const text = unit.repeat(Math.ceil(MB / unit.length));
+      const start = performance.now();
+      redactSecrets(text);
+      expect(performance.now() - start).toBeLessThan(1000);
+    });
+  }
+});
+
+describe("redactSecrets: url-creds and jwt after a non-word character", () => {
+  const jwt = `eyJ${a(12)}.eyJ${a(12)}.${a(12)}`;
+  test("a scheme after a dash, a dot or a plus", () => {
+    for (const lead of ["-", ".", "x.", "x-", "+"]) {
+      expect(redactSecrets(`see ${lead}https://user:hunter2@example.com/x tail`)).toBe(
+        `see ${lead}https://[REDACTED:url-creds]@example.com/x tail`,
+      );
+    }
+  });
+  test("a token after a dash keeps the text before it", () => {
+    expect(redactSecrets(`token-${jwt} tail`)).toBe("token-[REDACTED:jwt] tail");
+    expect(redactSecrets(`-${jwt}`)).toBe("-[REDACTED:jwt]");
+  });
+  test("a token after a JSON escape, escaped and real", () => {
+    expect(redactSecrets(`x\\n${jwt} tail`)).toBe("x\\n[REDACTED:jwt] tail");
+    expect(JSON.parse(redactTranscript(JSON.stringify(`x\n${jwt} tail`)))).toBe("x\n[REDACTED:jwt] tail");
+  });
+});
+
 describe("redactTranscript: pathological nesting", () => {
   // The spaces make re-serialising differ from the raw line, so the two paths are distinguishable.
   const nested = (depth: number, inner: string) =>
