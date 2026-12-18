@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, mock, test } from "bun:test";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { piCodingAgentFake } from "./pi-coding-agent-fake.ts";
@@ -26,21 +26,25 @@ afterEach(() => {
 
 const id = ["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgSign=false"];
 
-function outerRepo(): string {
-	const top = join(tmp(), "top");
+function outerRepo(name = "top", parent = tmp()): string {
+	const top = join(parent, name);
 	mkdirSync(top);
 	sh(top, "init", "-q");
 	return top;
 }
 
-// A real repository at top/name, listed in top's index as a gitlink.
+function commit(dir: string, file = "f") {
+	writeFileSync(join(dir, file), `${Math.random()}\n`);
+	sh(dir, "add", file);
+	sh(dir, ...id, "commit", "-qm", "c");
+}
+
+// A real repository at top/name, listed as a gitlink in the index of the worktree at top.
 function plant(top: string, name: string): string {
 	const dir = join(top, name);
-	mkdirSync(dir);
+	mkdirSync(dir, { recursive: true });
 	sh(dir, "init", "-q");
-	writeFileSync(join(dir, "f"), "1\n");
-	sh(dir, "add", "f");
-	sh(dir, ...id, "commit", "-qm", "init");
+	commit(dir);
 	sh(top, "update-index", "--add", "--cacheinfo", `160000,${sh(dir, "rev-parse", "HEAD")},${name}`);
 	return dir;
 }
@@ -50,9 +54,21 @@ function unplant(top: string, name: string) {
 	rmSync(join(top, name), { recursive: true, force: true });
 }
 
-type Note = { text: string; level: string };
+const abs = (top: string, name: string) => join(realpathSync(top), name);
 
-function harness(cwd: string, opts: { hasUI?: boolean; find?: (cwd: string) => Promise<string[]> } = {}) {
+function mainWithWorktree() {
+	const parent = tmp();
+	const main = outerRepo("main", parent);
+	commit(main);
+	const wt = join(parent, "wt");
+	sh(main, "worktree", "add", "-q", "-b", "side", wt);
+	return { main, wt, parent };
+}
+
+type Note = { text: string; level: string };
+type Found = { path: string; id: string };
+
+function harness(cwd: string, opts: { hasUI?: boolean; find?: (cwd: string) => Promise<Found[]> } = {}) {
 	const handlers = new Map<string, Function[]>();
 	const api: any = { on: (ev: string, h: Function) => handlers.set(ev, [...(handlers.get(ev) ?? []), h]) };
 	if (opts.find) nestedRepoWarning(api, opts.find);
@@ -64,10 +80,14 @@ function harness(cwd: string, opts: { hasUI?: boolean; find?: (cwd: string) => P
 		for (const h of handlers.get(ev) ?? []) results.push(await h({ type: ev, prompt: "p" }, ctx));
 		return results;
 	};
-	return { notes, emit, handlers };
+	const all = async () => {
+		for (const ev of ["session_start", "before_agent_start", "agent_settled"]) await emit(ev);
+	};
+	return { notes, emit, all, handlers };
 }
 
 const texts = (notes: Note[]) => notes.map((n) => n.text);
+const f = (path: string, n = "1"): Found => ({ path, id: n });
 
 describe("nested-repo-warning", () => {
 	test("session_start warns about a nested repo and stays quiet without one", async () => {
@@ -81,9 +101,20 @@ describe("nested-repo-warning", () => {
 		await h.emit("session_start");
 		expect(h.notes).toHaveLength(1);
 		expect(h.notes[0].level).toBe("warning");
-		expect(h.notes[0].text).toContain('"sub"');
+		expect(h.notes[0].text).toContain(JSON.stringify(abs(top, "sub")));
 		expect(h.notes[0].text).toContain("git status");
-		expect(h.notes[0].text).toContain(".git");
+		expect(h.notes[0].text).toContain(".git/config");
+	});
+
+	test("the advice says not to cd and comes before the paths", async () => {
+		const top = outerRepo();
+		plant(top, "sub");
+		const h = harness(top);
+		await h.emit("session_start");
+		const text = h.notes[0].text;
+		expect(text).toContain("do not cd");
+		expect(text).toContain("cat -v");
+		expect(text.indexOf("do not cd")).toBeLessThan(text.indexOf(JSON.stringify(abs(top, "sub"))));
 	});
 
 	test("a known repo is not warned about again; only a new one is, at the prompt and at settle", async () => {
@@ -98,26 +129,26 @@ describe("nested-repo-warning", () => {
 		plant(top, "b");
 		await h.emit("before_agent_start");
 		expect(h.notes).toHaveLength(2);
-		expect(h.notes[1].text).toContain('"b"');
-		expect(h.notes[1].text).not.toContain('"a"');
+		expect(h.notes[1].text).toContain(JSON.stringify(abs(top, "b")));
+		expect(h.notes[1].text).not.toContain(JSON.stringify(abs(top, "a")));
 		await h.emit("agent_settled");
 		expect(h.notes).toHaveLength(2);
 
 		plant(top, "c");
 		await h.emit("agent_settled");
 		expect(h.notes).toHaveLength(3);
-		expect(h.notes[2].text).toContain('"c"');
+		expect(h.notes[2].text).toContain(JSON.stringify(abs(top, "c")));
 	});
 
-	test("several new repos go into one warning, paths quoted as JSON", async () => {
+	test("several new repos go into one warning", async () => {
 		const top = outerRepo();
 		plant(top, "one");
-		plant(top, 'two"x');
+		plant(top, "two");
 		const h = harness(top);
 		await h.emit("session_start");
 		expect(h.notes).toHaveLength(1);
-		expect(h.notes[0].text).toContain('"one"');
-		expect(h.notes[0].text).toContain(JSON.stringify('two"x'));
+		expect(h.notes[0].text).toContain(JSON.stringify(abs(top, "one")));
+		expect(h.notes[0].text).toContain(JSON.stringify(abs(top, "two")));
 	});
 
 	test("a repo that disappears and comes back is warned about again", async () => {
@@ -133,6 +164,22 @@ describe("nested-repo-warning", () => {
 		expect(h.notes).toHaveLength(2);
 	});
 
+	test("a repository replaced at the same path warns again; a commit inside the same one does not", async () => {
+		const top = outerRepo();
+		const dir = plant(top, "sub");
+		const h = harness(top);
+		await h.emit("session_start");
+		commit(dir, "g");
+		await h.emit("before_agent_start");
+		expect(h.notes).toHaveLength(1);
+
+		renameSync(join(dir, ".git"), join(dir, ".git-old"));
+		sh(dir, "init", "-q");
+		await h.emit("agent_settled");
+		expect(h.notes).toHaveLength(2);
+		expect(h.notes[1].text).toContain(JSON.stringify(abs(top, "sub")));
+	});
+
 	test("session_start forgets what it saw, so a restarted session warns again", async () => {
 		const top = outerRepo();
 		plant(top, "sub");
@@ -146,7 +193,7 @@ describe("nested-repo-warning", () => {
 
 	test("outside a git repository nothing is said", async () => {
 		const h = harness(tmp());
-		for (const ev of ["session_start", "before_agent_start", "agent_settled"]) await h.emit(ev);
+		await h.all();
 		expect(h.notes).toEqual([]);
 	});
 
@@ -158,17 +205,15 @@ describe("nested-repo-warning", () => {
 	});
 
 	test("no UI: nothing is checked or said", async () => {
-		const top = outerRepo();
-		plant(top, "sub");
 		let calls = 0;
-		const h = harness(top, {
+		const h = harness("/x", {
 			hasUI: false,
 			find: async () => {
 				calls++;
-				return ["sub"];
+				return [f("/x/sub")];
 			},
 		});
-		for (const ev of ["session_start", "before_agent_start", "agent_settled"]) await h.emit(ev);
+		await h.all();
 		expect(h.notes).toEqual([]);
 		expect(calls).toBe(0);
 	});
@@ -181,7 +226,7 @@ describe("nested-repo-warning", () => {
 
 	describe("a failed check", () => {
 		function failing() {
-			const state: { error?: Error; found: string[] } = { found: [] };
+			const state: { error?: Error; found: Found[] } = { found: [] };
 			const find = async () => {
 				if (state.error) throw state.error;
 				return state.found;
@@ -217,7 +262,7 @@ describe("nested-repo-warning", () => {
 
 		test("keeps the remembered paths, so recovery does not repeat an old warning", async () => {
 			const { state, find } = failing();
-			state.found = ["sub"];
+			state.found = [f("/x/sub")];
 			const h = harness("/x", { find });
 			await h.emit("session_start");
 			state.error = new Error("boom");
@@ -228,10 +273,10 @@ describe("nested-repo-warning", () => {
 			expect(h.notes[1].text).toContain("boom");
 		});
 
-		test("a thrown non-Error is reported too", async () => {
-			const h = harness("/x", { find: async () => Promise.reject("plain") });
+		test("a thrown non-Error is reported too, and its control characters are escaped", async () => {
+			const h = harness("/x", { find: async () => Promise.reject("plain\u009b\u202e") });
 			await h.emit("session_start");
-			expect(texts(h.notes)).toEqual(["nested-repo-warning: could not check: plain"]);
+			expect(texts(h.notes)).toEqual(["nested-repo-warning: could not check: plain\\u009b\\u202e"]);
 		});
 	});
 
@@ -241,7 +286,7 @@ describe("nested-repo-warning", () => {
 		const h = harness("/x", {
 			find: async () => {
 				await gate;
-				return ["sub"];
+				return [f("/x/sub")];
 			},
 		});
 		const a = h.emit("agent_settled");
@@ -258,11 +303,155 @@ describe("nested-repo-warning", () => {
 		sh(dir, "config", "core.fsmonitor", `touch ${marker}; false`);
 
 		const h = harness(top);
-		for (const ev of ["session_start", "before_agent_start", "agent_settled"]) await h.emit(ev);
+		await h.all();
 		expect(h.notes).toHaveLength(1);
 		expect(existsSync(marker)).toBe(false);
 
 		sh(top, "status");
 		expect(existsSync(marker)).toBe(true);
+	});
+
+	describe("display", () => {
+		test("control and bidi characters are shown escaped", async () => {
+			const top = outerRepo();
+			plant(top, "a\u009bb\u202ec");
+			const h = harness(top);
+			await h.emit("session_start");
+			const text = h.notes[0].text;
+			expect(text).toContain("a\\u009bb\\u202ec");
+			expect(text).not.toMatch(/[\u009b\u202e]/);
+		});
+
+		test("at most 10 paths are listed, then the rest are counted", async () => {
+			const top = outerRepo();
+			for (let i = 1; i <= 12; i++) plant(top, `r${String(i).padStart(2, "0")}`);
+			const h = harness(top);
+			await h.emit("session_start");
+			const text = h.notes[0].text;
+			expect(text).toContain("and 2 more");
+			expect(text).toContain("r10");
+			expect(text).not.toContain("r11");
+			expect(text).not.toContain("r12");
+		});
+
+		test("a long path is cut to 200 characters with an ellipsis", async () => {
+			const top = outerRepo();
+			plant(top, `${"x".repeat(90)}/${"y".repeat(90)}/leaf`);
+			const h = harness(top);
+			await h.emit("session_start");
+			const text = h.notes[0].text;
+			expect(text).toContain("…");
+			expect(text).not.toContain("leaf");
+			const shown = text.slice(text.indexOf("Paths: ") + 7);
+			expect([...shown].length).toBe(200 + 3);
+		});
+	});
+
+	describe("other worktrees", () => {
+		test("pi in a linked worktree sees a gitlink listed only in the main checkout's index", async () => {
+			const { main, wt } = mainWithWorktree();
+			const marker = join(tmp(), "ran");
+			const dir = plant(main, "sub");
+			sh(dir, "config", "core.fsmonitor", `touch ${marker}; false`);
+			expect(sh(wt, "ls-files")).not.toContain("sub");
+
+			const h = harness(wt);
+			await h.all();
+			expect(h.notes).toHaveLength(1);
+			expect(h.notes[0].text).toContain(JSON.stringify(abs(main, "sub")));
+			expect(existsSync(marker)).toBe(false);
+
+			sh(main, "status");
+			expect(existsSync(marker)).toBe(true);
+		});
+
+		test("a repo planted inside a worktree under the main checkout is seen when only main's index lists it", async () => {
+			const main = outerRepo("main");
+			commit(main);
+			const wt = join(main, "trees/wt");
+			sh(main, "worktree", "add", "-q", "-b", "side", wt);
+			const dir = plant(main, "trees/wt/evil");
+			const marker = join(tmp(), "ran");
+			sh(dir, "config", "core.fsmonitor", `touch ${marker}; false`);
+
+			const h = harness(wt);
+			await h.all();
+			expect(h.notes).toHaveLength(1);
+			expect(h.notes[0].text).toContain(JSON.stringify(abs(main, "trees/wt/evil")));
+			expect(existsSync(marker)).toBe(false);
+
+			sh(main, "status");
+			expect(existsSync(marker)).toBe(true);
+		});
+
+		test("pi in the main checkout sees a gitlink listed only in a linked worktree's index", async () => {
+			const { main, wt } = mainWithWorktree();
+			plant(wt, "sub");
+			expect(sh(main, "ls-files", "-s")).not.toContain("160000");
+
+			const h = harness(main);
+			await h.all();
+			expect(h.notes).toHaveLength(1);
+			expect(h.notes[0].text).toContain(JSON.stringify(abs(wt, "sub")));
+		});
+
+		test("a forged worktree record never makes git run in the repository it names", async () => {
+			const { main } = mainWithWorktree();
+			const hostile = outerRepo("hostile");
+			const marker = join(tmp(), "ran");
+			const sub = plant(hostile, "sub");
+			sh(sub, "config", "core.fsmonitor", `touch ${marker}; false`);
+			sh(hostile, "config", "core.fsmonitor", `touch ${marker}; false`);
+			const admin = join(main, ".git/worktrees/evil");
+			mkdirSync(admin);
+			writeFileSync(join(admin, "gitdir"), `${join(hostile, ".git")}\n`);
+			writeFileSync(join(admin, "index"), readFileSync(join(hostile, ".git/index")));
+
+			const shim = tmp();
+			const log = join(shim, "log");
+			const realGit = execFileSync("which", ["git"], { encoding: "utf8" }).trim();
+			writeFileSync(join(shim, "git"), `#!/bin/sh\npwd >> "${log}"\nexec "${realGit}" "$@"\n`);
+			chmodSync(join(shim, "git"), 0o755);
+			const path = process.env.PATH;
+			process.env.PATH = `${shim}:${path}`;
+			const h = harness(main);
+			try {
+				await h.all();
+			} finally {
+				process.env.PATH = path;
+			}
+			const cwds = readFileSync(log, "utf8").trim().split("\n");
+			expect(cwds.length).toBeGreaterThan(0);
+			expect(cwds.filter((c) => c.includes("hostile"))).toEqual([]);
+			expect(existsSync(marker)).toBe(false);
+			expect(h.notes).toHaveLength(1);
+			expect(h.notes[0].text).toContain(JSON.stringify(abs(hostile, "sub")));
+		});
+
+		test("a bare main repository with a linked worktree checks the worktree without failing", async () => {
+			const parent = tmp();
+			const seed = outerRepo("seed", parent);
+			commit(seed);
+			const bare = join(parent, "bare.git");
+			sh(parent, "clone", "-q", "--bare", seed, bare);
+			const wt = join(parent, "wt");
+			sh(parent, `--git-dir=${bare}`, "worktree", "add", "-q", "--detach", wt, "HEAD");
+			plant(wt, "sub");
+
+			const h = harness(wt);
+			await h.all();
+			expect(h.notes).toHaveLength(1);
+			expect(h.notes[0].text).toContain(JSON.stringify(abs(wt, "sub")));
+			expect(h.notes[0].text).not.toContain("could not check");
+		});
+
+		test("a removed worktree directory with its record left is no failure", async () => {
+			const { main, wt } = mainWithWorktree();
+			plant(wt, "sub");
+			rmSync(wt, { recursive: true, force: true });
+			const h = harness(main);
+			await h.all();
+			expect(h.notes).toEqual([]);
+		});
 	});
 });
