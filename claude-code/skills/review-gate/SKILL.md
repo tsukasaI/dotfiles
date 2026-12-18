@@ -91,10 +91,11 @@ description: The code-reviewer gate between `gh pr create` and `gh pr merge` in 
 - Docs-only PR: no review when every changed path is `*.md` or under
   `docs/`, excluding instruction files: any file whose text an agent loads
   as instructions, such as `CLAUDE.md`, `AGENTS.md`, `.claude/**`,
-  `**/SKILL.md`, `rules/**`, `agents/**`, `output-styles/**`, and in
+  `skills/**`, `rules/**`, `agents/**`, `output-styles/**`, and in
   `dotfiles` `claude-code/hooks/compact-instructions.md`,
-  `claude-code/cloud/CLAUDE.cloud.md` and `pi/APPEND_SYSTEM.md`. It may
-  merge without review; say so in the PR body. A diff that changes only
+  `claude-code/cloud/CLAUDE.cloud.md` and `pi/APPEND_SYSTEM.md`. If unsure
+  whether a file counts, it gets the review. A docs-only PR may merge
+  without review; say so in the PR body. A diff that changes only
   comments in code files still gets reviewed. In `dotfiles` only this and
   the lock-only PR below skip the review: any other config-only PR there
   changes the live harness.
