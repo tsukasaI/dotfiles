@@ -73,7 +73,7 @@ addDeny() {
 
 denyGitDirs=()
 addDenyGitDir() {
-  if [ "$1" -ef "$2" ]; then return 0; fi
+  if [ "$1" -ef "$2" ] || [ "$1" -ef "$gitDir" ]; then return 0; fi
   denyGitDirs+=("$1")
 }
 
