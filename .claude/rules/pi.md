@@ -141,8 +141,13 @@ Pi coding agent on API-key billing, kept off Claude Code's subscription.
   dir. `git-checkpoint.ts` drops
   nested repos from its index before `git add`, and `shguard.ts` refuses an
   unsandboxed `git` or `gh` while the index lists a nested repo with a `.git`
-  (initialized submodules included: ask the user to run it). Not covered: git
-  the user types, and a background process that races those checks. It first rewrites `$HOME` with `claude-code/mod/hooks/shell-canon.ts`
+  (initialized submodules included: ask the user to run it).
+  `nested-repo-warning.ts` warns in the TUI, at session start, before each
+  prompt and when a run settles, about a nested repo the index lists that
+  the previous check did not (the list is kept in memory, so a repo with
+  real submodules warns once per start). Git the user types only gets that
+  warning, and a background process that races the checks is not covered.
+  `shguard.ts` first rewrites `$HOME` with `claude-code/mod/hooks/shell-canon.ts`
   (imported, not copied) and runs the rewritten command. It also blocks any
   command matching a `Bash(...)` entry in `permissions.ask` of
   `claude-code/settings.json` (pi cannot prompt), by ordered word match; if
