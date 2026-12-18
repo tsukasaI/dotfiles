@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { mkdtempSync, realpathSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -128,8 +128,15 @@ test("both sandboxes deny a path in the writable temp dir, which keeps the temp 
 test("both renders deny reading and writing both wrappers' state directories", () => {
 	const base = jq(["--arg", "tmp", "/tmp", "--argjson", "git", NO_GIT, "--arg", "uid", "501"], PREPUSH);
 	const prepush = JSON.parse(base.stdout) as { filesystem: { denyRead: string[]; denyWrite: string[] } };
+	const states = ["prepush-sandbox.nix", "pi-bash-sandbox.nix"].map((f) => {
+		const text = readFileSync(resolve(import.meta.dir, "../nix-darwin", f), "utf8");
+		const found = [...text.matchAll(/^\s*state=\$HOME\/(\S+)$/gm)];
+		expect(found.length, f).toBe(1);
+		return `~/${found[0][1]}`;
+	});
+	expect(states[0]).not.toBe(states[1]);
 	for (const { denyRead, denyWrite } of [prepush.filesystem, fs().filesystem]) {
-		for (const state of ["~/.local/state/prepush-sandbox", "~/.local/state/pi-bash-sandbox"]) {
+		for (const state of states) {
 			expect(denyRead, state).toContain(state);
 			expect(denyWrite, state).toContain(state);
 		}

@@ -93,8 +93,7 @@ test("refuses a TMPDIR with a symlink in the middle", () => {
 	refuses(join(link, "sub"));
 });
 
-const underTmp = tmpdir().startsWith("/tmp/") || tmpdir().startsWith("/private/tmp/");
-(darwin && underTmp ? test : bunTest.skip)("refuses a symlink whose path is spelled through /tmp", () => {
+(darwin && /^\/private\/(tmp|var)\//.test(ROOT) ? test : bunTest.skip)("refuses a symlink whose path is spelled through /tmp or /var", () => {
 	const target = dir("target");
 	const link = join(dir("viatmp"), "link");
 	symlinkSync(target, link);
