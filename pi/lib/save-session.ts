@@ -2,7 +2,6 @@
 import { readFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { abbreviateHome } from "../../claude-code/lib/home-path.ts";
-import { GOAL_ENTRY } from "../extensions/goal.ts";
 import { piAgentDir } from "./agent-dir.ts";
 import { logsDbPath, openLogsDb, warnIfLogsDbTooLarge } from "../../claude-code/lib/logs-db.ts";
 import { redactTranscript } from "../../claude-code/lib/redact.ts";
@@ -64,23 +63,17 @@ export function parseSession(lines: string[]): PiSessionMeta {
 			m.formatVersion = num(e.version);
 			continue;
 		}
-		const addUsage = (u: any) => {
+		if (e.type !== "message") continue;
+		const msg = e.message ?? {};
+		// toolResult usage is a subagent's or advisor's spend; leaving it out would undercount the session.
+		const u = msg.usage;
+		if (u && (msg.role === "assistant" || msg.role === "toolResult")) {
 			m.inputTokens += num(u.input);
 			m.outputTokens += num(u.output);
 			m.cacheReadTokens += num(u.cacheRead);
 			m.cacheWriteTokens += num(u.cacheWrite);
 			m.costUsd += num(u.cost?.total);
-		};
-		// goal.ts's evaluator calls are not messages; each goal entry carries its own call's usage (as statusline counts it).
-		if (e.type === "custom" && e.customType === GOAL_ENTRY && e.data?.evalUsage) {
-			addUsage(e.data.evalUsage);
-			continue;
 		}
-		if (e.type !== "message") continue;
-		const msg = e.message ?? {};
-		// toolResult usage is a subagent's or advisor's spend; leaving it out would undercount the session.
-		const u = msg.usage;
-		if (u && (msg.role === "assistant" || msg.role === "toolResult")) addUsage(u);
 		if (msg.role === "user") m.numUser++;
 		else if (msg.role === "assistant") {
 			m.numAssistant++;

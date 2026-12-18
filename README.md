@@ -15,7 +15,7 @@ Personal dotfiles for macOS (Apple Silicon) managed with nix-darwin.
 ├── mise/          # Near-empty on purpose; toolchains come from Nix
 ├── git/           # Git configuration
 ├── claude-code/   # Global Claude Code config (settings, hooks, skills, agents, rules)
-├── pi/            # Pi coding agent (API-key billing): settings, extensions, prompts
+├── pi/            # Pi coding agent (API-key billing): settings, extensions, themes
 ├── docs/          # Investigation memos for this repo
 └── tests/         # shellcheck / shguard parity / rules sync checks (CI + lefthook)
 ```

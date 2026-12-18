@@ -131,7 +131,7 @@ mkdir -p ~/.local/bin ~/.pi/agent
 link_with_backup "$DOTFILES/pi/pi-factory" ~/.local/bin/pi-factory
 link_with_backup "$DOTFILES/pi/settings.json" ~/.pi/agent/settings.json
 # Context files have no settings.json path option, so they need links;
-# extensions/prompts/skills are referenced from settings.json instead.
+# extensions/skills are referenced from settings.json instead.
 link_with_backup "$DOTFILES/claude-code/AGENTS.md" ~/.pi/agent/AGENTS.md
 link_with_backup "$DOTFILES/pi/APPEND_SYSTEM.md" ~/.pi/agent/APPEND_SYSTEM.md
 

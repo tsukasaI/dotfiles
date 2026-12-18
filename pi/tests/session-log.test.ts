@@ -12,7 +12,7 @@ const lines = [
 	{ type: "message", timestamp: "2026-10-31T10:00:01Z", message: { role: "user", content: "key sk-ant-api03-" + "a".repeat(90) } },
 	{ type: "message", timestamp: "2026-10-31T10:00:02Z", message: { role: "assistant", provider: "anthropic", model: "claude-opus-5-5", usage: usage(10, 5, 0.5) } },
 	{ type: "message", timestamp: "2026-10-31T10:00:03Z", message: { role: "toolResult", toolName: "subagent", usage: usage(20, 7, 0.25) } },
-	{ type: "custom", customType: "goal", timestamp: "2026-10-31T10:00:04Z" },
+	{ type: "custom", customType: "other", timestamp: "2026-10-31T10:00:04Z" },
 ].map((l) => JSON.stringify(l));
 
 describe("parseSession", () => {
@@ -33,12 +33,6 @@ describe("parseSession", () => {
 		});
 		expect(m.costUsd).toBeCloseTo(0.75, 6);
 		expect([...m.dayCounts.values()].reduce((a, b) => a + b, 0)).toBe(2);
-	});
-	test("adds the goal evaluator's usage carried on goal entries", () => {
-		const goal = JSON.stringify({ type: "custom", customType: "goal", timestamp: "2026-10-31T10:00:05Z", data: { condition: "c", evalUsage: usage(900, 20, 0.001) } });
-		const m = parseSession([...lines, goal]);
-		expect(m).toMatchObject({ inputTokens: 930, outputTokens: 32, numAssistant: 1 });
-		expect(m.costUsd).toBeCloseTo(0.751, 6);
 	});
 	test("no session header, nothing saved", () => {
 		expect(saveSession("/nonexistent/db", lines.slice(1).join("\n"), "quit", "/Users/me")).toBeUndefined();
