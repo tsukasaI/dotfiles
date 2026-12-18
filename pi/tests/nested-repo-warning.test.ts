@@ -384,6 +384,22 @@ describe("nested-repo-warning", () => {
 			expect(existsSync(marker)).toBe(true);
 		});
 
+		test("an unreadable index is named once and does not hide what the others list", async () => {
+			const { main } = mainWithWorktree();
+			writeFileSync(join(main, ".git/worktrees/wt/index"), "garbage");
+			const h = harness(main);
+			await h.all();
+			expect(h.notes).toHaveLength(1);
+			expect(h.notes[0].text).toContain("could not check");
+			expect(h.notes[0].text).toContain(".git/worktrees/wt/index");
+
+			plant(main, "sub");
+			await h.emit("before_agent_start");
+			await h.emit("agent_settled");
+			expect(h.notes).toHaveLength(2);
+			expect(h.notes[1].text).toContain(JSON.stringify(abs(main, "sub")));
+		});
+
 		test("pi in the main checkout sees a gitlink listed only in a linked worktree's index", async () => {
 			const { main, wt } = mainWithWorktree();
 			plant(wt, "sub");

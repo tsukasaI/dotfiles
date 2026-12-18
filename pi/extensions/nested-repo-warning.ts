@@ -14,6 +14,8 @@ const MAX_PATH = 200;
 const git = async (cwd: string, args: string[], env: Record<string, string> = {}) =>
 	(await promisify(execFile)("git", args, { cwd, env: { ...process.env, ...env }, timeout: 10_000, maxBuffer: 128 * 1024 * 1024 })).stdout;
 
+const text = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
 const real = (p: string) => {
 	try {
 		return realpathSync(p);
@@ -28,8 +30,9 @@ const real = (p: string) => {
  * git only ever runs in this worktree's root. The records of the other worktrees come from files the sandbox can write,
  * and a repository they name could carry a config that makes even ls-files run a command, so their indexes are read
  * through GIT_INDEX_FILE and their roots are only checked for a .git, never entered.
+ * An index that cannot be read goes to `fail`, not a throw: it must not hide what the others list.
  */
-export async function nestedReposInAllWorktrees(cwd: string): Promise<Nested[]> {
+export async function nestedReposInAllWorktrees(cwd: string, fail: (message: string) => void): Promise<Nested[]> {
 	let root: string;
 	try {
 		root = (await git(cwd, ["rev-parse", "--show-toplevel"])).replace(/\n$/, "");
@@ -37,13 +40,22 @@ export async function nestedReposInAllWorktrees(cwd: string): Promise<Nested[]> 
 		if ((e as { killed?: boolean }).killed) throw e;
 		return [];
 	}
-	const paths = new Set((await nestedRepos(cwd)).map((p) => join(root, p)));
+	const paths = new Set<string>();
+	try {
+		for (const p of await nestedRepos(cwd)) paths.add(join(root, p));
+	} catch (e) {
+		fail(text(e));
+	}
 
 	const common = (await git(root, ["rev-parse", "--path-format=absolute", "--git-common-dir"])).replace(/\n$/, "");
 	const others: { root: string; index: string }[] = [];
-	const first = (await git(root, ["worktree", "list", "--porcelain", "-z"])).split("\0\0")[0].split("\0");
-	const main = first.find((f) => f.startsWith("worktree "));
-	if (main && !first.includes("bare")) others.push({ root: main.slice("worktree ".length), index: join(common, "index") });
+	try {
+		const first = (await git(root, ["worktree", "list", "--porcelain", "-z"])).split("\0\0")[0].split("\0");
+		const main = first.find((f) => f.startsWith("worktree "));
+		if (main && !first.includes("bare")) others.push({ root: main.slice("worktree ".length), index: join(common, "index") });
+	} catch (e) {
+		fail(text(e));
+	}
 	const admin = join(common, "worktrees");
 	let ids: string[] = [];
 	try {
@@ -60,9 +72,13 @@ export async function nestedReposInAllWorktrees(cwd: string): Promise<Nested[]> 
 	for (const o of others) {
 		const top = real(o.root);
 		if (!top || top === self || !existsSync(o.index)) continue;
-		const out = await git(root, ["ls-files", "-s", "-z"], { GIT_INDEX_FILE: o.index });
-		for (const e of out.split("\0")) {
-			if (e.startsWith("160000 ")) paths.add(join(top, e.slice(e.indexOf("\t") + 1)));
+		try {
+			const out = await git(root, ["ls-files", "-s", "-z"], { GIT_INDEX_FILE: o.index });
+			for (const e of out.split("\0")) {
+				if (e.startsWith("160000 ")) paths.add(join(top, e.slice(e.indexOf("\t") + 1)));
+			}
+		} catch (e) {
+			fail(`${o.index}: ${text(e)}`);
 		}
 	}
 
@@ -77,35 +93,33 @@ export async function nestedReposInAllWorktrees(cwd: string): Promise<Nested[]> 
 }
 
 const escapeInvisible = (s: string) =>
-	s.replace(/[\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u2069\ufeff]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`);
+	s.replace(/[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u2069\ufeff]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`);
 
 const show = (path: string) => {
 	const chars = [...path];
 	return escapeInvisible(JSON.stringify(chars.length > MAX_PATH ? `${chars.slice(0, MAX_PATH).join("")}…` : path));
 };
 
-export default function nestedRepoWarning(pi: ExtensionAPI, find: (cwd: string) => Promise<Nested[]> = nestedReposInAllWorktrees) {
+export default function nestedRepoWarning(pi: ExtensionAPI, find: typeof nestedReposInAllWorktrees = nestedReposInAllWorktrees) {
 	if (process.env[SUBAGENT_ENV] === "1") return;
 	let seen = new Set<string>();
-	let lastError: string | undefined;
+	let lastError = "";
 
 	async function check(ctx: ExtensionContext): Promise<void> {
 		if (!ctx.hasUI) return;
-		let found: Nested[];
+		let found: Nested[] = [];
+		const errors: string[] = [];
 		try {
-			found = await find(ctx.cwd);
+			found = await find(ctx.cwd, (message) => errors.push(message));
 		} catch (err) {
-			const message = escapeInvisible(err instanceof Error ? err.message : String(err));
-			if (message !== lastError) {
-				lastError = message;
-				ctx.ui.notify(`nested-repo-warning: could not check: ${message}`, "warning");
-			}
-			return;
+			errors.push(text(err));
 		}
-		lastError = undefined;
+		const error = escapeInvisible(errors.join("; "));
+		if (error && error !== lastError) ctx.ui.notify(`nested-repo-warning: could not check: ${error}`, "warning");
+		lastError = error;
 		const key = (n: Nested) => `${n.path}\0${n.id}`;
 		const fresh = found.filter((n) => !seen.has(key(n)));
-		seen = new Set(found.map(key));
+		seen = new Set([...(error ? seen : []), ...found.map(key)]);
 		if (fresh.length === 0) return;
 		const shown = fresh.slice(0, MAX_SHOWN).map((n) => show(n.path));
 		const more = fresh.length > MAX_SHOWN ? `, and ${fresh.length - MAX_SHOWN} more` : "";
@@ -121,7 +135,7 @@ export default function nestedRepoWarning(pi: ExtensionAPI, find: (cwd: string) 
 
 	pi.on("session_start", async (_event, ctx) => {
 		seen = new Set();
-		lastError = undefined;
+		lastError = "";
 		await check(ctx);
 	});
 	pi.on("before_agent_start", async (_event, ctx) => {
