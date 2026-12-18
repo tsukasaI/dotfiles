@@ -11,6 +11,7 @@ paths:
   - "pi/extensions/shguard.ts"
   - "pi/extensions/file-guard.ts"
   - "pi/pi-factory"
+  - "pi/pi-container"
   - "claude-code/mod/hooks/**"
   - "claude-code/skills/shell-tools/**"
   - "claude-code/skills/git-sandbox/**"

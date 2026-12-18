@@ -1,0 +1,106 @@
+#!/bin/bash
+
+set -euo pipefail
+
+readonly DEFAULT_MODEL="claude-sonnet-5-5"
+readonly IMAGE="pi-sandbox"
+readonly KEYCHAIN_SERVICE="claude-factory"
+readonly SECURITY=/usr/bin/security
+
+die() { echo "pi-container: $*" >&2; exit 1; }
+
+host_pi_version() {
+  command -v pi >/dev/null || die "pi not found (run darwin-rebuild switch)"
+  local v
+  v="$(pi --version 2>&1)" || die "pi --version failed"
+  # Not echoing v: it is untrusted output and ends up in build args and an image tag.
+  [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "unexpected pi --version output"
+  echo "$v"
+}
+
+script_dir="$(dirname "$(realpath "${BASH_SOURCE[0]}")")"
+
+if [[ "${1:-}" == "--build" ]]; then
+  version="$(host_pi_version)"
+  command -v container >/dev/null || die "container not found (apple/container; run darwin-rebuild switch)"
+  exec container build -t "$IMAGE:$version" --build-arg "PI_VERSION=$version" \
+    -f "$script_dir/Dockerfile.pi" "$script_dir"
+fi
+
+mount_opts=":ro"
+if [[ "${1:-}" == "--rw" ]]; then
+  mount_opts=""
+  shift
+fi
+
+# $HOME, / or anything above $HOME would hand the container the whole home
+# directory. Resolved first, so a symlink to one of them is refused too.
+workspace="$(realpath "$PWD")" || die "cannot resolve the current directory"
+home_real="$(realpath "$HOME")" || die "cannot resolve \$HOME"
+if [[ "$workspace" == / || "$home_real/" == "$workspace/"* ]]; then
+  die "refusing to mount $workspace (it is /, \$HOME or above it); cd into a project directory"
+fi
+# ':' separates the fields of -v, so a ':' in the path could turn ':ro' into something else.
+[[ "$workspace" != *:* ]] || die "refusing to mount $workspace: a ':' in the path would be misread as a -v separator"
+command -v container >/dev/null || die "container not found (apple/container; run darwin-rebuild switch)"
+version="$(host_pi_version)"
+# Before the Keychain read: a stale image must fail without touching the key.
+container image inspect "$IMAGE:$version" >/dev/null 2>&1 \
+  || die "image $IMAGE:$version not found; run: pi-container --build"
+[[ "${USER:-}" =~ ^[A-Za-z0-9._-]+$ ]] || die "unexpected \$USER"
+
+# Not the caller's key: it must reach neither the container nor the importer.
+unset ANTHROPIC_API_KEY key
+
+logs_root="$HOME/.local/share/claude-logs/pi-container"
+(umask 077 && mkdir -p "$logs_root")
+run_dir="$(umask 077 && mktemp -d "$logs_root/$(date -u +%Y%m%dT%H%M%SZ)-XXXXXX")" || die "cannot create a session directory under $logs_root"
+[[ "$run_dir" != *:* ]] || { rmdir "$run_dir"; die "refusing a session directory path containing ':'"; }
+container_name="pi-container-$(basename "$run_dir")"
+
+run_rc=""
+finish() {
+  local status=$?
+  trap - EXIT HUP INT TERM
+  [[ -z "$run_rc" ]] || status=$run_rc
+  unset key
+  if command -v bun >/dev/null 2>&1 \
+    && (cd / && bun --config=/dev/null "$script_dir/lib/save-container-session.ts" "$run_dir" "$workspace"); then
+    :
+  else
+    echo "pi-container: sessions were not imported; kept in $run_dir" >&2
+  fi
+  exit "$status"
+}
+on_signal() {
+  run_rc=$1
+  container stop "$container_name" >/dev/null 2>&1 || true
+  exit "$1"
+}
+trap finish EXIT
+trap 'on_signal 129' HUP
+trap 'on_signal 130' INT
+trap 'on_signal 143' TERM
+
+key="$("$SECURITY" find-generic-password -a "$USER" -s "$KEYCHAIN_SERVICE" -w 2>/dev/null)" \
+  || die "no Keychain item for service $KEYCHAIN_SERVICE (account $USER)"
+[[ -n "$key" ]] || die "Keychain item $KEYCHAIN_SERVICE is empty"
+
+model_args=(--model "$DEFAULT_MODEL")
+for arg in "$@"; do
+  [[ "$arg" == --model || "$arg" == --model=* ]] && model_args=()
+done
+tty_args=()
+[[ -t 0 && -t 1 ]] && tty_args=(-t)
+
+# Not -e ANTHROPIC_API_KEY=<value>: a value in argv shows up in `ps`. Not exec: finish must run after the container.
+# ${a[@]+...}: /bin/bash 3.2 treats an empty array as unbound under set -u.
+run_rc=0
+ANTHROPIC_API_KEY="$key" container run --rm -i ${tty_args[@]+"${tty_args[@]}"} \
+  --name "$container_name" \
+  -e ANTHROPIC_API_KEY -e PI_SKIP_VERSION_CHECK=1 -e PI_CODING_AGENT_SESSION_DIR=/sessions \
+  -v "$workspace:/workspace$mount_opts" \
+  -v "$run_dir:/sessions" \
+  "$IMAGE:$version" ${model_args[@]+"${model_args[@]}"} "$@" || run_rc=$?
+unset key
+exit "$run_rc"

@@ -122,9 +122,19 @@ export function defaultDbPath(home: string): string {
 	return process.env.PI_SESSION_LOG_DB ?? logsDbPath(home);
 }
 
-export function saveSession(dbPath: string, transcript: string, endReason: string, home: string): PiSessionMeta | undefined {
+export function saveSession(
+	dbPath: string,
+	transcript: string,
+	endReason: string,
+	home: string,
+	overrides?: { sessionId: string; projectDir: string },
+): PiSessionMeta | undefined {
 	const meta = parseSession(transcript.split("\n").filter((l) => l.trim()));
 	if (!meta.sessionId) return undefined;
+	if (overrides) {
+		meta.sessionId = overrides.sessionId;
+		meta.cwd = overrides.projectDir;
+	}
 	const db = openLogsDb(dbPath, SCHEMA);
 	try {
 		db.transaction(() => {

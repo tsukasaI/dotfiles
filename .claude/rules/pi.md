@@ -32,6 +32,21 @@ Pi coding agent on API-key billing, kept off Claude Code's subscription.
 - `--container` runs that tag under apple/container (Homebrew `container`),
   mounting only the resolved `$PWD` (refused when it is `/`, `$HOME` or
   above it), and refuses if the tag is missing.
+- `pi-container` (→ `~/.local/bin`) is the container-only launcher for
+  reading untrusted material; `pi-factory` is unchanged. It mounts the
+  resolved `$PWD` read-only (refused when `/`, `$HOME` or above, or when the
+  path holds `:`); `--rw` as the first argument makes it writable, which lets
+  the container write `.git/config`, so not for untrusted material. No
+  `pi-agent-home` volume and no persistent agent dir: nothing carries over
+  except session logs. Pi writes them to a per-run directory under
+  `~/.local/share/claude-logs/pi-container/`, and on exit
+  `lib/save-container-session.ts` (bun, run from `/`) imports them into
+  `logs.db` under host-made ids `container:<run>:<n>` (an id from the file
+  could replace another record), with the workspace as `project_dir`, then
+  deletes the directory. The directory is kept, with the reason on stderr,
+  when a file is over a limit, unparseable or fails to save. No `-c`/`-r`
+  resume, and `/usage` does not count these runs. The key is in the
+  container's env and egress is unrestricted, as with `--container`.
 - `settings.json` → `~/.pi/agent/settings.json`. It points pi at
   `extensions/` here and at skills read directly from
   `~/.claude/skills/` (`ja-lint`, `handover`, `grill`, `review-gate`,
@@ -169,7 +184,7 @@ Pi coding agent on API-key billing, kept off Claude Code's subscription.
   billing; Claude Code denies `Edit(~/.pi/agent/**)` too, so edit
   `pi/settings.json` here, not through its `~/.pi/agent/` link) and the store copy of `block-config-edit.sh`, and also protects pi's own
   guards and the files that run unsandboxed (`file-guard.ts`, `shguard.ts`,
-  `style-guards.ts`, `settings.json`, `pi-factory`, `Dockerfile.pi`, `.pi`
+  `style-guards.ts`, `settings.json`, `pi-factory`, `pi-container`, `Dockerfile.pi`, `.pi`
   extension dirs), so changing those is a manual edit, as on the Claude
   Code side. It strips a leading `/System/Volumes/Data` before matching and
   blocks `/.vol`, `/.nofollow` and `/.resolve` paths outright: macOS opens
