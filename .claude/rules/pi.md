@@ -34,19 +34,31 @@ Pi coding agent on API-key billing, kept off Claude Code's subscription.
   above it), and refuses if the tag is missing.
 - `pi-container` (→ `~/.local/bin`) is the container-only launcher for
   reading untrusted material; `pi-factory` is unchanged. It mounts the
-  resolved `$PWD` read-only (refused when `/`, `$HOME` or above, or when the
-  path holds `:`); `--rw` as the first argument makes it writable, which lets
-  the container write `.git/config`, so not for untrusted material. No
+  resolved `$PWD` read-only (refused when `/`, `$HOME` or above, when it is,
+  holds or lies inside `~/.local/share/claude-logs` (created first, so an
+  absent one cannot appear later inside the mount), or when the path holds
+  `:`; the refusal does not print the path); `--rw` as the first argument
+  makes it writable, which lets the container write `.git/config`, so not
+  for untrusted material. No
   `pi-agent-home` volume and no persistent agent dir: nothing carries over
   except session logs. Pi writes them to a per-run directory under
-  `~/.local/share/claude-logs/pi-container/`, and on exit
-  `lib/save-container-session.ts` (bun, run from `/`) imports them into
-  `logs.db` under host-made ids `container:<run>:<n>` (an id from the file
-  could replace another record), with the workspace as `project_dir`, then
-  deletes the directory. The directory is kept, with the reason on stderr,
-  when a file is over a limit, unparseable or fails to save. No `-c`/`-r`
-  resume, and `/usage` does not count these runs. The key is in the
-  container's env and egress is unrestricted, as with `--container`.
+  `~/.local/share/claude-logs/pi-container/`. On exit the launcher runs
+  `container stop` and `container delete --force` on the run's container and
+  imports only if `container list --all --quiet` exits 0 and its output
+  does not contain that name; otherwise it says the container may still be running and keeps
+  the directory. The import (`lib/save-container-session.ts`, bun, run from
+  `/`) puts the sessions into `logs.db` under host-made ids
+  `container:<run>:<n>` (an id from the file could replace another record),
+  with the workspace as `project_dir`, then deletes the directory. It keeps
+  the directory, prints the reasons (names reduced to printable ASCII) and
+  exits non-zero when a file is over 64 MiB, the run's files total over 64
+  MiB, there are more than 100 session files or 5000 entries or a level
+  deeper than 6, a file is not a session or fails to save. Symlinks and other
+  files are ignored and deleted with the directory. No `-c`/`-r` resume, and
+  `/usage` does not count these runs. The key is in the container's env and
+  egress is unrestricted, as with `--container`. HUP, INT and TERM sent to
+  the launcher act only when `container run` returns (bash defers the trap),
+  then try `container stop`; the log directory has no write quota.
 - `settings.json` → `~/.pi/agent/settings.json`. It points pi at
   `extensions/` here and at skills read directly from
   `~/.claude/skills/` (`ja-lint`, `handover`, `grill`, `review-gate`,

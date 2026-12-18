@@ -135,6 +135,7 @@ export function saveSession(
 		meta.sessionId = overrides.sessionId;
 		meta.cwd = overrides.projectDir;
 	}
+	const redacted = redactTranscript(transcript);
 	const db = openLogsDb(dbPath, SCHEMA);
 	try {
 		db.transaction(() => {
@@ -160,7 +161,6 @@ export function saveSession(
 				meta.numUser,
 				meta.numAssistant,
 			);
-			const redacted = redactTranscript(transcript);
 			db.prepare(`INSERT OR REPLACE INTO pi_transcript_raw (session_id, transcript_jsonl, size_bytes) VALUES (?, ?, ?)`).run(
 				meta.sessionId,
 				redacted,

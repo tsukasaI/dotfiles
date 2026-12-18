@@ -5,7 +5,7 @@ import { defaultDbPath, saveSession } from "./save-session.ts";
 
 export const MAX_FILE_BYTES = 64 * 1024 * 1024;
 export const MAX_SESSION_FILES = 100;
-export const MAX_TOTAL_BYTES = 256 * 1024 * 1024;
+export const MAX_TOTAL_BYTES = 64 * 1024 * 1024;
 export const MAX_ENTRIES = 5000;
 export const MAX_DEPTH = 6;
 
@@ -99,7 +99,8 @@ function printable(s: string): string {
 	return s.replace(/[^\x20-\x7e]/g, "?");
 }
 
-// O_NOFOLLOW and the fstat on the opened descriptor: the lstat in the walk is not enough if the path is swapped afterwards.
+// O_NOFOLLOW guards only the last path component, and nothing here is atomic with the walk: the importer
+// assumes no concurrent writer, which pi-container ensures by running it only after the container is gone.
 function readSessionFile(path: string, maxBytes: number, remaining: number): { over: "file" | "total" } | { over?: undefined; text: string; size: number } {
 	const fd = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW);
 	try {
@@ -120,12 +121,12 @@ if (import.meta.main) {
 		if (!runDir || !workspace || !home) throw new Error("usage: save-container-session.ts <run-dir> <workspace>");
 		const r = importContainerSessions(runDir, workspace, home);
 		if (r.problems.length > 0) {
-			console.error(`[save-container-session] ${r.saved} saved; kept ${runDir}:`);
-			for (const p of r.problems) console.error(`  ${p}`);
+			console.error(`[save-container-session] ${r.saved} saved; kept ${printable(runDir)}:`);
+			for (const p of r.problems) console.error(`  ${printable(p)}`);
 			process.exit(1);
 		}
 	} catch (err) {
-		console.error(`[save-container-session] failed: ${err instanceof Error ? err.message : err}`);
+		console.error(`[save-container-session] failed: ${printable(err instanceof Error ? err.message : String(err))}`);
 		process.exit(1);
 	}
 }

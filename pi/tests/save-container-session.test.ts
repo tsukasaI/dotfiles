@@ -1,5 +1,5 @@
 import { Database } from "bun:sqlite";
-import { afterAll, beforeEach, describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, truncateSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -28,6 +28,9 @@ describe("importContainerSessions", () => {
 	let runDir: string;
 
 	afterAll(() => rmSync(base, { recursive: true, force: true }));
+	beforeAll(() => {
+		saveSession(db, session("seed"), "quit", home);
+	});
 	beforeEach(() => {
 		runDir = join(root, `run-${n++}`);
 		mkdirSync(runDir, { recursive: true });
@@ -72,7 +75,7 @@ describe("importContainerSessions", () => {
 		expect(r.saved).toBe(0);
 		expect(existsSync(outside)).toBe(true);
 		expect(readFileSync(outside, "utf8")).toBe(session("outside-id"));
-		expect(rows(`SELECT session_id FROM pi_sessions WHERE session_id = 'outside-id'`)).toHaveLength(0);
+		expect(rows(`SELECT session_id FROM pi_sessions WHERE session_id = 'outside-id' OR session_id LIKE 'container:run-${n - 1}:%'`)).toHaveLength(0);
 	});
 
 	test("a symlinked directory is not walked", () => {
@@ -128,12 +131,20 @@ describe("importContainerSessions", () => {
 		expect(r.problems.join("")).not.toMatch(/[^\x20-\x7e]/);
 	});
 
-	test("too many entries or too deep keeps the directory", () => {
+	test("a directory nested deeper than the limit keeps the directory", () => {
 		mkdirSync(join(runDir, "d1", "d2"), { recursive: true });
 		writeFileSync(join(runDir, "d1", "d2", "a.jsonl"), session("s-deep"));
 		const r = importContainerSessions(runDir, WORKSPACE, home, db, { maxFileBytes: 1 << 20, maxTotalBytes: 1 << 20, maxSessionFiles: 10, maxEntries: 100, maxDepth: 1 });
 		expect(r.removed).toBe(false);
 		expect(r.saved).toBe(0);
+	});
+
+	test("more entries than the limit keeps the directory", () => {
+		for (const f of ["a", "b", "c", "d", "e"]) writeFileSync(join(runDir, `${f}.txt`), "x");
+		const r = importContainerSessions(runDir, WORKSPACE, home, db, { maxFileBytes: 1 << 20, maxTotalBytes: 1 << 20, maxSessionFiles: 10, maxEntries: 3, maxDepth: 4 });
+		expect(r.removed).toBe(false);
+		expect(r.problems.join("\n")).toContain("more than 3 entries");
+		expect(existsSync(runDir)).toBe(true);
 	});
 
 	test("an empty directory is removed", () => {
@@ -197,5 +208,20 @@ describe("save-container-session CLI", () => {
 		mkdirSync(other);
 		expect(run(other).code).toBe(1);
 		expect(existsSync(other)).toBe(true);
+	});
+
+	test("prints only printable ASCII, whatever the names hold", () => {
+		const printable = /^[\x20-\x7e\n]+$/;
+		const missing = run(join(containerLogsRoot(base), `x\x1b[31m${"y".repeat(300)}`));
+		expect(missing.code).toBe(1);
+		expect(missing.stderr).toMatch(printable);
+
+		const kept = join(containerLogsRoot(base), "esc\x1b[31m");
+		mkdirSync(kept);
+		writeFileSync(join(kept, "bad\x1b]0;t\x07.jsonl"), "{");
+		const r = run(kept);
+		expect(r.code).toBe(1);
+		expect(r.stderr).toMatch(printable);
+		expect(r.stderr).toContain("bad?]0;t?.jsonl");
 	});
 });

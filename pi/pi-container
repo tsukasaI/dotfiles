@@ -38,10 +38,17 @@ fi
 workspace="$(realpath "$PWD")" || die "cannot resolve the current directory"
 home_real="$(realpath "$HOME")" || die "cannot resolve \$HOME"
 if [[ "$workspace" == / || "$home_real/" == "$workspace/"* ]]; then
-  die "refusing to mount $workspace (it is /, \$HOME or above it); cd into a project directory"
+  die "refusing to mount the current directory (it is /, \$HOME or above it); cd into a project directory"
+fi
+# Created first: an absent directory would otherwise appear later inside a mount that covers it.
+logs_base="$HOME/.local/share/claude-logs"
+(umask 077 && mkdir -p "$logs_base")
+logs_real="$(realpath "$logs_base")" || die "cannot resolve $logs_base"
+if [[ "$logs_real/" == "$workspace/"* || "$workspace/" == "$logs_real/"* ]]; then
+  die "refusing to mount the current directory (it is, holds or lies inside the session log directory); cd into a project directory"
 fi
 # ':' separates the fields of -v, so a ':' in the path could turn ':ro' into something else.
-[[ "$workspace" != *:* ]] || die "refusing to mount $workspace: a ':' in the path would be misread as a -v separator"
+[[ "$workspace" != *:* ]] || die "refusing to mount the current directory: a ':' in its path would be misread as a -v separator"
 command -v container >/dev/null || die "container not found (apple/container; run darwin-rebuild switch)"
 version="$(host_pi_version)"
 # Before the Keychain read: a stale image must fail without touching the key.
@@ -59,16 +66,28 @@ run_dir="$(umask 077 && mktemp -d "$logs_root/$(date -u +%Y%m%dT%H%M%SZ)-XXXXXX"
 container_name="pi-container-$(basename "$run_dir")"
 
 run_rc=""
+container_started=false
+# The importer reads a directory the container can write, so it runs only once the container is gone.
+container_gone() {
+  container stop "$container_name" >/dev/null 2>&1 || true
+  container delete --force "$container_name" >/dev/null 2>&1 || true
+  local names
+  names="$(container list --all --quiet 2>/dev/null)" || return 1
+  # A substring, not a whole line: --quiet's layout is undocumented, and the name is unique.
+  [[ "$names" != *"$container_name"* ]]
+}
 finish() {
   local status=$?
   trap - EXIT HUP INT TERM
   [[ -z "$run_rc" ]] || status=$run_rc
   unset key
-  if command -v bun >/dev/null 2>&1 \
+  if [[ "$container_started" == true ]] && ! container_gone; then
+    echo "pi-container: container $container_name may still be running; the session directory was kept: $run_dir" >&2
+  elif command -v bun >/dev/null 2>&1 \
     && (cd / && bun --config=/dev/null "$script_dir/lib/save-container-session.ts" "$run_dir" "$workspace"); then
     :
   else
-    echo "pi-container: sessions were not imported; kept in $run_dir" >&2
+    echo "pi-container: the session directory was kept: $run_dir" >&2
   fi
   exit "$status"
 }
@@ -96,6 +115,7 @@ tty_args=()
 # Not -e ANTHROPIC_API_KEY=<value>: a value in argv shows up in `ps`. Not exec: finish must run after the container.
 # ${a[@]+...}: /bin/bash 3.2 treats an empty array as unbound under set -u.
 run_rc=0
+container_started=true
 ANTHROPIC_API_KEY="$key" container run --rm -i ${tty_args[@]+"${tty_args[@]}"} \
   --name "$container_name" \
   -e ANTHROPIC_API_KEY -e PI_SKIP_VERSION_CHECK=1 -e PI_CODING_AGENT_SESSION_DIR=/sessions \

@@ -30,7 +30,7 @@ describe("pi-container refusals", () => {
 
 	const run = (args: string[], cwd: string, extra: Record<string, string> = {}) => {
 		rmSync(calls, { force: true });
-		const r = Bun.spawnSync(["bash", LAUNCHER, ...args], {
+		const r = Bun.spawnSync([LAUNCHER, ...args], {
 			cwd,
 			env: { HOME: home, USER: "testuser", PATH: `${bin}:${process.env.PATH ?? ""}`, ...extra },
 		});
@@ -48,7 +48,7 @@ describe("pi-container refusals", () => {
 		};
 
 		test(`refuses /${label}`, () => {
-			refused(run(rw, "/"), "refusing to mount /");
+			refused(run(rw, "/"), "refusing to mount");
 		});
 		test(`refuses $HOME${label}`, () => {
 			refused(run(rw, home), "refusing to mount");
@@ -72,10 +72,32 @@ describe("pi-container refusals", () => {
 			refused(run(rw, dir, { IMAGE_RC: "1" }), "pi-container --build");
 		});
 		test(`refuses an unexpected USER${label}`, () => {
-			const dir = join(tmp, `user${rw.length}`);
+			const fresh = join(tmp, `userhome${rw.length}`);
+			const dir = join(fresh, "proj");
+			mkdirSync(dir, { recursive: true });
+			refused(run(rw, dir, { USER: "a b", HOME: fresh }), "unexpected $USER");
+			expect(existsSync(join(fresh, ".local", "share", "claude-logs", "pi-container"))).toBe(false);
+		});
+		test(`refuses the session log directory, what holds it and what lies inside it${label}`, () => {
+			const logs = join(home, ".local", "share", "claude-logs");
+			mkdirSync(join(logs, "pi-container", "inner"), { recursive: true });
+			for (const cwd of [logs, join(logs, "pi-container"), join(logs, "pi-container", "inner"), join(home, ".local", "share"), join(home, ".local")]) {
+				refused(run(rw, cwd), "session log directory");
+			}
+		});
+		test(`refuses a directory that will hold the log directory before it exists${label}`, () => {
+			const fresh = join(tmp, `fresh${rw.length}`);
+			const share = join(fresh, ".local", "share");
+			mkdirSync(share, { recursive: true });
+			refused(run(rw, share, { HOME: fresh }), "session log directory");
+			expect(existsSync(join(share, "claude-logs"))).toBe(true);
+		});
+		test(`does not print the workspace path in a refusal${label}`, () => {
+			const dir = join(tmp, `secret-name${rw.length}:x`);
 			mkdirSync(dir);
-			refused(run(rw, dir, { USER: "a b" }), "unexpected $USER");
-			expect(existsSync(join(home, ".local"))).toBe(false);
+			const r = run(rw, dir);
+			expect(r.code).toBe(1);
+			expect(r.stderr).not.toContain("secret-name");
 		});
 	}
 });
