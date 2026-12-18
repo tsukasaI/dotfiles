@@ -32,8 +32,6 @@ def gitPointers:
     allowWrite: [
       ".", $tmp, "~/.cache"
     ] + (if $git.trusted and $git.common != "" then [$git.common] else [] end) + [
-      # srt points TMPDIR inside the sandbox here but does not allow it.
-      "/private/tmp/claude-\($uid)",
       "/private/tmp/pnpm-dir-locks-\($uid)",
       "/private/tmp/pnpm-store-operation-locks-\($uid)",
       # Not a * for the version: the glob form was still denied in a test run.

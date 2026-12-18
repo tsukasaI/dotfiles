@@ -125,6 +125,17 @@ test("both sandboxes deny a path in the writable temp dir, which keeps the temp 
 	}
 });
 
+test("the prepush render allows its temp dir and pnpm's locks, not Claude Code's directory", () => {
+	const tmp = "/private/var/folders/x/T";
+	const base = jq(["--arg", "tmp", tmp, "--argjson", "git", NO_GIT, "--arg", "uid", "501"], PREPUSH);
+	const { allowWrite } = (JSON.parse(base.stdout) as { filesystem: { allowWrite: string[] } }).filesystem;
+	expect(allowWrite.filter((p) => /^(\/private)?\/tmp(\/|$)/.test(p))).toEqual([
+		"/private/tmp/pnpm-dir-locks-501",
+		"/private/tmp/pnpm-store-operation-locks-501",
+	]);
+	expect(allowWrite).toContain(tmp);
+});
+
 test("both renders deny reading and writing both wrappers' state directories", () => {
 	const base = jq(["--arg", "tmp", "/tmp", "--argjson", "git", NO_GIT, "--arg", "uid", "501"], PREPUSH);
 	const prepush = JSON.parse(base.stdout) as { filesystem: { denyRead: string[]; denyWrite: string[] } };
