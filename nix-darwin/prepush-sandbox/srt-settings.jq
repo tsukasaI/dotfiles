@@ -47,8 +47,9 @@ def gitPointers:
       "~/**/lefthook.*", "~/**/lefthook-local.*", "~/**/.lefthook*",
       "~/**/.gitleaks.toml", "~/**/.gitleaksignore",
       "~/**/.git/hooks", "~/**/.githooks", "~/**/.git/config", "~/.cache/zsh",
-      # Keep even if nothing uses this cache: srt also pins the parents of a denied path.
-      $tmp + "/node-compile-cache"
+      # pi loads code from both caches outside the sandbox. Keep the second even
+      # if that stops: srt also pins the parents of a denied path.
+      "~/.cache/pi", $tmp + "/node-compile-cache"
     ] + gitPointers
   }
 }

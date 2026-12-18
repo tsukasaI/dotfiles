@@ -114,12 +114,14 @@ test("allowWrite keeps no Claude Code directory except the wrapper's own", () =>
 	}
 });
 
-test("both sandboxes deny writes to Node's compile cache in the temp dir", () => {
+test("both sandboxes deny a path in the writable temp dir, which keeps the temp dir itself in place, and pi's caches", () => {
 	const tmp = "/private/var/folders/x/T";
 	const base = jq(["--arg", "tmp", tmp, "--argjson", "git", NO_GIT, "--arg", "uid", "501"], PREPUSH);
-	const prepush = JSON.parse(base.stdout) as { filesystem: { denyWrite: string[] } };
-	for (const denyWrite of [prepush.filesystem.denyWrite, fs({ tmp }).filesystem.denyWrite]) {
+	const prepush = JSON.parse(base.stdout) as { filesystem: { denyWrite: string[]; allowWrite: string[] } };
+	for (const { allowWrite, denyWrite } of [prepush.filesystem, fs({ tmp }).filesystem]) {
+		expect(allowWrite).toContain(tmp);
 		expect(denyWrite).toContain(`${tmp}/node-compile-cache`);
+		expect(denyWrite).toContain("~/.cache/pi");
 	}
 });
 

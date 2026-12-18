@@ -67,7 +67,9 @@ writeShellApplication {
     # srt sets the child's TMPDIR to this, or to /tmp/claude, which exists only
     # while a Claude Code session runs.
     export CLAUDE_CODE_TMPDIR
-    CLAUDE_CODE_TMPDIR=$(realpath "$tmpdir")
+    # Not realpath: $tmp is already resolved, and a second resolution would
+    # follow whatever wrapped code put at this path since mktemp.
+    CLAUDE_CODE_TMPDIR=$tmpdir
 
     base=$(jq -n --arg tmp "$tmp" --argjson git "$git" --arg uid "$(id -u)" \
       -f ${./prepush-sandbox/srt-settings.jq})
