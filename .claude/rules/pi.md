@@ -33,20 +33,19 @@ Pi coding agent on API-key billing, kept off Claude Code's subscription.
   mounting only the resolved `$PWD` (refused when it is `/`, `$HOME` or
   above it), and refuses if the tag is missing.
 - `settings.json` → `~/.pi/agent/settings.json`. It points pi at
-  `extensions/` and `prompts/` here and at skills read directly from
+  `extensions/` here and at skills read directly from
   `~/.claude/skills/` (`ja-lint`, `handover`, `grill`, `review-gate`,
-  `visual-explain`, `shell-tools`, `user-handoff`, `goal-loop`,
-  `commit-format`;
+  `visual-explain`, `shell-tools`, `user-handoff`, `commit-format`;
   read-only reuse, no copies), plus the whole `/etc/pstack-skills` directory
   (pstack, see `docs/pstack-adoption.md`). Pi also discovers
   `~/.agents/skills/` on its own, so it loads `rex` from Rex's unmanaged copy
   there, not from `claude-code/skills/rex`. Pi ignores `allowed-tools`/`argument-hint`
   and, for skills, does not substitute `$ARGUMENTS` (it appends args after
-  the body; prompt templates do substitute), so shared skills must work
+  the body), so shared skills must work
   under both: copy the literal-`$ARGUMENTS` fallback from `handover`, and
   put pi-only mechanics in an `## In pi` section as `review-gate` does.
-  The other skills under `claude-code/skills/` (besides `rex`, which pi finds through `~/.agents/skills/`) depend on Claude Code tools (Workflow, MCP,
-  AskUserQuestion, SendMessage) and are not wired in. The unused built-in `mcp` and `llama.cpp` extensions are
+  The other skills under `claude-code/skills/` (besides `rex`, which pi finds through `~/.agents/skills/`) depend on Claude Code features (Workflow, MCP,
+  AskUserQuestion, SendMessage, `/goal`) and are not wired in. The unused built-in `mcp` and `llama.cpp` extensions are
   disabled there (`-builtin:<name>`).
 - `themes/`: loaded through the `themes` setting. `flat-dark.json` is the
   built-in `dark.json` with `userMessageBg` and `tool*Bg` set to `""`
@@ -72,8 +71,7 @@ Pi coding agent on API-key billing, kept off Claude Code's subscription.
   matching Anthropic's billing reset, so it can read two files;
   `/checkpoints` and `/usage` inspect them.
   `statusline.ts` replaces the TUI footer (theme colors; today's cost is
-  read from usage-log's JSONL and the goal state from goal's entries, so it
-  imports `./usage-log.ts` and `./goal.ts`).
+  read from usage-log's JSONL, so it imports `./usage-log.ts`).
   `claude-rules.ts` puts `~/.claude/rules/` and the project's
   `.claude/rules/` into the system prompt (bodies of rules without
   `paths:`, a read-on-demand list for the rest), read once per session so
@@ -181,7 +179,7 @@ Pi coding agent on API-key billing, kept off Claude Code's subscription.
   (Opus; prompt = body of `claude-code/agents/code-reviewer.md`) as child
   `pi --mode json -p` processes with `PI_SUBAGENT=1`, which stops the
   child from registering these tools, logging usage (the parent counts it
-  as `toolCost`), running goal, and taking checkpoints (the parent
+  as `toolCost`), and taking checkpoints (the parent
   checkpoints on the `subagent` call). Children time out after 30 min.
   scout and research keep bash (git log/diff, test runs); "read-only" is a
   prompt rule, and the real limit on their bash is the shguard and
@@ -192,16 +190,7 @@ Pi coding agent on API-key billing, kept off Claude Code's subscription.
   `~/.local/share/claude-logs/logs.db` (`PI_SESSION_LOG_DB` overrides).
   `push-to-turso.sh` copies only its own three tables, so these rows stay
   local and are never pruned. `advisor.ts` sends a structured brief, no
-  history, to Fable after a TUI confirmation. `goal.ts` adds `/goal
-  [--max N] <condition>` (Claude Code's /goal): at `agent_before_settle`
-  Haiku judges the transcript and a miss appends the reason and continues;
-  it stops on met, the cap (`--max`, else the statement's "stop after N
-  turns", else 20), `/goal stop`, an aborted run, or a failed evaluation
-  (fail-closed). State is in `goal` custom entries; evaluator cost goes to
-  usage-log as `turnIndex: -1` records and to the statusline session total.
-  pi's boundary preview reports `canContinue: false` after an assistant
-  reply; the appended custom message makes `continue: true` valid, so don't
-  gate on it.
+  history, to Fable after a TUI confirmation.
 - `bun test pi/tests` runs on pre-push (lefthook) and in CI.
 - Load check without model calls: send `{"type":"get_commands"}` to
   `pi --mode rpc --no-session`.
