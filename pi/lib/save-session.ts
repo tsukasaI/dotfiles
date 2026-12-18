@@ -63,18 +63,17 @@ export function parseSession(lines: string[]): PiSessionMeta {
 			m.formatVersion = num(e.version);
 			continue;
 		}
-		const addUsage = (u: any) => {
+		if (e.type !== "message") continue;
+		const msg = e.message ?? {};
+		// toolResult usage is a subagent's or advisor's spend; leaving it out would undercount the session.
+		const u = msg.usage;
+		if (u && (msg.role === "assistant" || msg.role === "toolResult")) {
 			m.inputTokens += num(u.input);
 			m.outputTokens += num(u.output);
 			m.cacheReadTokens += num(u.cacheRead);
 			m.cacheWriteTokens += num(u.cacheWrite);
 			m.costUsd += num(u.cost?.total);
-		};
-		if (e.type !== "message") continue;
-		const msg = e.message ?? {};
-		// toolResult usage is a subagent's or advisor's spend; leaving it out would undercount the session.
-		const u = msg.usage;
-		if (u && (msg.role === "assistant" || msg.role === "toolResult")) addUsage(u);
+		}
 		if (msg.role === "user") m.numUser++;
 		else if (msg.role === "assistant") {
 			m.numAssistant++;
