@@ -30,6 +30,7 @@ const SYMLINKED: ReadonlyArray<readonly [link: string, target: string]> = [
   ['.claude/rules', 'claude-code/rules'],
   ['.claude/agents', 'claude-code/agents'],
   ['.claude/themes', 'claude-code/themes'],
+  ['.claude/output-styles', 'claude-code/output-styles'],
   ['.claude/settings.json', 'claude-code/settings.json'],
   ['.claude/CLAUDE.md', 'claude-code/CLAUDE.md'],
   ['.claude/AGENTS.md', 'claude-code/AGENTS.md'],

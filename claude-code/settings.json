@@ -254,7 +254,7 @@
     "type": "command",
     "command": "bun --config=/dev/null $HOME/dotfiles/claude-code/statusline.ts"
   },
-  "outputStyle": "Concise",
+  "outputStyle": "concise-ja",
   "viewMode": "default",
   "sandbox": {
     "enabled": true,

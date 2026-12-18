@@ -99,7 +99,7 @@ claude-code/
 ├── hooks/               # PreToolUse/PreCompact/SessionEnd hooks (see hooks/README.md)
 ├── lib/                 # Shared code for the hooks (transcript parsing, redaction)
 ├── mod/                 # dotfiles-mod plugin (rule guards, $HOME rewrite, panes)
-├── rules/ skills/ agents/ themes/   # → ~/.claude/
+├── rules/ skills/ agents/ themes/ output-styles/   # → ~/.claude/
 ├── scripts/             # Manual-only tools (push-to-turso.sh)
 └── shguard/
     └── config.toml       # Rules for the shguard binary (PreToolUse Bash guardrail)
