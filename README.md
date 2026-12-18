@@ -112,10 +112,11 @@ wired and what it allows: the shguard row in `claude-code/hooks/README.md`.
 
 ### Managing the ruleset
 
-`claude-code/shguard/config.toml` is Claude-edit-blocked (see `block-config-edit.sh`); changes
-need to be applied manually. See the `hooks-guardrails` skill for the safe-change procedure
-and `docs/shguard-migration-deltas.md` for the history of behavior differences found and
-resolved during the migration from the old hand-written hook.
+Claude can edit `claude-code/shguard/config.toml`, but the hook reads a store copy
+(`nix-darwin/claude-guards.nix`): a change goes live only when the user runs
+`sudo darwin-rebuild switch` after reading `guard-diff`. See the `hooks-guardrails` skill for the
+safe-change procedure and `docs/shguard-migration-deltas.md` for the history of behavior
+differences found and resolved during the migration from the old hand-written hook.
 
 A `[[row]]` block allows a command shape (every row widens Allow); a `[[rule]]` block
 (outcome `block` or `ask`) can only raise a decision, and its `id` is its only reason text.
