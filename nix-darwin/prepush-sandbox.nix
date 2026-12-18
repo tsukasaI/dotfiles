@@ -1,6 +1,7 @@
 { callPackage, coreutils, git, gnused, jq, sandbox-runtime, writeShellApplication }:
 let
   gitSandboxPaths = callPackage ./git-sandbox-paths.nix { };
+  sandboxTmpdir = callPackage ./sandbox-tmpdir.nix { };
 in
 writeShellApplication {
   name = "prepush-sandbox";
@@ -14,18 +15,26 @@ writeShellApplication {
       exit 2
     fi
     git=$(${gitSandboxPaths}/bin/git-sandbox-paths)
-    dir=$(mktemp -d)
-    trap 'rm -rf "$dir"' EXIT
-    # Not $TMPDIR as given: it can be /var/... or /tmp/..., and the kernel
-    # checks the resolved /private/... path.
-    tmp=$(realpath "''${TMPDIR:-/tmp}")
+    tmp=$(${sandboxTmpdir}/bin/sandbox-tmpdir)
+    state=$HOME/.local/state/prepush-sandbox
+    file=""
+    tmpdir=""
+    trap 'rm -rf -- ''${file:+"$file"} ''${tmpdir:+"$tmpdir"}' EXIT
+    mkdir -p "$state"
+    chmod 700 "$state"
+    (
+      /usr/bin/find "$state" -maxdepth 1 -type f -name 'srt.*' -mmin +1440 \
+        -exec rm -f -- {} + || true
+    ) </dev/null >/dev/null 2>&1 &
+    file=$(mktemp "$state/srt.XXXXXX")
+    tmpdir=$(mktemp -d "$tmp/prepush-sandbox.XXXXXX")
     # srt sets the child's TMPDIR to this, or to /tmp/claude, which exists only
     # while a Claude Code session runs; a push from a plain terminal then fails.
-    mkdir "$dir/tmp"
     export CLAUDE_CODE_TMPDIR
-    CLAUDE_CODE_TMPDIR=$(realpath "$dir/tmp")
+    CLAUDE_CODE_TMPDIR=$tmpdir
     jq -n --arg tmp "$tmp" --argjson git "$git" --arg uid "$(id -u)" \
-      -f ${./prepush-sandbox/srt-settings.jq} >"$dir/srt.json"
+      -f ${./prepush-sandbox/srt-settings.jq} >"$file"
+    chmod 444 "$file"
     # Not srt's own argv: it dropped operands in a test (sh -c '...' _ 'a b'
     # printed nothing), so each word is single-quoted into one -c string.
     cmd=""
@@ -48,7 +57,7 @@ writeShellApplication {
     debug=()
     [ "''${PREPUSH_SANDBOX_DEBUG:-}" = 1 ] && debug=(--debug)
     status=0
-    ${sandbox-runtime}/bin/srt "''${debug[@]}" --settings "$dir/srt.json" -c "$cmd" || status=$?
+    ${sandbox-runtime}/bin/srt "''${debug[@]}" --settings "$file" -c "$cmd" || status=$?
     exit "$status"
   '';
 }

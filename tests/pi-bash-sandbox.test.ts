@@ -125,6 +125,17 @@ test("both sandboxes deny a path in the writable temp dir, which keeps the temp 
 	}
 });
 
+test("both renders deny reading and writing both wrappers' state directories", () => {
+	const base = jq(["--arg", "tmp", "/tmp", "--argjson", "git", NO_GIT, "--arg", "uid", "501"], PREPUSH);
+	const prepush = JSON.parse(base.stdout) as { filesystem: { denyRead: string[]; denyWrite: string[] } };
+	for (const { denyRead, denyWrite } of [prepush.filesystem, fs().filesystem]) {
+		for (const state of ["~/.local/state/prepush-sandbox", "~/.local/state/pi-bash-sandbox"]) {
+			expect(denyRead, state).toContain(state);
+			expect(denyWrite, state).toContain(state);
+		}
+	}
+});
+
 test("the sockets drop the Claude Code directories and keep the ones pi needs", () => {
 	const socks = fs().network.allowUnixSockets;
 	expect(socks).not.toContain("/tmp/claude-501");

@@ -1,6 +1,7 @@
 { callPackage, coreutils, git, jq, lib, sandbox-runtime, writeShellApplication }:
 let
   gitSandboxPaths = callPackage ./git-sandbox-paths.nix { };
+  sandboxTmpdir = callPackage ./sandbox-tmpdir.nix { };
 in
 writeShellApplication {
   name = "pi-bash-sandbox";
@@ -21,11 +22,7 @@ writeShellApplication {
     cmd=$PI_BASH_CMD
     unset PI_BASH_CMD
 
-    tmpBase=''${TMPDIR:-}
-    if [ -z "$tmpBase" ]; then
-      tmpBase=$(/usr/bin/getconf DARWIN_USER_TEMP_DIR)
-    fi
-    tmp=$(realpath "$tmpBase")
+    tmp=$(${sandboxTmpdir}/bin/sandbox-tmpdir)
     cwd=$(pwd -P)
     git=$(${gitSandboxPaths}/bin/git-sandbox-paths)
 

@@ -23,7 +23,8 @@ def gitPointers:
       "~/Library/Application Support/turso",
       "~/.local/share/claude-logs", "~/.local/state/shguard", "~/.local/state/deck",
       "~/.local/share/deck",
-      "~/.pi/agent/sessions", "~/.zsh_history", "~/.bash_history"
+      "~/.pi/agent/sessions", "~/.zsh_history", "~/.bash_history",
+      "~/.local/state/prepush-sandbox", "~/.local/state/pi-bash-sandbox"
     ],
     # Not the whole pnpm store: wrapped code could then poison packages that
     # other repos and unwrapped runs install. A frozen install that is already
@@ -47,6 +48,7 @@ def gitPointers:
       "~/**/lefthook.*", "~/**/lefthook-local.*", "~/**/.lefthook*",
       "~/**/.gitleaks.toml", "~/**/.gitleaksignore",
       "~/**/.git/hooks", "~/**/.githooks", "~/**/.git/config", "~/.cache/zsh",
+      "~/.local/state/prepush-sandbox", "~/.local/state/pi-bash-sandbox",
       # pi loads code from both caches outside the sandbox. Keep the second even
       # if that stops: srt also pins the parents of a denied path.
       "~/.cache/pi", $tmp + "/node-compile-cache"

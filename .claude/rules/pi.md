@@ -101,9 +101,11 @@ Pi coding agent on API-key billing, kept off Claude Code's subscription.
   or a rule not starting with `~/` or `**/` stops the wrapper. Claude Code's
   own temp directory is not writable and its sockets are not reachable; an
   unset `TMPDIR` falls back to the per-user temp dir, but an explicit
-  `TMPDIR=/tmp` still makes `/private/tmp` writable. The command runs with the
-  `PATH` pi was started with, set inside the sandbox; srt itself keeps the
-  wrapper's store `PATH`, because it looks up `env` there before the sandbox
+  `TMPDIR=/tmp` still makes `/private/tmp` writable. A `TMPDIR` that passes
+  through a symlink other than `/tmp` or `/var` stops the wrapper; the check is
+  `nix-darwin/sandbox-tmpdir.sh`, shared with `prepush-sandbox`. The command
+  runs with the `PATH` pi was started with, set inside the sandbox; srt itself
+  keeps the wrapper's store `PATH`, because it looks up `env` there before the sandbox
   starts. pi kills an aborted or timed-out command with SIGKILL, so the
   wrapper cannot delete its own files then; each start deletes those older
   than a day in the background, in the `TMPDIR` of that run only. A command
