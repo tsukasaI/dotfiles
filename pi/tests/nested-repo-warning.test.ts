@@ -384,6 +384,31 @@ describe("nested-repo-warning", () => {
 			expect(existsSync(marker)).toBe(true);
 		});
 
+		test("a worktree record that is a FIFO is reported, not read", async () => {
+			const { main } = mainWithWorktree();
+			plant(main, "sub");
+			const record = join(main, ".git/worktrees/fifo/gitdir");
+			mkdirSync(join(main, ".git/worktrees/fifo"));
+			execFileSync("mkfifo", [record]);
+
+			// git's own read of the FIFO would take the full 10 s timeout.
+			const shim = tmp();
+			const realGit = execFileSync("which", ["git"], { encoding: "utf8" }).trim();
+			writeFileSync(join(shim, "git"), `#!/bin/sh\n[ "$1" = worktree ] && exit 1\nexec "${realGit}" "$@"\n`);
+			chmodSync(join(shim, "git"), 0o755);
+			const path = process.env.PATH;
+			process.env.PATH = `${shim}:${path}`;
+			const h = harness(main);
+			try {
+				await h.emit("session_start");
+			} finally {
+				process.env.PATH = path;
+			}
+			expect(h.notes).toHaveLength(2);
+			expect(h.notes[0].text).toContain(".git/worktrees/fifo/gitdir: not a regular file");
+			expect(h.notes[1].text).toContain(JSON.stringify(abs(main, "sub")));
+		});
+
 		test("an unreadable index is named once and does not hide what the others list", async () => {
 			const { main } = mainWithWorktree();
 			writeFileSync(join(main, ".git/worktrees/wt/index"), "garbage");

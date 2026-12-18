@@ -63,7 +63,13 @@ export async function nestedReposInAllWorktrees(cwd: string, fail: (message: str
 	} catch {}
 	for (const id of ids) {
 		try {
-			const gitdir = readFileSync(join(admin, id, "gitdir"), "utf8").trim();
+			const record = join(admin, id, "gitdir");
+			// Not read unchecked: a FIFO here would block pi.
+			if (!lstatSync(record).isFile()) {
+				fail(`${record}: not a regular file`);
+				continue;
+			}
+			const gitdir = readFileSync(record, "utf8").trim();
 			others.push({ root: dirname(resolve(join(admin, id), gitdir)), index: join(admin, id, "index") });
 		} catch {}
 	}
