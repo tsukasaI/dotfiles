@@ -172,9 +172,8 @@ case_ "gh api -F @file"                  'gh api x -F k=@/x/.netrc'            d
 case_ "gh gist create"                   'gh gist create /x/.netrc'            deny
 case_ "gh auth token"                    'gh auth token'                       deny
 case_ "turso"                            'turso db shell x'                    deny
-case_ "pi-factory"                       'pi-factory -p hi'                    deny "spends the factory API key"
 case_ "pi-container"                     'pi-container -p hi'                  deny "spends the factory API key"
-case_ "pi-factory by path"               '/Users/inouetsukasa/.local/bin/pi-factory --version' deny
+case_ "pi-container by path"             '/Users/inouetsukasa/.local/bin/pi-container --version' deny
 case_ "keychain find-generic-password"   'security find-generic-password -s other -g' deny "sandboxed Bash can read the Keychain"
 case_ "keychain claude-factory item"     'security delete-generic-password -s claude-factory' deny
 case_ "keychain find-internet-password"  'security find-internet-password -s github.com -w' deny

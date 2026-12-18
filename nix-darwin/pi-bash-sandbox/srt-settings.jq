@@ -37,7 +37,7 @@ rules("deny"; "Read") as $readRules
       + rules("deny"; "Edit") + rules("ask"; "Edit") + [
       $agent, $agentReal, "~/.pi/agent",
       "~/.zshenv", "~/.zprofile", "~/.zshrc",
-      "~/.local/bin", $factoryReal,
+      "~/.local/bin",
       "~/.cache/zsh",
       ($cwd + "/.pi"), ($cwd + "/.claude/settings.json"),
       ($cwd + "/.claude/settings.local.json"), ($cwd + "/.claude/hooks"),

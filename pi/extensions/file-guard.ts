@@ -135,7 +135,7 @@ export function matchesAny(path: string, rules: RegExp[]): boolean {
 // The agent dir by its PI_CODING_AGENT_DIR location as well as by the usual .pi/agent shape.
 export function isPiGuardFile(path: string, piDir = PI_DIR, agentDir: string | string[] = agentDirSpellings()): boolean {
 	const lower = comparable(path);
-	const ownFiles = ["extensions/file-guard.ts", "extensions/shguard.ts", "extensions/style-guards.ts", "settings.json", "pi-factory", "pi-container", "dockerfile.pi"];
+	const ownFiles = ["extensions/file-guard.ts", "extensions/shguard.ts", "extensions/style-guards.ts", "settings.json", "pi-container", "dockerfile.pi"];
 	const own = ownFiles.map((f) => join(piDir, f).toLowerCase());
 	if (own.includes(lower)) return true;
 	// A session worktree's copy reaches the live repo on merge and pull.

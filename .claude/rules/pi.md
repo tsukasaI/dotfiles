@@ -7,40 +7,40 @@ paths:
 
 Pi coding agent on API-key billing, kept off Claude Code's subscription.
 
-- `pi-factory` (→ `~/.local/bin`) keeps the key from Keychain service
-  `claude-factory` out of pi's env on the host: it writes
-  `~/.pi/agent/auth.json` with a `!/usr/bin/security …` key command, which
-  pi runs through a shell and keeps in memory (checked in 1.9.0; pi leaves
-  the file as written and re-reads it when it changes). A failed run (10 s
-  timeout, locked Keychain, empty item) is cached, so that session has no
-  key until pi restarts. It starts only when `auth.json` is absent, `{}`, or
-  exactly that form, so a stored `/login` credential cannot move billing at
-  start; one made mid-session does for that session. Host mode also refuses
-  to start unless the agent dir's `models.json` is absent or `{}` (any
-  provider's `apiKey` can be a `!command`; checked at start only, like
-  `auth.json`, since pi reloads it on `/reload`), refuses `--agent-dir`,
-  `--api-key` and `--provider` (before `--`), unsets the env vars that move
-  billing or the endpoint (`ANTHROPIC_BASE_URL`, `ANTHROPIC_CUSTOM_HEADERS`,
-  the profile and federation ones, `PI_PACKAGE_DIR`,
-  `PI_SELF_UPDATE_COMMAND`), and exports `PI_CODING_AGENT_DIR` as an
-  absolute path with `~` expanded as pi does; file-guard also matches the
-  agent dir's resolved path. Plain `pi` uses the
-  same key. `--container` still reads the key
-  and passes it in the env, since the container cannot reach the Keychain.
-- `--build` builds `pi-sandbox:<host pi --version>` from `Dockerfile.pi`
-  (the host's nixpkgs Pi is the only version source).
-- `--container` runs that tag under apple/container (Homebrew `container`),
-  mounting only the resolved `$PWD` (refused when it is `/`, `$HOME` or
-  above it), and refuses if the tag is missing.
+- Plain `pi` is the normal start. Its key comes from
+  `~/.pi/agent/auth.json`, whose `anthropic.key` is a
+  `!/usr/bin/security find-generic-password -a <user> -s claude-factory -w`
+  command: pi runs it through a shell and keeps the result in memory
+  (checked in 1.9.0; pi re-reads the file when it changes). A failed run
+  (10 s timeout, locked Keychain, empty item) is cached, so that session
+  has no key until pi restarts, and after such a failure pi falls back to
+  an exported `ANTHROPIC_API_KEY`. Nothing checks `auth.json`, `models.json`,
+  flags or env at start any more (accepted: `docs/threat-model.md`
+  section 5). Never use `/login` for the key: it stores it in plain text
+  and moves billing unnoticed. `shguard.ts` passes `PI_CODING_AGENT_DIR` to
+  bash as an absolute path with `~` expanded as pi does, because
+  `pi-bash-sandbox` uses the value raw; file-guard also matches the agent
+  dir's resolved path. A new Mac needs `auth.json` once; the command
+  refuses to overwrite an existing file:
+
+  ```bash
+  f=~/.pi/agent/auth.json; if [ -e "$f" ] || [ -L "$f" ]; then echo "$f exists; not overwriting"; else (umask 077 && mkdir -p ~/.pi/agent && jq -cn --arg k '!/usr/bin/security find-generic-password -a '"$USER"' -s claude-factory -w' '{anthropic: {type: "api_key", key: $k}}' > "$f") && ls -l "$f"; fi
+  ```
 - `pi-container` (→ `~/.local/bin`) is the container-only launcher for
-  reading untrusted material; `pi-factory` is unchanged. It mounts the
+  reading untrusted material. `--build` builds
+  `pi-sandbox:<host pi --version>` from `Dockerfile.pi` (the host's nixpkgs
+  Pi is the only version source); the launcher refuses if the tag is
+  missing. Container runs load none of the extensions here, so none of the
+  guards below apply to them. It reads the key from Keychain service
+  `claude-factory` and passes it in the env, since the container cannot
+  reach the Keychain. It mounts the
   resolved `$PWD` read-only (refused when `/`, `$HOME` or above, when it is,
   holds or lies inside `~/.local/share/claude-logs` (created first, so an
   absent one cannot appear later inside the mount), or when the path holds
   `:`; the refusal does not print the path); `--rw` as the first argument
   makes it writable, which lets the container write `.git/config`, so not
   for untrusted material. No
-  `pi-agent-home` volume and no persistent agent dir: nothing carries over
+  persistent agent dir: nothing carries over
   except session logs. Pi writes them to a per-run directory under
   `~/.local/share/claude-logs/pi-container/`. On exit the launcher runs
   `container stop` and `container delete --force` on the run's container and
@@ -53,10 +53,12 @@ Pi coding agent on API-key billing, kept off Claude Code's subscription.
   the directory, prints the reasons (names reduced to printable ASCII) and
   exits non-zero when a file is over 64 MiB, the run's files total over 64
   MiB, there are more than 100 session files or 5000 entries or a level
-  deeper than 6, a file is not a session or fails to save. Symlinks and other
+  deeper than 6, a file is not a session or fails to save. The launcher also
+  says the directory was kept when `bun` is missing or when deleting the
+  directory itself fails. Symlinks and other
   files are ignored and deleted with the directory. No `-c`/`-r` resume, and
   `/usage` does not count these runs. The key is in the container's env and
-  egress is unrestricted, as with `--container`. HUP, INT and TERM sent to
+  egress is unrestricted. HUP, INT and TERM sent to
   the launcher act only when `container run` returns (bash defers the trap),
   then try `container stop`; the log directory has no write quota.
 - `settings.json` → `~/.pi/agent/settings.json`. It points pi at
@@ -198,7 +200,7 @@ Pi coding agent on API-key billing, kept off Claude Code's subscription.
   billing; Claude Code denies `Edit(~/.pi/agent/**)` too, so edit
   `pi/settings.json` here, not through its `~/.pi/agent/` link) and the store copy of `block-config-edit.sh`, and also protects pi's own
   guards and the files that run unsandboxed (`file-guard.ts`, `shguard.ts`,
-  `style-guards.ts`, `settings.json`, `pi-factory`, `pi-container`, `Dockerfile.pi`, `.pi`
+  `style-guards.ts`, `settings.json`, `pi-container`, `Dockerfile.pi`, `.pi`
   extension dirs), so changing those is a manual edit, as on the Claude
   Code side. It strips a leading `/System/Volumes/Data` before matching and
   blocks `/.vol`, `/.nofollow` and `/.resolve` paths outright: macOS opens
@@ -235,6 +237,4 @@ Pi coding agent on API-key billing, kept off Claude Code's subscription.
 - `bun test pi/tests` runs on pre-push (lefthook) and in CI.
 - Load check without model calls: send `{"type":"get_commands"}` to
   `pi --mode rpc --no-session`.
-- The `--container` mode uses its own `pi-agent-home` volume, so none of
-  the above reaches it.
 - The `pi` binary itself comes from nixpkgs (`pi-coding-agent`).

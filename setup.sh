@@ -129,7 +129,6 @@ else
 fi
 
 mkdir -p ~/.local/bin ~/.pi/agent
-link_with_backup "$DOTFILES/pi/pi-factory" ~/.local/bin/pi-factory
 link_with_backup "$DOTFILES/pi/pi-container" ~/.local/bin/pi-container
 link_with_backup "$DOTFILES/pi/settings.json" ~/.pi/agent/settings.json
 # Context files have no settings.json path option, so they need links;

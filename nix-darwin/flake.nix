@@ -114,7 +114,7 @@
         bun
         nodejs
         pnpm
-        pi-coding-agent # run via ~/.local/bin/pi-factory, not bare `pi`
+        pi-coding-agent # plain `pi` reads the key through ~/.pi/agent/auth.json
         agent-browser # run as a user-scope MCP server, not from Bash: Chromium can't launch in the Bash sandbox
 
         # Not `go`: it lags a minor release behind on a slower-moving alias.
@@ -161,7 +161,7 @@
           "mise"
           "yt-dlp"
           "apw"
-          "container"  # used by pi-factory --container
+          "container"  # used by pi-container
           "tursodatabase/tap/turso"  # not core "turso": that is a different DB engine
           "ariga/tap/atlas"
           "charmbracelet/tap/freeze"

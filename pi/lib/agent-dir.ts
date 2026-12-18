@@ -3,7 +3,7 @@ import { join, resolve } from "node:path";
 
 // pi's own rule: PI_CODING_AGENT_DIR moves the agent dir, an empty value
 // counts as unset, a leading ~ or ~/ expands to home (not ~user), and the
-// rest resolves against the cwd. pi-factory applies the same rule in bash.
+// rest resolves against the cwd. shguard.ts exports the result to the bash wrapper.
 export function piAgentDir(home = homedir(), cwd = process.cwd()): string {
 	const v = process.env.PI_CODING_AGENT_DIR;
 	if (!v) return join(home, ".pi", "agent");

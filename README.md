@@ -143,7 +143,7 @@ see the `Read(...)` entries there (secrets, credentials, `.env*`, private keys).
 
 ## Pi
 
-`pi/` configures the pi coding agent (`pi-coding-agent` from nixpkgs), run through `pi-factory` so it bills an API key instead of the Claude Code
+`pi/` configures the pi coding agent (`pi-coding-agent` from nixpkgs), run as plain `pi`, which bills an API key read from Keychain instead of the Claude Code
 subscription. Its extensions reuse the Claude Code guardrails rather than
 copying them: shguard gates bash, `file-guard` applies the `Read(...)` deny
 rules and `block-config-edit.sh` to file tools, and `style-guards` runs

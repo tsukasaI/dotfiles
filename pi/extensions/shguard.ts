@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { type ExtensionAPI, createBashToolDefinition } from "@earendil-works/pi-coding-agent";
 import { canonicalize } from "../../claude-code/mod/hooks/shell-canon.ts";
+import { piAgentDir } from "../lib/agent-dir.ts";
 import { CLAUDE_SETTINGS } from "./file-guard.ts";
 
 export type Verdict = { allow: true } | { allow: false; reason: string };
@@ -153,9 +154,12 @@ export function runsUnsandboxed(command: string, excluded: Exclusion[]): boolean
 export const BASH_SANDBOX = "/run/current-system/sw/bin/pi-bash-sandbox";
 
 export function childEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
-	return Object.fromEntries(
+	const out = Object.fromEntries(
 		Object.entries(env).filter(([k]) => !k.startsWith("ANTHROPIC_") && k !== "PI_PACKAGE_DIR" && k !== "PI_SELF_UPDATE_COMMAND"),
 	);
+	// Not the raw value: pi-bash-sandbox uses it as is, so a ~ or relative spelling would leave the real agent dir unprotected.
+	if (process.env.PI_CODING_AGENT_DIR) out.PI_CODING_AGENT_DIR = piAgentDir();
+	return out;
 }
 
 const git = async (cwd: string, args: string[]) =>
