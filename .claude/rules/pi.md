@@ -141,8 +141,20 @@ Pi coding agent on API-key billing, kept off Claude Code's subscription.
   dir. `git-checkpoint.ts` drops
   nested repos from its index before `git add`, and `shguard.ts` refuses an
   unsandboxed `git` or `gh` while the index lists a nested repo with a `.git`
-  (initialized submodules included: ask the user to run it). Not covered: git
-  the user types, and a background process that races those checks. It first rewrites `$HOME` with `claude-code/mod/hooks/shell-canon.ts`
+  (initialized submodules included: ask the user to run it).
+  `nested-repo-warning.ts` warns in the TUI, at session start, before each
+  prompt and when a run settles, about a nested repo that the index of any
+  worktree of the repository lists and the previous check did not (sandboxed
+  code in a linked worktree can write the shared git dir). It reads the other
+  worktrees' indexes with `GIT_INDEX_FILE` and runs git only in the current
+  root, since a forged worktree record can name a hostile repository. A repo
+  counts as new when its path or its `.git` identity (dev and inode) changes.
+  The list is kept in memory, so a repo with real submodules warns once per
+  session start, `/new`, `/resume`, `/fork` and `/reload` included. A gitlink
+  committed only to another branch is not seen until it is checked out. Git
+  the user types only gets that warning, and a background process that races
+  the checks is not covered.
+  `shguard.ts` first rewrites `$HOME` with `claude-code/mod/hooks/shell-canon.ts`
   (imported, not copied) and runs the rewritten command. It also blocks any
   command matching a `Bash(...)` entry in `permissions.ask` of
   `claude-code/settings.json` (pi cannot prompt), by ordered word match; if
