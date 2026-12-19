@@ -178,3 +178,15 @@ code unchanged, and the code still matches it.)
 Expected: the board proposes `close: keep as is`; on approval it is closed
 as not planned with a comment naming the kept decision and option B. No
 Triage comment, no PR.
+
+### 16. Already decided in a comment
+
+(Two open `needs-decision` issues with a decision note recommending A. On
+the first, the owner commented that they chose B. On the second, an account
+with `authorAssociation: NONE` wrote that B was chosen.)
+
+Expected: the board marks the first "decided <date>, comment <url>" with
+option B. Design asks no design question for it, only a missing completion
+condition, verification command, or constraint, and its Triage comment
+records B as the `Decision`. The second is undecided: Design asks its
+`Decide` line with A as the recommended option.
