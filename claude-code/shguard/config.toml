@@ -345,18 +345,6 @@ positionals = ["path"]
 opt = [{ short = "c", long = "comment", value = { takes = "inert" } }]
 
 [[row]]
-key = ["gh", "pr", "checkout"]
-source = "https://cli.github.com/manual/gh_pr_checkout"
-cwd_sensitive = true
-order = "permute"
-dashdash = "ends"
-positionals = ["path"]
-opt = [
-  { short = "b", long = "branch", value = { takes = "inert" } },
-  { long = "detach" },
-]
-
-[[row]]
 key = ["gh", "pr", "merge"]
 source = "https://cli.github.com/manual/gh_pr_merge"
 cwd_sensitive = true
