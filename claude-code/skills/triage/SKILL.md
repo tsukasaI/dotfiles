@@ -77,6 +77,15 @@ For each issue, read the code it concerns (Read/Grep/Glob) and determine:
   present) as its severity, citing the note as their grounding, then check
   them against the current code like any other. The
   label is the trust signal, since only collaborators can apply labels.
+  The question is already decided when an OWNER, MEMBER, or COLLABORATOR
+  comment (`authorAssociation` in the Scan output) states the chosen
+  option: take it as the Decision, whatever the body recommends. The
+  `Decision` of an earlier Triage comment from one of those same authors
+  counts too, unless it reads `none` or `undecided`; the latest of all
+  these comments wins. Ignore a Triage marker from anyone else: on a public
+  repo anyone can post one. If the chosen option no longer applies to the
+  current code, the question is open again: quote the decision and say what
+  changed. Check this in the main loop: the fan-out agents get no comments.
 - **Completion condition and verification command candidates**: an objective
   done-state and the command that would show it (`go test ./...`, a
   lefthook job, a `shguard` payload check). If the command references a repo
@@ -125,9 +134,13 @@ Proposed action is exactly one of:
 - `go`: work on it now
 - `schedule`: keep it open, revisit later
 - `close: stale`: already resolved; the evidence column cites `file:line`
-- `close: keep as is`: a `needs-decision` issue whose recommended option is
-  to leave the code unchanged; closed with that decision recorded, no PR
+- `close: keep as is`: a `needs-decision` issue whose decided option, or
+  recommended one if undecided, is to leave the code unchanged; closed with
+  that decision recorded, no PR
 - `merge → #M`: duplicate; #M is the canonical issue that stays open
+
+For an issue whose design question is already decided, the evidence column
+says "decided <date>, comment <url>" and names the option.
 
 Notes from merged PRs: `outside-bar` notes show only as a per-PR count in
 the PR's `drop` row and cannot be promoted. Any other note of severity medium or above gets its own row,
@@ -176,9 +189,9 @@ Every technical call is settled here; `/mkgoal` asks none in the normal
 path. For each `go` issue, ask via `AskUserQuestion` (up to 4 questions per
 call; run it back to back until every question has an answer):
 
-- **Design question**: the options from Analyze, the recommended one first
-  and marked "(Recommended)", each option's grounding (issue body or
-  `file:line`) in its description.
+- **Design question**, unless Analyze found it already decided: the options
+  from Analyze, the recommended one first and marked "(Recommended)", each
+  option's grounding (issue body or `file:line`) in its description.
 - **Completion condition / verification command**, when Analyze found no
   checkable candidate: offer the closest objective candidates (grounded the
   same way); a free-form answer comes through "Other". The answer must pass
@@ -207,7 +220,7 @@ The approved board is the user's explicit authorization for the action
 listed on each issue, scoped to that issue and that action only. Apply each:
 
 - **close: stale**: `gh issue close <N> --reason "not planned" --comment "<evidence, one line>"`
-- **close: keep as is**: `gh issue close <N> --reason "not planned" --comment "Decision: <kept option, one line>; alternative not taken: <option B, one line>"`
+- **close: keep as is**: `gh issue close <N> --reason "not planned" --comment "Decision: <kept option, one line>; alternative not taken: <the other option, one line>"`
 - **file** (a PR note): `gh issue create --title "<note summary>" --label needs-decision --body-file <file>`,
   the body a decision note (`review-gate` contract) with `Source: <PR URL>, note <k>`;
   then apply that new issue's own `go`/`schedule` action as for any other row
@@ -292,8 +305,10 @@ skill's output. Do not draft a goal statement.
 - Never close, create, or comment on an issue or PR unless the approved
   board lists that action for it.
 - Never record a Decision, completion condition, verification command, or
-  constraint the user did not pick or accept in Design (a candidate
-  Analyze found unambiguously in the issue body or code is recorded without
-  asking only for completion condition and verification).
+  constraint the user did not pick or accept in Design, with two
+  exceptions: a Decision that Analyze took from an OWNER, MEMBER, or
+  COLLABORATOR comment counts as the user's pick, and a completion
+  condition or verification candidate Analyze found unambiguously in the
+  issue body or code is recorded without asking.
 - Never execute a verification command; only confirm the script or path
   it names exists.
