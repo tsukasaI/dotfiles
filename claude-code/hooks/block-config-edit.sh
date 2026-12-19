@@ -37,8 +37,28 @@ esac
 # file as `.gitleaks.toml`.
 shopt -s nocasematch
 
+# UTF-8 bytes of every character APFS treats as ASCII (U+00DF, U+017F, U+037E,
+# U+1E9E, U+1FEF, U+212A, U+FB00 to U+FB06; all of Unicode tried on macOS 27.2).
+# Not left to nocasematch: the globs below would miss most of these spellings.
+ASCII_LOOKALIKES=(
+  $'\xc3\x9f' $'\xc5\xbf' $'\xcd\xbe' $'\xe1\xba\x9e' $'\xe1\xbf\xaf' $'\xe2\x84\xaa'
+  $'\xef\xac\x80' $'\xef\xac\x81' $'\xef\xac\x82' $'\xef\xac\x83' $'\xef\xac\x84' $'\xef\xac\x85' $'\xef\xac\x86'
+)
+
+check_spelling() {
+  # Not the caller's locale: in UTF-8, nocasematch lowercases U+212A to k and
+  # would deny every path with a k in it.
+  local LC_ALL=C char
+  for char in "${ASCII_LOOKALIKES[@]}"; do
+    if [[ "$1" == *"$char"* ]]; then
+      deny "PATH_FORM" "\"$1\" contains a character the file system treats as plain ASCII letters or punctuation. Use the ordinary spelling; if the file is really named this way, ask the user to make the change."
+    fi
+  done
+}
+
 check_path() {
   local path=$1 basename
+  check_spelling "$path"
   basename=$(basename "$path")
 
   # Full path, not basename: same-named files in other projects stay editable.
@@ -103,7 +123,7 @@ Ask the user to apply the change manually; a real leaked credential is rotated, 
 
   case "$basename" in
     *.lock | package-lock.json | npm-shrinkwrap.json | pnpm-lock.yaml | bun.lockb | go.sum | \
-    .terraform.lock.hcl | Package.resolved | gradle.lockfile)
+    go.work.sum | lazy-lock.json | .terraform.lock.hcl | Package.resolved | gradle.lockfile)
       deny "LOCKFILE_PROTECTION" "\"$basename\" is tool-generated; run the tool instead of editing it directly (e.g. npm install, cargo build, go mod tidy). If no tool generates this file, or you cannot run the tool (nix flake lock), ask the user to make the change."
       ;;
   esac
