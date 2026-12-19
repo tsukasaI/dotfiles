@@ -423,6 +423,30 @@ test("a directory .git where a worktree was is the trusted common, and denied fr
 	expect(denied).toContain(join(foo, ".git", "hooks"));
 });
 
+test("a record that reaches a replaced worktree through a symlink does not hide its real path", () => {
+	const { outer, foo } = replacedWorktree("replaced-alias");
+	const link = join(dir("replaced-alias-link"), "link");
+	symlinkSync(foo, link);
+	const planted = join(outer, ".git", "worktrees", "aaa");
+	mkdirSync(planted);
+	writeFileSync(join(planted, "gitdir"), `${join(link, ".git")}\n`);
+	const { paths } = run(outer);
+	expect(paths.denyCommons).toEqual([join(foo, ".git")]);
+	expect(render(paths).denyWrite).toContain(join(foo, ".git", "config"));
+});
+
+test("a symlinked GIT_DIR is denied by its real path", () => {
+	const other = repo("hand-alias-other");
+	const hand = dir("hand-alias");
+	const gd = join(hand, "gd");
+	mkdirSync(gd);
+	writeFileSync(join(gd, "HEAD"), "ref: refs/heads/main\n");
+	writeFileSync(join(gd, "commondir"), `${join(other, ".git")}\n`);
+	const link = join(dir("hand-alias-link"), "link");
+	symlinkSync(hand, link);
+	expect(run(hand, { GIT_DIR: join(link, "gd") }).paths.denyGitDirs).toEqual([gd]);
+});
+
 test("the worktrees of a repository that replaced a worktree are listed from the outer repository", () => {
 	const { outer, foo } = replacedWorktree("replaced-transitive");
 	const w = join(dir("replaced-transitive-parent"), "w");
@@ -539,9 +563,15 @@ bunTest("the template denies worktree records under any repository below home", 
 bunTest("the template denies submodule git dirs under any repository below home", () => {
 	const none: Paths = { common: "", gitDir: "", trusted: false, denyCommons: [], denyGitDirs: [], dotGits: [], worktrees: [], modules: [] };
 	const denied = render(none).denyWrite;
-	for (const n of ["config", "hooks", "commondir", "gitdir", "config.worktree"]) expect(denied).toContain(`~/**/.git/modules/**/${n}`);
-	for (const n of ["branches", "remotes"]) expect(denied).toContain(`~/**/.git/${n}`);
-	for (const n of ["remotes", "branches"]) expect(denied).not.toContain(`~/**/.git/modules/**/${n}`);
+	for (const n of ["config", "hooks", "commondir", "gitdir", "config.worktree"]) {
+		expect(denied).toContain(`~/**/.git/modules/**/${n}`);
+		expect(denied).toContain(`~/**/.git/worktrees/*/modules/**/${n}`);
+	}
+	for (const n of ["branches", "remotes"]) {
+		expect(denied).toContain(`~/**/.git/${n}`);
+		expect(denied).not.toContain(`~/**/.git/modules/**/${n}`);
+		expect(denied).not.toContain(`~/**/.git/worktrees/*/modules/**/${n}`);
+	}
 });
 
 bunTest("the template denies every pointer file under each path it is given", () => {

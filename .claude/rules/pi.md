@@ -162,11 +162,13 @@ Pi coding agent on API-key billing, kept off Claude Code's subscription.
   `.git` or `GIT_DIR` that cannot be resolved stops the script, so the wrapper
   fails and pi's bash is refused. A repository a stale worktree or submodule
   record points at gets the same denies, not a deny on its whole `.git`.
-  Submodule git dirs below `~` are matched by
-  `~/**/.git/modules/**`, so in a submodule a ref with `config` or `hooks` as
-  a path component (`hooks/foo`) cannot be written in the sandbox; that glob
-  leaves out `branches` and `remotes`, which would match `refs/remotes` and
-  break fetch. Known gap: srt pins only the fixed part of a
+  Submodule git dirs below `~` are matched by `~/**/.git/modules/**` and
+  `~/**/.git/worktrees/*/modules/**`. So in the sandbox a ref with `config` or
+  `hooks` as a path component (`hooks/foo`) cannot be written in a submodule,
+  a submodule whose name has such a component (`vendor/config`) can neither
+  commit nor fetch, and the first `git submodule update` of a submodule fails:
+  run these outside the sandbox. The globs leave out `branches` and `remotes`,
+  which would match `refs/remotes` and break fetch. Known gap: srt pins only the fixed part of a
   glob against rename, so a directory made elsewhere can be renamed into
   `.git/worktrees/` of any repository the sandbox can write (one under the cwd,
   or the trusted common dir), and a later session started

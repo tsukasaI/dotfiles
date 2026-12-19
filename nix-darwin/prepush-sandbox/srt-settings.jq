@@ -13,7 +13,7 @@ def gitPointers:
   + ($git.denyGitDirs | map(under(.; pointers)) | add // [])
   + ($git.modules | map(commonDenies(.)) | add // [])
   # Not branches/remotes here: the glob would match refs/remotes and break fetch in submodules.
-  + under("~/**/.git/modules/**"; pointers + ["config", "hooks"])
+  + (["~/**/.git/modules/**", "~/**/.git/worktrees/*/modules/**"] | map(under(.; pointers + ["config", "hooks"])) | add)
   + under("~/**/.git"; pointers + ["branches", "remotes"] + worktreePointers);
 {
   # Loopback bind only: workerd/miniflare test runtimes listen on 127.0.0.1.
