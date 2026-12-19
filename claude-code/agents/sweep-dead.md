@@ -33,4 +33,4 @@ Internal-only, beta, or flagged features that may have been forgotten.
   what evidence is missing. Don't guess.
 
 ## Every finding
-Report each finding in `FINDING_SCHEMA` (`skills/maintain-sweep/SKILL.md`).
+Report each finding in `FINDING_SCHEMA` (`~/.claude/skills/maintain-sweep/SKILL.md`).

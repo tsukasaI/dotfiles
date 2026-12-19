@@ -260,7 +260,7 @@ included:
 - On the reviewer's approval, the PR is pre-authorized to squash-merge via
   `gh pr merge --squash --delete-branch` without asking again, and so is a
   docs-only PR (as `review-gate` defines it) without a review. This is the
-  merge rule the global CLAUDE.md already sets (Workflow, Git workflow by
+  merge rule the global AGENTS.md already sets (Workflow, Git workflow by
   repo), restated here so the goal statement carries it.
 - Settle medium/low findings by the tiers in the `review-gate` skill
   (`auto-fix` in the same PR, listed under `## Auto-fixed`; `note` under
