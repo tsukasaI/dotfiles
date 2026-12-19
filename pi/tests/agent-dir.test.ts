@@ -25,6 +25,11 @@ test("a leading ~ or ~/ expands to home, ~user does not", () => {
 	expect(piAgentDir("/h", "/w")).toBe("/w/~foo");
 });
 
+test("a file:// URL becomes its path", () => {
+	process.env.PI_CODING_AGENT_DIR = "file:///x/my%20agent/";
+	expect(piAgentDir("/h", "/w")).toBe("/x/my agent");
+});
+
 test("a relative path resolves against the cwd", () => {
 	process.env.PI_CODING_AGENT_DIR = "a/b";
 	expect(piAgentDir("/h", "/w")).toBe("/w/a/b");
