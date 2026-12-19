@@ -25,6 +25,14 @@ resolve() {
   fi
   resolvedCommon=${out%%$'\n'*}
   resolvedGitDir=${out#*$'\n'}
+  # On-disk names: pi-bash-sandbox compares the common dir by prefix, and git
+  # keeps the case a .git file spells it in. Here, so that trust is decided on
+  # the path that is printed.
+  if ! resolvedCommon=$(cd -- "$resolvedCommon" && env pwd -P) ||
+    ! resolvedGitDir=$(cd -- "$resolvedGitDir" && env pwd -P); then
+    echo "git-sandbox-paths: ${2:-$1} cannot be resolved to a git directory" >&2
+    exit 1
+  fi
 }
 
 # A worktree-specific config overrides core.worktree, and sparse-checkout

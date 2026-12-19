@@ -132,7 +132,9 @@ Pi coding agent on API-key billing, kept off Claude Code's subscription.
   is the exception, denied under all of `~` except the paths in
   `sandbox.filesystem.allowRead`. A missing list, no `Read` rule,
   or a rule not starting with `~/` or `**/` stops the wrapper. Claude Code's
-  own temp directory is not writable and its sockets are not reachable; an
+  own temp directory is not writable, except the cwd, the command's own
+  `TMPDIR` and a trusted git common dir (below) that is or lies inside a
+  `.git` and has no glob character in its path, and its sockets are not reachable; an
   unset `TMPDIR` falls back to the per-user temp dir, but an explicit
   `TMPDIR=/tmp` still makes `/private/tmp` writable. A `TMPDIR` that passes
   through a symlink other than `/tmp` or `/var` stops the wrapper; the check is
@@ -141,8 +143,8 @@ Pi coding agent on API-key billing, kept off Claude Code's subscription.
   keeps the wrapper's store `PATH`, because it looks up `env` there before the sandbox
   starts. pi kills an aborted or timed-out command with SIGKILL, so the
   wrapper cannot delete its own files then; each start deletes those older
-  than a day in the background, in the `TMPDIR` of that run only. A command
-  that runs for more than a day can lose its `TMPDIR` this way.
+  than 7 days in the background, in the `TMPDIR` of that run only. A command
+  that runs for more than 7 days can lose its `TMPDIR` this way.
   `session_start` runs `true` in the sandbox. If the wrapper file is absent,
   the session's commands all run unsandboxed under the strict verdict, with a
   TUI warning; if it exists and the run fails for any reason, every bash call
@@ -179,7 +181,7 @@ Pi coding agent on API-key billing, kept off Claude Code's subscription.
   `.git/worktrees/` of any repository the sandbox can write (one under the cwd,
   or the trusted common dir), and a later session started
   where its forged record points gets write access to that repository's git
-  dir. `git-checkpoint.ts` drops
+  dir. Those globs cover only `~`. `git-checkpoint.ts` drops
   nested repos from its index before `git add`, and `shguard.ts` refuses an
   unsandboxed `git` or `gh` while the index lists a nested repo with a `.git`
   (initialized submodules included: ask the user to run it).

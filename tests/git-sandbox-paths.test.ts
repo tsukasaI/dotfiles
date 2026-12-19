@@ -373,6 +373,17 @@ caseTest("a worktree is trusted when the cwd differs from its record only in cas
 	expect(stderr).not.toContain(WARNING);
 });
 
+caseTest("the common dir is printed as it is named on disk, not as the .git file spells it", () => {
+	const r = repo("case-common");
+	const wt = join(dir("case-common-parent"), "wt");
+	git(r, "worktree", "add", "-q", "-b", "feat", wt);
+	const misspelled = join(dirname(r), basename(r).toUpperCase(), ".git", "worktrees", "wt");
+	writeFileSync(join(wt, ".git"), `gitdir: ${misspelled}\n`);
+	const { paths } = run(wt);
+	expect(paths.trusted).toBe(true);
+	expect(paths.common).toBe(join(r, ".git"));
+});
+
 const POINTERS = ["commondir", "gitdir", "config.worktree"];
 
 function replacedWorktree(name: string): { outer: string; foo: string } {
