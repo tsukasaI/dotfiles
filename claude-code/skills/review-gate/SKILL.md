@@ -66,7 +66,9 @@ description: The code-reviewer gate between `gh pr create` and `gh pr merge` in 
     decision note below, after scanning the titles from `gh issue list
     --state all --label needs-decision --limit 200 --json number,title`
     for a duplicate (`--search` needs every word to match, so it misses
-    reworded titles). Open issues never block the merge.
+    reworded titles). An open issue asking the same question is a
+    duplicate: don't file. A closed one is not: file, quoting its
+    decision. Open issues never block the merge.
 - Decision note (`/triage` parses this shape; keep the marker and field
   names verbatim; `Severity` was added later, so older notes lack it):
   ```

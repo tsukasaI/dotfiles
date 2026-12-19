@@ -23,7 +23,8 @@ never opens a PR.
    issues in priority order. This is the one place in the sweep where
    Fable's judgment pays for itself: a single call over the whole finding
    set, instead of one call per PR.
-3. **File** (main loop): the skill creates each drafted issue with `gh`.
+3. **File** (main loop): once the user approves the drafts, the skill
+   creates each approved issue with `gh`.
    This runs outside the Workflow because `gh` needs the keychain, which a
    workflow agent's sandboxed Bash can't read.
 
@@ -57,8 +58,8 @@ not a full audit: separate runs catch different issues.
    `gh issue list --state all --limit 200 --json number,title,state`.
 4. State the plan before running: which routines investigate, that one
    fable agent triages the findings, and that up to 8 resulting issues get
-   filed in this repo. The skill invocation itself is the go-ahead for
-   filing them — this is a status line, not a second confirmation prompt.
+   filed in this repo after the user approves the drafts. This is a status
+   line, not a confirmation prompt: the one confirmation comes before filing.
 
 ## Run
 
@@ -175,7 +176,11 @@ return { reports, triage }
 
 ## File
 
-For each entry in `triage.issues`, in order: write its `body` to a file
+Show every entry in `triage.issues` (priority, title, body) and ask once
+which ones to file; file nothing before the answer. With no drafts, skip
+to the report.
+
+For each approved entry, in order: write its `body` to a file
 under the scratchpad directory and run
 `gh issue create --title "<title>" --body-file <that file>`. Collect each
 resulting issue URL. If one `gh issue create` fails, report it with its
@@ -185,7 +190,8 @@ error and continue with the rest — don't retry it in a loop.
 
 Present:
 - One row per routine: name, finding count, and any `error` it returned.
-- One row per filed issue: number, URL, priority, title.
+- One row per filed issue: number, URL, priority, title. List the drafts
+  the user declined by title.
 - Every `dropped` entry with its reason, so a wrongly dropped finding can
   be caught and filed by hand.
 - Next step: run `/triage` to decide which of the new issues to work on.
