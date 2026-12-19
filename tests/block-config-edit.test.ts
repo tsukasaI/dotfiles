@@ -58,12 +58,27 @@ describe("path form", () => {
   });
 });
 
+const ASCII_LOOKALIKES = [
+  0x00df, 0x017f, 0x037e, 0x1e9e, 0x1fef, 0x212a, 0xfb00, 0xfb01, 0xfb02, 0xfb03, 0xfb04, 0xfb05, 0xfb06,
+];
+
+test("the lookalike list is every character whose Unicode case folding is ASCII", () => {
+  const found: number[] = [];
+  for (let cp = 0x80; cp <= 0x10ffff; cp++) {
+    if (cp >= 0xd800 && cp <= 0xdfff) continue;
+    // Not a lookalike: toUpperCase maps U+0131 to I, but Unicode case folding and APFS keep it apart from i.
+    if (cp === 0x0131) continue;
+    // Not toUpperCase first: it leaves U+1E9E as it is.
+    const folded = String.fromCodePoint(cp).normalize("NFD").toLowerCase().toUpperCase().toLowerCase();
+    if ([...folded].every((c) => c < "\u0080")) found.push(cp);
+  }
+  expect(found).toEqual(ASCII_LOOKALIKES);
+});
+
 describe.each(["C", "en_US.UTF-8"])("characters APFS treats as ASCII, LC_ALL=%s", (locale) => {
   const env = { LC_ALL: locale };
 
-  test.each([
-    0x00df, 0x017f, 0x037e, 0x1e9e, 0x1fef, 0x212a, 0xfb00, 0xfb01, 0xfb02, 0xfb03, 0xfb04, 0xfb05, 0xfb06,
-  ])("code point %d", (cp) => {
+  test.each(ASCII_LOOKALIKES)("code point %d", (cp) => {
     const c = String.fromCodePoint(cp);
     expectBlocked(run("Edit", `/x/proj/a${c}b.ts`, env), "PATH_FORM");
     expectBlocked(run("Write", `/x/a${c}b/a.ts`, env), "PATH_FORM");
