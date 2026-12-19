@@ -35,6 +35,7 @@
   - no-comments: `comment-sicko` エージェントが前提。
   - poteto-mode: Babysit の playbook が使う `watch-pr` は、scripts ディレクトリで `bun install` を実行する。store は読み取り専用なので起動できない（Fable のレビュー、コードから推定）。`poteto-agent` エージェント、cursor-team-kit の `/deslop` と `control-ui`、Cursor のモデル設定も入らない。
 - 入れたうえで、AGENTS.md と衝突を承知しているもの（2026-12-09 の本人の判断）: poteto-mode は外部への操作を確認せずに進め、サブエージェントに質問ツールを禁じる。principle-never-block-on-the-human も同じ方向。どちらも自分で呼んだときだけ効く。
+  - その後（2026-12-19 追記）: 外部への操作とマージについては、本人の判断で AGENTS.md を優先することにした（PR #295）。poteto-mode を呼んでいても、AGENTS.md の確認の規則と review-gate に従う。
 - 実装時に外したもの: make-bot-ui。Cursor 専用の仕組み（`SendToUser`、`api2.cursor.sh` の webhook）を前提にし、`curl … | sudo sh` で Tailscale を入れるよう指示する。
 
 ## 3. 既存スキル・coding-guidelines との重なり
