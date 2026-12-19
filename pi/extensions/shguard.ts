@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { type ExtensionAPI, createBashToolDefinition } from "@earendil-works/pi-coding-agent";
 import { canonicalize } from "../../claude-code/mod/hooks/shell-canon.ts";
+import { piAgentDir } from "../lib/agent-dir.ts";
 import { CLAUDE_SETTINGS } from "./file-guard.ts";
 
 export type Verdict = { allow: true } | { allow: false; reason: string };
@@ -234,6 +235,8 @@ function ownsBash(pi: ExtensionAPI): boolean {
 }
 
 export default function shguard(pi: ExtensionAPI, run: Runner = runShguard, settingsPath = CLAUDE_SETTINGS, probe: Probe = probeSandbox) {
+	// Not the raw value: pi-bash-sandbox and child pi processes read it as is, and a ~ or relative spelling resolves differently there.
+	if (process.env.PI_CODING_AGENT_DIR) process.env.PI_CODING_AGENT_DIR = piAgentDir();
 	let askRules: AskRule[] | Error;
 	try {
 		askRules = loadBashAsk(settingsPath);

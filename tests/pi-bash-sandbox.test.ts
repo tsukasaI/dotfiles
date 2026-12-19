@@ -36,7 +36,6 @@ function render(opts: { settings?: string; tmp?: string; agent?: string; agentRe
 			"--slurpfile", "cs", opts.settings ?? SETTINGS,
 			"--arg", "agent", agent,
 			"--arg", "agentReal", opts.agentReal ?? agent,
-			"--arg", "factoryReal", "/h/.local/bin/pi-factory",
 			"--arg", "cwd", "/h/proj",
 			"--arg", "dropDot", "0",
 			"--arg", "ownTmp", OWN_TMP,
@@ -88,6 +87,12 @@ test("every Edit rule of permissions.deny and permissions.ask is in denyWrite", 
 	expect(expected.length).toBeGreaterThan(5);
 	for (const p of expected) expect(denyWrite, p).toContain(p);
 	expect(denyWrite).toContain("~/dotfiles/.github");
+});
+
+test("the launchers' directories are denied as a whole", () => {
+	const denyWrite = fs().filesystem.denyWrite;
+	expect(denyWrite).toContain("~/.local/bin");
+	expect(denyWrite).toContain("~/dotfiles/pi");
 });
 
 test("no Bash rule leaks into either list", () => {

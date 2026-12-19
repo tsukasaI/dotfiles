@@ -1243,7 +1243,7 @@ positionals = []
 # admin tools talk to system daemons; crontab installs a job that runs later.
 # rex reaches the Rex server, which runs commands outside the sandbox, so only
 # its rows above are allowed; the execution rows are prompted by permissions.ask.
-# pi (prefix: pi-factory) spends the factory API key and turso is user-run only.
+# pi (prefix: pi-container) spends the factory API key and turso is user-run only.
 # mv, ln and rsync stay strict: renaming a protected ancestor (.git, .claude)
 # away and back defeats the path-literal Edit guard.
 # The wrappers (sudo, doas, xargs, timeout, nohup, nice) are not built-in

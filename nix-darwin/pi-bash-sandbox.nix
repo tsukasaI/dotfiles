@@ -30,9 +30,6 @@ writeShellApplication {
     agent=''${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}
     agentReal=$agent
     if [ -e "$agent" ]; then agentReal=$(realpath "$agent"); fi
-    factory=$HOME/.local/bin/pi-factory
-    factoryReal=$factory
-    if [ -e "$factory" ]; then factoryReal=$(realpath "$factory"); fi
 
     home=$(cd "$HOME" && env pwd -P)
     dropDot=0
@@ -72,7 +69,7 @@ writeShellApplication {
     base=$(jq -n --arg tmp "$tmp" --argjson git "$git" --arg uid "$(id -u)" \
       -f ${./prepush-sandbox/srt-settings.jq})
     jq -n --argjson base "$base" --slurpfile cs ${../claude-code/settings.json} \
-      --arg agent "$agent" --arg agentReal "$agentReal" --arg factoryReal "$factoryReal" \
+      --arg agent "$agent" --arg agentReal "$agentReal" \
       --arg cwd "$cwd" --arg dropDot "$dropDot" --arg ownTmp "$CLAUDE_CODE_TMPDIR" \
       -f ${./pi-bash-sandbox/srt-settings.jq} >"$file"
     chmod 444 "$file"

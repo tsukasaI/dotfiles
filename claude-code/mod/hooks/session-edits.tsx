@@ -34,7 +34,6 @@ const SYMLINKED: ReadonlyArray<readonly [link: string, target: string]> = [
   ['.claude/settings.json', 'claude-code/settings.json'],
   ['.claude/CLAUDE.md', 'claude-code/CLAUDE.md'],
   ['.claude/AGENTS.md', 'claude-code/AGENTS.md'],
-  ['.local/bin/pi-factory', 'pi/pi-factory'],
   ['.local/bin/pi-container', 'pi/pi-container'],
   ['.pi/agent/settings.json', 'pi/settings.json'],
   ['.pi/agent/AGENTS.md', 'claude-code/AGENTS.md'],
