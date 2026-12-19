@@ -245,6 +245,17 @@ describe("base paths in a variant spelling", () => {
 			expect(isPiGuardFile(`${h}/agent/settings.json`, "/r/pi", `${home}/agent`)).toBe(true);
 		}
 	});
+	test("sharp s, capital sharp s and ss match each other in every direction", () => {
+		const spellings = [String.fromCodePoint(0xdf), String.fromCodePoint(0x1e9e), "ss"].map((s) => `/Users/x${s}`);
+		for (const base of spellings) {
+			const read = loadReadDeny(CLAUDE_SETTINGS, base);
+			for (const tested of spellings) {
+				expect(matchesAny(`${tested}/.aws/config`, read)).toBe(true);
+				expect(isPiGuardFile(`${tested}/pi/settings.json`, `${base}/pi`, "/x/agent")).toBe(true);
+			}
+			expect(matchesAny("/Users/xs/.aws/config", read)).toBe(false);
+		}
+	});
 });
 
 describe("deleted cwd", () => {
