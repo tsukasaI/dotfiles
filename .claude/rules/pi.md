@@ -14,17 +14,21 @@ Pi coding agent on API-key billing, kept off Claude Code's subscription.
   (checked in 1.9.0; pi re-reads the file when it changes). A failed run
   (10 s timeout, locked Keychain, empty item) is cached, so that session
   has no key until pi restarts, and after such a failure pi falls back to
-  an exported `ANTHROPIC_API_KEY`. Nothing checks `auth.json`, `models.json`,
+  an exported `ANTHROPIC_AUTH_TOKEN`, then `ANTHROPIC_OAUTH_TOKEN`, then
+  `ANTHROPIC_API_KEY`. Nothing checks `auth.json`, `models.json`,
   flags or env at start any more (accepted: `docs/threat-model.md`
   section 5). Never use `/login` for the key: it stores it in plain text
-  and moves billing unnoticed. `shguard.ts` passes `PI_CODING_AGENT_DIR` to
-  bash as an absolute path with `~` expanded as pi does, because
-  `pi-bash-sandbox` uses the value raw; file-guard also matches the agent
-  dir's resolved path. A new Mac needs `auth.json` once; the command
-  refuses to overwrite an existing file:
+  and moves billing unnoticed. `shguard.ts` pins `PI_CODING_AGENT_DIR` in pi's
+  own env as an absolute path with `~` expanded as pi does (once at load,
+  only when the variable is non-empty), so bash, the sandbox wrapper and
+  child pi processes (subagents) all inherit that value; file-guard also
+  matches the agent dir's resolved path. A new Mac needs `auth.json` once;
+  the command refuses to overwrite an existing file and writes nothing if
+  `jq` fails. pi writes `{}` there when it starts without the file: if the
+  file holds only `{}`, delete it and run the command again.
 
   ```bash
-  f=~/.pi/agent/auth.json; if [ -e "$f" ] || [ -L "$f" ]; then echo "$f exists; not overwriting"; else (umask 077 && mkdir -p ~/.pi/agent && jq -cn --arg k '!/usr/bin/security find-generic-password -a '"$USER"' -s claude-factory -w' '{anthropic: {type: "api_key", key: $k}}' > "$f") && ls -l "$f"; fi
+  f=~/.pi/agent/auth.json; if [ -e "$f" ] || [ -L "$f" ]; then echo "$f exists; not overwriting"; else j=$(jq -cn --arg k '!/usr/bin/security find-generic-password -a '"$USER"' -s claude-factory -w' '{anthropic: {type: "api_key", key: $k}}') && (umask 077 && mkdir -p ~/.pi/agent && printf '%s\n' "$j" > "$f") && ls -l "$f"; fi
   ```
 - `pi-container` (→ `~/.local/bin`) is the container-only launcher for
   reading untrusted material. `--build` builds

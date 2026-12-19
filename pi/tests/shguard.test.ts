@@ -147,8 +147,13 @@ describe("permissions.ask rules", () => {
 });
 
 describe("extension", () => {
+	const agentDir = process.env.PI_CODING_AGENT_DIR;
 	beforeEach(() => {
 		spawned.length = 0;
+	});
+	afterEach(() => {
+		if (agentDir === undefined) delete process.env.PI_CODING_AGENT_DIR;
+		else process.env.PI_CODING_AGENT_DIR = agentDir;
 	});
 
 	function load({ stdout = answer("allow"), settingsPath = CLAUDE_SETTINGS, probe = async (): Promise<Error | undefined> => undefined, cwd = "/work/repo" } = {}) {
@@ -203,21 +208,35 @@ describe("extension", () => {
 		}
 	});
 	test.each([
+		["~", homedir()],
 		["~/x", join(homedir(), "x")],
 		["rel/x", resolve(process.cwd(), "rel/x")],
-	])("a bash command gets PI_CODING_AGENT_DIR=%s as an absolute path, sandboxed or not", async (value, expected) => {
-		const before = process.env.PI_CODING_AGENT_DIR;
+		["/abs/x", "/abs/x"],
+	])("loading pins PI_CODING_AGENT_DIR=%s to an absolute path for bash, the probe and child processes", async (value, expected) => {
 		process.env.PI_CODING_AGENT_DIR = value;
-		try {
-			const h = load();
-			await h.bash({ command: "bun test" });
-			await h.bash({ command: "git push origin feat/x" });
-			expect(spawned.map((s) => s.command)).toEqual([BASH_SANDBOX, "git push origin feat/x"]);
-			expect(spawned.map((s) => s.env.PI_CODING_AGENT_DIR)).toEqual([expected, expected]);
-		} finally {
-			if (before === undefined) delete process.env.PI_CODING_AGENT_DIR;
-			else process.env.PI_CODING_AGENT_DIR = before;
-		}
+		const h = load();
+		expect(process.env.PI_CODING_AGENT_DIR).toBe(expected);
+		expect({ ...process.env }.PI_CODING_AGENT_DIR).toBe(expected);
+
+		await h.bash({ command: "bun test" });
+		await h.bash({ command: "git push origin feat/x" });
+		expect(spawned.map((s) => s.command)).toEqual([BASH_SANDBOX, "git push origin feat/x"]);
+		expect(spawned.map((s) => s.env.PI_CODING_AGENT_DIR)).toEqual([expected, expected]);
+
+		const dir = mkdtempSync(join(tmpdir(), "pi-shguard-"));
+		const out = join(dir, "out");
+		const bin = join(dir, "wrapper");
+		writeFileSync(bin, `#!/bin/sh\nprintf %s "$PI_CODING_AGENT_DIR" > ${out}\n`, { mode: 0o755 });
+		expect(await probeSandbox(dir, bin)).toBeUndefined();
+		expect(readFileSync(out, "utf8")).toBe(expected);
+	});
+	test("an empty or unset PI_CODING_AGENT_DIR stays as it is", () => {
+		process.env.PI_CODING_AGENT_DIR = "";
+		load();
+		expect(process.env.PI_CODING_AGENT_DIR).toBe("");
+		delete process.env.PI_CODING_AGENT_DIR;
+		load();
+		expect("PI_CODING_AGENT_DIR" in process.env).toBe(false);
 	});
 	test("the wrapper itself is the command, so a hook pi never calls cannot run the model's command", async () => {
 		bashToolFake.ignoresSpawnHook = true;
@@ -434,43 +453,16 @@ describe("routing", () => {
 	});
 });
 
-test("childEnv drops the key, billing and self-update variables, the rest stays", () => {
-	const env = { PATH: "/bin", ANTHROPIC_API_KEY: "k", ANTHROPIC_BASE_URL: "u", PI_PACKAGE_DIR: "d", PI_SELF_UPDATE_COMMAND: "c", PI_CODING_AGENT_DIR: "/a" };
-	expect(childEnv(env)).toEqual({ PATH: "/bin", PI_CODING_AGENT_DIR: "/a" });
-});
-
-describe("PI_CODING_AGENT_DIR reaches the wrapper as an absolute path", () => {
-	const prev = process.env.PI_CODING_AGENT_DIR;
-	afterEach(() => {
-		if (prev === undefined) delete process.env.PI_CODING_AGENT_DIR;
-		else process.env.PI_CODING_AGENT_DIR = prev;
-	});
-	const spellings: [string, string][] = [
-		["~", homedir()],
-		["~/x", join(homedir(), "x")],
-		["rel/x", resolve(process.cwd(), "rel/x")],
-		["/abs/x", "/abs/x"],
-	];
-
-	test.each(spellings)("childEnv turns %s into its absolute path", (value, expected) => {
-		process.env.PI_CODING_AGENT_DIR = value;
-		expect(childEnv({ ...process.env }).PI_CODING_AGENT_DIR).toBe(expected);
-	});
-	test("empty and unset stay unset", () => {
-		process.env.PI_CODING_AGENT_DIR = "";
-		expect("PI_CODING_AGENT_DIR" in childEnv({ PATH: "/bin" })).toBe(false);
-		delete process.env.PI_CODING_AGENT_DIR;
-		expect("PI_CODING_AGENT_DIR" in childEnv({ PATH: "/bin" })).toBe(false);
-	});
-	test.each(spellings)("the probe gets %s as its absolute path", async (value, expected) => {
-		process.env.PI_CODING_AGENT_DIR = value;
-		const dir = mkdtempSync(join(tmpdir(), "pi-shguard-"));
-		const out = join(dir, "out");
-		const bin = join(dir, "wrapper");
-		writeFileSync(bin, `#!/bin/sh\nprintf %s "$PI_CODING_AGENT_DIR" > ${out}\n`, { mode: 0o755 });
-		expect(await probeSandbox(dir, bin)).toBeUndefined();
-		expect(readFileSync(out, "utf8")).toBe(expected);
-	});
+test("childEnv drops the key, billing and self-update variables, the rest stays, whatever the process exports", () => {
+	const before = process.env.PI_CODING_AGENT_DIR;
+	process.env.PI_CODING_AGENT_DIR = "~/elsewhere";
+	try {
+		const env = { PATH: "/bin", ANTHROPIC_API_KEY: "k", ANTHROPIC_BASE_URL: "u", PI_PACKAGE_DIR: "d", PI_SELF_UPDATE_COMMAND: "c", PI_CODING_AGENT_DIR: "/a" };
+		expect(childEnv(env)).toEqual({ PATH: "/bin", PI_CODING_AGENT_DIR: "/a" });
+	} finally {
+		if (before === undefined) delete process.env.PI_CODING_AGENT_DIR;
+		else process.env.PI_CODING_AGENT_DIR = before;
+	}
 });
 
 describe("probeSandbox", () => {

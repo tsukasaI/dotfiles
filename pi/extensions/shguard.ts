@@ -154,12 +154,9 @@ export function runsUnsandboxed(command: string, excluded: Exclusion[]): boolean
 export const BASH_SANDBOX = "/run/current-system/sw/bin/pi-bash-sandbox";
 
 export function childEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
-	const out = Object.fromEntries(
+	return Object.fromEntries(
 		Object.entries(env).filter(([k]) => !k.startsWith("ANTHROPIC_") && k !== "PI_PACKAGE_DIR" && k !== "PI_SELF_UPDATE_COMMAND"),
 	);
-	// Not the raw value: pi-bash-sandbox uses it as is, so a ~ or relative spelling would leave the real agent dir unprotected.
-	if (process.env.PI_CODING_AGENT_DIR) out.PI_CODING_AGENT_DIR = piAgentDir();
-	return out;
 }
 
 const git = async (cwd: string, args: string[]) =>
@@ -238,6 +235,8 @@ function ownsBash(pi: ExtensionAPI): boolean {
 }
 
 export default function shguard(pi: ExtensionAPI, run: Runner = runShguard, settingsPath = CLAUDE_SETTINGS, probe: Probe = probeSandbox) {
+	// Not the raw value: pi-bash-sandbox and child pi processes read it as is, and a ~ or relative spelling resolves differently there.
+	if (process.env.PI_CODING_AGENT_DIR) process.env.PI_CODING_AGENT_DIR = piAgentDir();
 	let askRules: AskRule[] | Error;
 	try {
 		askRules = loadBashAsk(settingsPath);
