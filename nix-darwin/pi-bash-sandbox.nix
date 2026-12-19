@@ -51,9 +51,9 @@ writeShellApplication {
     # session when its startup probe fails or takes 15 s. Not on the caller's
     # stderr: pi waits until every holder of that pipe exits.
     (
-      /usr/bin/find "$state" -maxdepth 1 -type f -name 'srt.*' -mmin +1440 \
+      /usr/bin/find "$state" -maxdepth 1 -type f -name 'srt.*' -mmin +10080 \
         -exec rm -f -- {} + || true
-      /usr/bin/find "$tmp" -maxdepth 1 -type d -name 'pi-bash-sandbox.*' -mmin +1440 \
+      /usr/bin/find "$tmp" -maxdepth 1 -type d -name 'pi-bash-sandbox.*' -mmin +10080 \
         -exec rm -rf -- {} + || true
     ) </dev/null >/dev/null 2>&1 &
     file=$(mktemp "$state/srt.XXXXXX")
@@ -68,7 +68,8 @@ writeShellApplication {
 
     base=$(jq -n --arg tmp "$tmp" --argjson git "$git" --arg uid "$(id -u)" \
       -f ${./prepush-sandbox/srt-settings.jq})
-    jq -n --argjson base "$base" --slurpfile cs ${../claude-code/settings.json} \
+    jq -n --argjson base "$base" --argjson git "$git" \
+      --slurpfile cs ${../claude-code/settings.json} \
       --arg agent "$agent" --arg agentReal "$agentReal" \
       --arg cwd "$cwd" --arg dropDot "$dropDot" --arg ownTmp "$CLAUDE_CODE_TMPDIR" \
       -f ${./pi-bash-sandbox/srt-settings.jq} >"$file"

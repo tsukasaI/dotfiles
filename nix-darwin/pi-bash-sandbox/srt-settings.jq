@@ -30,7 +30,7 @@ rules("deny"; "Read") as $readRules
     allowWrite: (
       $base.filesystem.allowWrite + $sandbox.filesystem.allowWrite
       | map(select(. != "~/.cache" and ($dropDot != "1" or . != ".") and (startswith("/private/tmp/claude-") | not)))
-      | . + [$ownTmp]
+      | . + [$ownTmp] + (if $git.trusted then [$git.common] else [] end)
       | clean
     ),
     denyWrite: ($base.filesystem.denyWrite + $sandbox.filesystem.denyWrite

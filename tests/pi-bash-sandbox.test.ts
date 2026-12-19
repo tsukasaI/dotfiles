@@ -25,14 +25,16 @@ function jq(args: string[], file: string): Rendered {
 	return { exitCode: r.exitCode ?? -1, stdout: r.stdout.toString(), stderr: r.stderr.toString() };
 }
 
-function render(opts: { settings?: string; tmp?: string; agent?: string; agentReal?: string } = {}): Rendered {
+function render(opts: { settings?: string; tmp?: string; agent?: string; agentReal?: string; git?: string } = {}): Rendered {
 	const tmp = opts.tmp ?? "/tmp";
-	const base = jq(["--arg", "tmp", tmp, "--argjson", "git", NO_GIT, "--arg", "uid", "501"], PREPUSH);
+	const git = opts.git ?? NO_GIT;
+	const base = jq(["--arg", "tmp", tmp, "--argjson", "git", git, "--arg", "uid", "501"], PREPUSH);
 	if (base.exitCode !== 0) throw new Error(base.stderr);
 	const agent = opts.agent ?? "/h/.pi/agent";
 	return jq(
 		[
 			"--argjson", "base", base.stdout,
+			"--argjson", "git", git,
 			"--slurpfile", "cs", opts.settings ?? SETTINGS,
 			"--arg", "agent", agent,
 			"--arg", "agentReal", opts.agentReal ?? agent,
@@ -117,6 +119,18 @@ test("allowWrite keeps no Claude Code directory except the wrapper's own", () =>
 		expect(allowWrite.filter((p) => p.startsWith("/private/tmp/claude-") && p !== OWN_TMP)).toEqual([]);
 		expect(allowWrite).toContain(OWN_TMP);
 	}
+});
+
+test("a git common dir in Claude Code's directory is writable only when trusted", () => {
+	const common = "/private/tmp/claude-501/x/repo/.git";
+	const claudeDirs = (trusted: boolean) => {
+		const git = JSON.stringify({ ...JSON.parse(NO_GIT), common, gitDir: common, trusted });
+		const { allowWrite, denyWrite } = fs({ git, tmp: "/private/tmp/claude-501/x" }).filesystem;
+		for (const n of ["config", "hooks", "commondir"]) expect(denyWrite).toContain(`${common}/${n}`);
+		return allowWrite.filter((p) => p.startsWith("/private/tmp/claude-")).sort();
+	};
+	expect(claudeDirs(true)).toEqual([OWN_TMP, common].sort());
+	expect(claudeDirs(false)).toEqual([OWN_TMP]);
 });
 
 test("both sandboxes deny a path in the writable temp dir, which keeps the temp dir itself in place, and pi's caches", () => {
