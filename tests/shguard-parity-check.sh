@@ -344,7 +344,18 @@ case_ "gh pr create -F .env"             'gh pr create -t x -F .env.local'     d
 case_ "gh body-file /.vol alias"         'gh issue create -t t -F /.vol/1/2'   deny "dotfiles-gh-upload-path"
 case_ "gh body-file case-folded"         'gh issue create -t t -F /PRIVATE/VAR/root/x' deny "dotfiles-gh-upload-path"
 case_ "gh body-file /tmp scratch"        'gh issue create -t t -F /tmp/claude-501/b.md' allow
-case_ "gh body-file in repo"             'gh issue create -t t -F docs/body.md' allow
+case_ "gh body-file in repo"             'gh issue create -t t -F docs/body.md' deny "dotfiles-gh-body-file-scratchpad"
+case_ "gh body-file bare relative"       'gh pr create -t x -F notes.md'       deny "dotfiles-gh-body-file-scratchpad"
+case_ "gh body-file ./ relative"         'gh pr create -t x --body-file ./b.md' deny "dotfiles-gh-body-file-scratchpad"
+case_ "gh body-file =relative"           'gh pr create -t x --body-file=docs/b.md' deny "dotfiles-gh-body-file-scratchpad"
+case_ "gh body-file glued -F relative"   'gh issue create -t t -Fb.md'            deny "dotfiles-gh-body-file-scratchpad"
+case_ "gh pr comment relative body-file" 'gh pr comment 3 --body-file sub/notes.md' deny "dotfiles-gh-body-file-scratchpad"
+case_ "gh issue comment scratchpad -F"   'gh issue comment 5 -F /private/tmp/claude-501/b.md' allow
+case_ "gh pr comment scratchpad body"    'gh pr comment 3 --body-file /private/tmp/claude-501/b.md' allow
+case_ "gh pr review scratchpad -F"       'gh pr review 3 -c -F /private/tmp/claude-501/b.md' allow
+case_ "gh pr comment URL with -F"        'gh pr comment https://x.example/y -F /private/tmp/claude-501/b.md' allow "the operand is inert, so no rule sees it (documented cost)"
+case_ "gh pr comment -b number"          'gh pr comment 3 -b hi'               allow
+case_ "gh pr comment -b URL operand"     'gh pr comment https://x.example/y -b hi' allow "the operand is inert, so gh-url-operand no longer sees it (documented cost)"
 case_ "gh pr comment --delete-last"      'gh pr comment 12 --delete-last'      deny "the row lists no --delete-last"
 case_ "gh pr checkout --force"           'gh pr checkout 12 --force'           deny "not in the row"
 case_ "gh pr merge squash"               'gh pr merge 12 --squash --delete-branch' allow "owner decision; review-gate decides when"
