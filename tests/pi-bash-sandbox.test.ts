@@ -121,16 +121,20 @@ test("allowWrite keeps no Claude Code directory except the wrapper's own", () =>
 	}
 });
 
-test("a git common dir in Claude Code's directory is writable only when trusted", () => {
-	const common = "/private/tmp/claude-501/x/repo/.git";
-	const claudeDirs = (trusted: boolean) => {
+test("a git common dir in Claude Code's directory is writable only when trusted and inside a .git", () => {
+	const claudeDirs = (common: string, trusted: boolean) => {
 		const git = JSON.stringify({ ...JSON.parse(NO_GIT), common, gitDir: common, trusted });
 		const { allowWrite, denyWrite } = fs({ git, tmp: "/private/tmp/claude-501/x" }).filesystem;
 		for (const n of ["config", "hooks", "commondir"]) expect(denyWrite).toContain(`${common}/${n}`);
 		return allowWrite.filter((p) => p.startsWith("/private/tmp/claude-")).sort();
 	};
-	expect(claudeDirs(true)).toEqual([OWN_TMP, common].sort());
-	expect(claudeDirs(false)).toEqual([OWN_TMP]);
+	for (const common of ["/private/tmp/claude-501/x/repo/.git", "/private/tmp/claude-501/x/repo/.git/modules/sub"]) {
+		expect(claudeDirs(common, true)).toEqual([OWN_TMP, common].sort());
+		expect(claudeDirs(common, false)).toEqual([OWN_TMP]);
+	}
+	for (const common of ["/private/tmp/claude-501", "/private/tmp/claude-501/x/session", "/private/tmp/claude-501/x/bare.git", "/private/tmp/claude-501/x/.github"]) {
+		expect(claudeDirs(common, true)).toEqual([OWN_TMP]);
+	}
 });
 
 test("both sandboxes deny a path in the writable temp dir, which keeps the temp dir itself in place, and pi's caches", () => {

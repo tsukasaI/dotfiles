@@ -132,8 +132,9 @@ Pi coding agent on API-key billing, kept off Claude Code's subscription.
   is the exception, denied under all of `~` except the paths in
   `sandbox.filesystem.allowRead`. A missing list, no `Read` rule,
   or a rule not starting with `~/` or `**/` stops the wrapper. Claude Code's
-  own temp directory is not writable, except the cwd and a trusted git common
-  dir (below) in it, and its sockets are not reachable; an
+  own temp directory is not writable, except the cwd, the command's own
+  `TMPDIR` and a trusted git common dir (below) that is or lies inside a
+  `.git`, and its sockets are not reachable; an
   unset `TMPDIR` falls back to the per-user temp dir, but an explicit
   `TMPDIR=/tmp` still makes `/private/tmp` writable. A `TMPDIR` that passes
   through a symlink other than `/tmp` or `/var` stops the wrapper; the check is
@@ -180,7 +181,7 @@ Pi coding agent on API-key billing, kept off Claude Code's subscription.
   `.git/worktrees/` of any repository the sandbox can write (one under the cwd,
   or the trusted common dir), and a later session started
   where its forged record points gets write access to that repository's git
-  dir. `git-checkpoint.ts` drops
+  dir. Those globs cover only `~`. `git-checkpoint.ts` drops
   nested repos from its index before `git add`, and `shguard.ts` refuses an
   unsandboxed `git` or `gh` while the index lists a nested repo with a `.git`
   (initialized submodules included: ask the user to run it).
