@@ -62,8 +62,11 @@ trusted=false
 denyCommons=()
 
 addDeny() {
-  local c=$1 e
-  [ -n "$c" ] || return 0
+  local c e
+  [ -n "$1" ] || return 0
+  # On-disk name first: only one spelling per directory is kept below, and a
+  # deny spelled through a symlink matches nothing.
+  c=$(cd -- "$1" && env pwd -P)
   if [ -n "$common" ] && [ "$c" -ef "$common" ]; then return 0; fi
   for e in "${denyCommons[@]}"; do
     if [ "$c" -ef "$e" ]; then return 0; fi
