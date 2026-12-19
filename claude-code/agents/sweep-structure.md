@@ -42,6 +42,6 @@ rules.
   fixes against invented ones.
 
 ## Every finding
-Report each finding in `FINDING_SCHEMA` (`skills/maintain-sweep/SKILL.md`).
+Report each finding in `FINDING_SCHEMA` (`~/.claude/skills/maintain-sweep/SKILL.md`).
 If you find many, report the strongest first and note that more exist
 rather than writing up every one in equal depth.

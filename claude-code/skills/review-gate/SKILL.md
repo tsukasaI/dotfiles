@@ -63,9 +63,10 @@ description: The code-reviewer gate between `gh pr create` and `gh pr merge` in 
   - `needs-decision`, and anything the implementer found on its own: file
     a GitHub issue labeled `needs-decision` (`gh label create
     needs-decision` if the label is missing) whose body starts with the
-    decision note below, after checking `gh issue list --label
-    needs-decision --search "<title>"` for a duplicate. Open issues never
-    block the merge.
+    decision note below, after scanning the titles from `gh issue list
+    --state all --label needs-decision --limit 200 --json number,title`
+    for a duplicate (`--search` needs every word to match, so it misses
+    reworded titles). Open issues never block the merge.
 - Decision note (`/triage` parses this shape; keep the marker and field
   names verbatim; `Severity` was added later, so older notes lack it):
   ```
