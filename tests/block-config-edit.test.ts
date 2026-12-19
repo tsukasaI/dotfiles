@@ -8,13 +8,13 @@ const HOOK = join(import.meta.dir, "..", "claude-code/hooks/block-config-edit.sh
 
 type Outcome = { code: number | null; stderr: string };
 
-function runRaw(stdin: string): Outcome {
-  const r = spawnSync("bash", [HOOK], { input: stdin, encoding: "utf8" });
+function runRaw(stdin: string, env: Record<string, string> = {}): Outcome {
+  const r = spawnSync("bash", [HOOK], { input: stdin, encoding: "utf8", env: { ...process.env, ...env } });
   return { code: r.status, stderr: r.stderr };
 }
 
-function run(tool: "Edit" | "Write", filePath: unknown): Outcome {
-  return runRaw(JSON.stringify({ tool_name: tool, tool_input: { file_path: filePath } }));
+function run(tool: "Edit" | "Write", filePath: unknown, env: Record<string, string> = {}): Outcome {
+  return runRaw(JSON.stringify({ tool_name: tool, tool_input: { file_path: filePath } }), env);
 }
 
 function expectBlocked(out: Outcome, tag: string): void {
@@ -56,6 +56,25 @@ describe("path form", () => {
   ])("%s", (_name, path) => {
     expectBlocked(run("Edit", path), "PATH_FORM");
   });
+});
+
+describe.each(["C", "en_US.UTF-8"])("characters APFS treats as ASCII, LC_ALL=%s", (locale) => {
+  const env = { LC_ALL: locale };
+
+  test.each([
+    0x00df, 0x017f, 0x037e, 0x1e9e, 0x1fef, 0x212a, 0xfb00, 0xfb01, 0xfb02, 0xfb03, 0xfb04, 0xfb05, 0xfb06,
+  ])("code point %d", (cp) => {
+    const c = String.fromCodePoint(cp);
+    expectBlocked(run("Edit", `/x/proj/a${c}b.ts`, env), "PATH_FORM");
+    expectBlocked(run("Write", `/x/a${c}b/a.ts`, env), "PATH_FORM");
+  });
+
+  test.each(["/x/proj/disk/tasks.ts", "/x/proj/DISK/TASKS.ts", "/x/proj/メモ.md", "/x/proj/café.md", "/x/proj/cafe\u0301.md"])(
+    "%s stays editable",
+    (path) => {
+      expect(run("Edit", path, env).code).toBe(0);
+    },
+  );
 });
 
 describe("matching is case-insensitive", () => {
@@ -127,6 +146,8 @@ describe("lockfiles", () => {
     "bun.lockb",
     "Cargo.lock",
     "go.sum",
+    "go.work.sum",
+    "lazy-lock.json",
     "flake.lock",
     "uv.lock",
     "unlisted-tool.lock",
@@ -159,6 +180,8 @@ describe("symlinks", () => {
     symlinkSync(join(root, "real/claude-code/lib"), join(root, "link"));
     symlinkSync(join(root, "real/src"), join(root, "safe-link"));
     symlinkSync(join(root, "nowhere"), join(root, "dangling"));
+    mkdirSync(join(root, "real/\u017frc2"));
+    symlinkSync(join(root, "real/\u017frc2"), join(root, "lookalike-link"));
   });
 
   afterAll(() => {
@@ -171,6 +194,10 @@ describe("symlinks", () => {
 
   test("a new file under a symlink to an unprotected dir is allowed", () => {
     expect(run("Write", join(root, "safe-link/a.ts")).code).toBe(0);
+  });
+
+  test("a symlink target spelled with a character APFS treats as ASCII is blocked", () => {
+    expectBlocked(run("Write", join(root, "lookalike-link/a.ts")), "PATH_FORM");
   });
 
   test("a dangling symlink is blocked", () => {
