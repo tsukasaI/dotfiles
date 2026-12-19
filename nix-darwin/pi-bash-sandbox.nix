@@ -23,7 +23,8 @@ writeShellApplication {
     unset PI_BASH_CMD
 
     tmp=$(${sandboxTmpdir}/bin/sandbox-tmpdir)
-    cwd=$(pwd -P)
+    # Not the builtin: it keeps the caller's spelling on a case-insensitive volume.
+    cwd=$(env pwd -P)
     git=$(${gitSandboxPaths}/bin/git-sandbox-paths)
 
     agent=''${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}
@@ -33,7 +34,7 @@ writeShellApplication {
     factoryReal=$factory
     if [ -e "$factory" ]; then factoryReal=$(realpath "$factory"); fi
 
-    home=$(realpath "$HOME")
+    home=$(cd "$HOME" && env pwd -P)
     dropDot=0
     case "$cwd" in
       / | "$home") dropDot=1 ;;

@@ -20,7 +20,7 @@ resolve() {
   local out
   if ! out=$(GIT_DIR=$1 git rev-parse --path-format=absolute --git-common-dir --git-dir 2>/dev/null) ||
     [ "$(printf '%s\n' "$out" | wc -l)" -ne 2 ]; then
-    echo "git-sandbox-paths: $1 cannot be resolved to a git directory" >&2
+    echo "git-sandbox-paths: ${2:-$1} cannot be resolved to a git directory" >&2
     exit 1
   fi
   resolvedCommon=${out%%$'\n'*}
@@ -62,13 +62,33 @@ trusted=false
 denyCommons=()
 
 addDeny() {
-  local c=$1 e
-  [ -n "$c" ] || return 0
+  local c e
+  [ -n "$1" ] || return 0
+  # On-disk name first: only one spelling per directory is kept below, and a
+  # deny spelled through a symlink matches nothing.
+  c=$(cd -- "$1" && env pwd -P)
   if [ -n "$common" ] && [ "$c" -ef "$common" ]; then return 0; fi
   for e in "${denyCommons[@]}"; do
     if [ "$c" -ef "$e" ]; then return 0; fi
   done
   denyCommons+=("$c")
+}
+
+denyGitDirs=()
+addDenyGitDir() {
+  if [ "$1" -ef "$2" ] || [ "$1" -ef "$gitDir" ]; then return 0; fi
+  denyGitDirs+=("$1")
+}
+
+gitFiles=("$dotGit")
+# Only the dangerous files inside a directory are denied, so a repository
+# that replaced the worktree or submodule there can still commit.
+addDotGit() {
+  if [ -d "$1" ] && [ ! -L "$1" ]; then
+    addDeny "$1"
+  else
+    gitFiles+=("$1")
+  fi
 }
 
 for top in "${gits[@]}"; do
@@ -84,6 +104,7 @@ for top in "${gits[@]}"; do
   fi
 
   if [ "$top" != "${gits[0]}" ]; then
+    addDenyGitDir "$g" "$c"
     addDeny "$c"
     continue
   fi
@@ -125,9 +146,10 @@ done
 
 if [ -n "$callerGitDir" ]; then
   case "$callerGitDir" in
-    /*) resolve "$callerGitDir" ;;
-    *) resolve "$cwd/$callerGitDir" ;;
+    /*) resolve "$callerGitDir" "GIT_DIR=$callerGitDir" ;;
+    *) resolve "$cwd/$callerGitDir" "GIT_DIR=$callerGitDir (relative, resolved from $cwd)" ;;
   esac
+  addDenyGitDir "$resolvedGitDir" "$resolvedCommon"
   addDeny "$resolvedCommon"
 fi
 
@@ -135,15 +157,17 @@ fi
 # but only the fixed part of a glob, so a worktree's git dir could be swapped.
 worktreeDirs=()
 moduleDirs=()
-gitFiles=("$dotGit")
-scanCommon() {
-  local c=$1 d f tree
-  shopt -s globstar nullglob dotglob
-  for d in "$c"/worktrees/*/; do
+scanWorktrees() {
+  local d
+  for d in "$1"/worktrees/*/; do
     d=${d%/}
     worktreeDirs+=("$d")
-    if [ -f "$d/gitdir" ]; then gitFiles+=("$(absolute "$d" "$(<"$d/gitdir")")"); fi
+    if [ -f "$d/gitdir" ]; then addDotGit "$(absolute "$d" "$(<"$d/gitdir")")"; fi
   done
+}
+scanCommon() {
+  local c=$1 d f tree
+  scanWorktrees "$c"
   # Found by config, not by objects or HEAD: config is denied, so sandboxed
   # code cannot move it to hide a submodule from the next run. Branches named
   # */config match too; skipping refs/ would miss a submodule named so.
@@ -152,16 +176,21 @@ scanCommon() {
     d=${f%/config}
     moduleDirs+=("$d")
     tree=$(coreWorktree "$d")
-    if [ -n "$tree" ]; then gitFiles+=("$(absolute "$d" "$tree")/.git"); fi
+    if [ -n "$tree" ]; then addDotGit "$(absolute "$d" "$tree")/.git"; fi
+    scanWorktrees "$d"
   done
-  shopt -u globstar nullglob dotglob
 }
+shopt -s globstar nullglob dotglob
 if [ -n "$common" ]; then scanCommon "$common"; fi
-for c in "${denyCommons[@]}"; do scanCommon "$c"; done
+# Re-reads the length: scanning can append (a repository found where a
+# worktree or submodule was). addDeny's -ef check keeps it finite.
+for ((i = 0; i < ${#denyCommons[@]}; i++)); do scanCommon "${denyCommons[i]}"; done
+shopt -u globstar nullglob dotglob
 
 jq -n --arg common "$common" --arg gitDir "$gitDir" --argjson trusted "$trusted" \
   --argjson denyCommons "$(jq -n '$ARGS.positional' --args -- "${denyCommons[@]}")" \
+  --argjson denyGitDirs "$(jq -n '$ARGS.positional' --args -- "${denyGitDirs[@]}")" \
   --argjson dotGits "$(jq -n '$ARGS.positional | map(select(. != ""))' --args -- "${gitFiles[@]}")" \
   --argjson worktrees "$(jq -n '$ARGS.positional | map(select(. != ""))' --args -- "${worktreeDirs[@]}")" \
   --argjson modules "$(jq -n '$ARGS.positional | map(select(. != ""))' --args -- "${moduleDirs[@]}")" \
-  '{common: $common, gitDir: $gitDir, trusted: $trusted, denyCommons: $denyCommons, dotGits: $dotGits, worktrees: $worktrees, modules: $modules}'
+  '{common: $common, gitDir: $gitDir, trusted: $trusted, denyCommons: $denyCommons, denyGitDirs: $denyGitDirs, dotGits: $dotGits, worktrees: $worktrees, modules: $modules}'

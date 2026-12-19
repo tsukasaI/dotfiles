@@ -10,7 +10,7 @@ const SETTINGS = resolve(import.meta.dir, "../claude-code/settings.json");
 const ROOT = realpathSync(mkdtempSync(join(tmpdir(), "pi-bash-sandbox-")));
 const env = { PATH: process.env.PATH ?? "", HOME: ROOT };
 
-const NO_GIT = JSON.stringify({ common: "", gitDir: "", trusted: false, denyCommons: [], dotGits: [], worktrees: [], modules: [] });
+const NO_GIT = JSON.stringify({ common: "", gitDir: "", trusted: false, denyCommons: [], denyGitDirs: [], dotGits: [], worktrees: [], modules: [] });
 const OWN_TMP = "/private/tmp/claude-501/x/pi-bash-sandbox.AbCdEf";
 
 type Settings = {

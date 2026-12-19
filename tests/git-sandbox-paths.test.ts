@@ -29,6 +29,7 @@ type Paths = {
 	gitDir: string;
 	trusted: boolean;
 	denyCommons: string[];
+	denyGitDirs: string[];
 	dotGits: string[];
 	worktrees: string[];
 	modules: string[];
@@ -372,6 +373,140 @@ caseTest("a worktree is trusted when the cwd differs from its record only in cas
 	expect(stderr).not.toContain(WARNING);
 });
 
+const POINTERS = ["commondir", "gitdir", "config.worktree"];
+
+function replacedWorktree(name: string): { outer: string; foo: string } {
+	const outer = repo(name);
+	const foo = join(outer, "foo");
+	git(outer, "worktree", "add", "-q", "-b", "gone", foo);
+	rmSync(foo, { recursive: true });
+	mkdirSync(foo);
+	git(foo, "init", "-q");
+	git(foo, "commit", "-q", "--allow-empty", "-m", "init");
+	return { outer, foo };
+}
+
+test("a linked worktree of a submodule is denied from the superproject", () => {
+	const lib = repo("subwt-lib");
+	const r = repo("subwt-super");
+	git(r, "submodule", "add", "-q", lib, "sub");
+	git(r, "commit", "-q", "-m", "add sub");
+	const wt = join(dir("subwt-parent"), "swt");
+	git(join(r, "sub"), "worktree", "add", "-q", "-b", "feat", wt);
+	const admin = join(r, ".git", "modules", "sub", "worktrees", "swt");
+	const { paths } = run(r);
+	expect(norm(paths.worktrees)).toContain(real(admin));
+	expect(norm(paths.dotGits)).toContain(real(join(wt, ".git")));
+	const denied = render(paths).denyWrite;
+	for (const n of POINTERS) expect(denied).toContain(`${paths.worktrees.find((w) => real(w) === real(admin))}/${n}`);
+});
+
+test("a directory .git where a worktree was is the trusted common, and denied from the repository above", () => {
+	const { outer, foo } = replacedWorktree("replaced");
+	const live = join(dir("replaced-live-parent"), "live");
+	git(outer, "worktree", "add", "-q", "-b", "live", live);
+
+	const inner = run(foo);
+	expect(inner.paths.trusted).toBe(true);
+	expect(norm(inner.paths.dotGits)).not.toContain(real(join(foo, ".git")));
+	expect(norm(inner.paths.denyCommons)).not.toContain(real(join(foo, ".git")));
+	const innerDenied = render(inner.paths).denyWrite;
+	expect(innerDenied).not.toContain(join(foo, ".git"));
+	expect(innerDenied).toContain(join(foo, ".git", "config"));
+
+	const { paths } = run(outer);
+	expect(norm(paths.denyCommons)).toContain(real(join(foo, ".git")));
+	expect(norm(paths.dotGits)).not.toContain(real(join(foo, ".git")));
+	expect(norm(paths.dotGits)).toContain(real(join(live, ".git")));
+	const denied = render(paths).denyWrite;
+	expect(denied).toContain(join(foo, ".git", "config"));
+	expect(denied).toContain(join(foo, ".git", "hooks"));
+});
+
+test("a record that reaches a replaced worktree through a symlink does not hide its real path", () => {
+	const { outer, foo } = replacedWorktree("replaced-alias");
+	const link = join(dir("replaced-alias-link"), "link");
+	symlinkSync(foo, link);
+	const planted = join(outer, ".git", "worktrees", "aaa");
+	mkdirSync(planted);
+	writeFileSync(join(planted, "gitdir"), `${join(link, ".git")}\n`);
+	const { paths } = run(outer);
+	expect(paths.denyCommons).toEqual([join(foo, ".git")]);
+	expect(render(paths).denyWrite).toContain(join(foo, ".git", "config"));
+});
+
+test("a symlinked GIT_DIR is denied by its real path", () => {
+	const other = repo("hand-alias-other");
+	const hand = dir("hand-alias");
+	const gd = join(hand, "gd");
+	mkdirSync(gd);
+	writeFileSync(join(gd, "HEAD"), "ref: refs/heads/main\n");
+	writeFileSync(join(gd, "commondir"), `${join(other, ".git")}\n`);
+	const link = join(dir("hand-alias-link"), "link");
+	symlinkSync(hand, link);
+	expect(run(hand, { GIT_DIR: join(link, "gd") }).paths.denyGitDirs).toEqual([gd]);
+});
+
+test("the worktrees of a repository that replaced a worktree are listed from the outer repository", () => {
+	const { outer, foo } = replacedWorktree("replaced-transitive");
+	const w = join(dir("replaced-transitive-parent"), "w");
+	git(foo, "worktree", "add", "-q", "-b", "feat", w);
+	const { paths } = run(outer);
+	expect(norm(paths.worktrees)).toContain(real(join(foo, ".git", "worktrees", "w")));
+});
+
+test("a plain clone where a submodule was is trusted, with no deny on its .git itself", () => {
+	const lib = repo("replaced-sub-lib");
+	const sup = repo("replaced-sub-super");
+	git(sup, "submodule", "add", "-q", lib, "sub");
+	git(sup, "commit", "-q", "-m", "add sub");
+	const sub = join(sup, "sub");
+	rmSync(sub, { recursive: true });
+	mkdirSync(sub);
+	git(sub, "init", "-q");
+	git(sub, "commit", "-q", "--allow-empty", "-m", "init");
+	const { paths } = run(sub);
+	expect(paths.trusted).toBe(true);
+	expect(norm(paths.dotGits)).not.toContain(real(join(sub, ".git")));
+	expect(norm(paths.denyCommons)).not.toContain(real(join(sub, ".git")));
+});
+
+test("a relative or unresolvable GIT_DIR names itself and the cwd in the error", () => {
+	const r = repo("env-rel-stop");
+	const sub = join(r, "a");
+	mkdirSync(sub);
+	const relative = runFail(sub, { GIT_DIR: ".git" });
+	expect(relative.exitCode).not.toBe(0);
+	expect(relative.stderr).toContain("GIT_DIR=.git");
+	expect(relative.stderr).toContain(real(sub));
+	const missing = join(r, "missing-gitdir");
+	expectStops(r, `GIT_DIR=${missing}`, { GIT_DIR: missing });
+});
+
+test("a git dir reached through GIT_DIR or an outer .git file is denied with its pointers", () => {
+	const other = repo("hand-other");
+	const hand = dir("hand");
+	const gd = join(hand, "gd");
+	mkdirSync(gd);
+	writeFileSync(join(gd, "HEAD"), "ref: refs/heads/main\n");
+	writeFileSync(join(gd, "commondir"), `${join(other, ".git")}\n`);
+	const { paths } = run(hand, { GIT_DIR: gd });
+	expect(norm(paths.denyGitDirs)).toContain(real(gd));
+	expect(norm(paths.denyCommons)).toContain(real(join(other, ".git")));
+	const denied = render(paths).denyWrite;
+	for (const n of POINTERS) expect(denied).toContain(`${paths.denyGitDirs.find((d) => real(d) === real(gd))}/${n}`);
+
+	const parent = dir("hand-parent");
+	writeFileSync(join(parent, ".git"), `gitdir: ${gd}\n`);
+	const inner = join(parent, "inner");
+	mkdirSync(inner);
+	git(inner, "init", "-q");
+	expect(norm(run(inner).paths.denyGitDirs)).toContain(real(gd));
+
+	const plain = repo("hand-plain");
+	expect(run(plain, { GIT_DIR: join(plain, ".git") }).paths.denyGitDirs).toEqual([]);
+});
+
 function render(paths: Paths): { allowWrite: string[]; denyWrite: string[]; denyRead: string[] } {
 	const r = Bun.spawnSync(
 		["jq", "-n", "--arg", "tmp", "/tmp", "--argjson", "git", JSON.stringify(paths), "--arg", "uid", "501", "-f", TEMPLATE],
@@ -420,9 +555,23 @@ test("the template grants the common dir only when trusted, and denies its hooks
 });
 
 bunTest("the template denies worktree records under any repository below home", () => {
-	const none: Paths = { common: "", gitDir: "", trusted: false, denyCommons: [], dotGits: [], worktrees: [], modules: [] };
+	const none: Paths = { common: "", gitDir: "", trusted: false, denyCommons: [], denyGitDirs: [], dotGits: [], worktrees: [], modules: [] };
 	const denied = render(none).denyWrite;
 	for (const n of ["gitdir", "commondir", "config.worktree"]) expect(denied).toContain(`~/**/.git/worktrees/*/${n}`);
+});
+
+bunTest("the template denies submodule git dirs under any repository below home", () => {
+	const none: Paths = { common: "", gitDir: "", trusted: false, denyCommons: [], denyGitDirs: [], dotGits: [], worktrees: [], modules: [] };
+	const denied = render(none).denyWrite;
+	for (const n of ["config", "hooks", "commondir", "gitdir", "config.worktree"]) {
+		expect(denied).toContain(`~/**/.git/modules/**/${n}`);
+		expect(denied).toContain(`~/**/.git/worktrees/*/modules/**/${n}`);
+	}
+	for (const n of ["branches", "remotes"]) {
+		expect(denied).toContain(`~/**/.git/${n}`);
+		expect(denied).not.toContain(`~/**/.git/modules/**/${n}`);
+		expect(denied).not.toContain(`~/**/.git/worktrees/*/modules/**/${n}`);
+	}
 });
 
 bunTest("the template denies every pointer file under each path it is given", () => {
@@ -431,6 +580,7 @@ bunTest("the template denies every pointer file under each path it is given", ()
 		gitDir: "/g/.git",
 		trusted: true,
 		denyCommons: ["/o/.git"],
+		denyGitDirs: ["/gd/x"],
 		dotGits: ["/d/sub/.git"],
 		worktrees: ["/c/.git/worktrees/w"],
 		modules: ["/c/.git/modules/m"],
@@ -445,8 +595,11 @@ bunTest("the template denies every pointer file under each path it is given", ()
 		...under(paths.denyCommons[0], [...pointers, "branches", "remotes", "hooks", "config"]),
 		...under(paths.denyCommons[0], pointers.map((p) => `worktrees/*/${p}`)),
 		...under(paths.worktrees[0], pointers),
+		...under(paths.denyGitDirs[0], pointers),
 		...under(paths.modules[0], [...pointers, "config", "hooks", "branches", "remotes"]),
-		...under("~/**/.git", pointers),
+		...under(paths.modules[0], pointers.map((p) => `worktrees/*/${p}`)),
+		...under("~/**/.git", [...pointers, "branches", "remotes"]),
+		...under("~/**/.git/modules/**", [...pointers, "config", "hooks"]),
 		...under("~/**/.git", pointers.map((p) => `worktrees/*/${p}`)),
 	];
 	const denied = render(paths).denyWrite;
