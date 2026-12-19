@@ -55,6 +55,7 @@ export function globToRegex(glob: string, home = homedir()): RegExp {
 	let anchored = true;
 	if (g.startsWith("~/")) g = join(home, g.slice(2));
 	else if (!g.startsWith("/")) anchored = false;
+	g = comparable(g);
 	if (g.startsWith("**/")) {
 		g = g.slice(3);
 		anchored = false;
@@ -136,13 +137,13 @@ export function matchesAny(path: string, rules: RegExp[]): boolean {
 export function isPiGuardFile(path: string, piDir = PI_DIR, agentDir: string | string[] = agentDirSpellings()): boolean {
 	const lower = comparable(path);
 	const ownFiles = ["extensions/file-guard.ts", "extensions/shguard.ts", "extensions/style-guards.ts", "settings.json", "pi-container", "dockerfile.pi"];
-	const own = ownFiles.map((f) => join(piDir, f).toLowerCase());
+	const own = ownFiles.map((f) => comparable(join(piDir, f)));
 	if (own.includes(lower)) return true;
 	// A session worktree's copy reaches the live repo on merge and pull.
-	const worktrees = join(dirname(piDir), ".claude", "worktrees").toLowerCase() + "/";
+	const worktrees = comparable(join(dirname(piDir), ".claude", "worktrees")) + "/";
 	if (lower.startsWith(worktrees) && ownFiles.some((f) => lower.endsWith(`/pi/${f}`))) return true;
 	for (const dir of typeof agentDir === "string" ? [agentDir] : agentDir) {
-		const agent = dir.toLowerCase();
+		const agent = comparable(dir);
 		if (lower === join(agent, "settings.json") || lower === join(agent, "extensions") || lower.startsWith(join(agent, "extensions") + "/")) return true;
 	}
 	return /\/\.pi\/(agent\/)?(settings\.json$|extensions(\/|$))/.test(lower);
