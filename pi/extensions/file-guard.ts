@@ -117,7 +117,8 @@ export function loadEditBlock(settingsPath = CLAUDE_SETTINGS, home = homedir()):
 }
 
 // Not toLowerCase alone, nor the regex i flag: APFS also folds U+017F to s, U+212A to k and U+FB01 to fi.
-const fold = (s: string) => s.toUpperCase().toLowerCase();
+// Not without the first toLowerCase: U+1E9E would end as U+00DF, while U+00DF itself ends as ss.
+const fold = (s: string) => s.toLowerCase().toUpperCase().toLowerCase();
 
 // macOS opens /Users/x under this prefix too, and realpath keeps it. Folded first, so a variant spelling of the prefix is stripped as well.
 const comparable = (path: string) => fold(path).replace(/^(?:\/system\/volumes\/data)+(?=\/|$)/, "") || "/";
