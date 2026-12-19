@@ -134,7 +134,7 @@ Pi coding agent on API-key billing, kept off Claude Code's subscription.
   or a rule not starting with `~/` or `**/` stops the wrapper. Claude Code's
   own temp directory is not writable, except the cwd, the command's own
   `TMPDIR` and a trusted git common dir (below) that is or lies inside a
-  `.git`, and its sockets are not reachable; an
+  `.git` and has no glob character in its path, and its sockets are not reachable; an
   unset `TMPDIR` falls back to the per-user temp dir, but an explicit
   `TMPDIR=/tmp` still makes `/private/tmp` writable. A `TMPDIR` that passes
   through a symlink other than `/tmp` or `/var` stops the wrapper; the check is

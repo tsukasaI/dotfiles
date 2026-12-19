@@ -144,6 +144,10 @@ for top in "${gits[@]}"; do
   fi
 done
 
+# On-disk name: pi-bash-sandbox compares this path by prefix, and git keeps
+# the case a .git file spells it in.
+if [ -n "$common" ]; then common=$(cd -- "$common" && env pwd -P); fi
+
 if [ -n "$callerGitDir" ]; then
   case "$callerGitDir" in
     /*) resolve "$callerGitDir" "GIT_DIR=$callerGitDir" ;;

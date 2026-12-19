@@ -132,7 +132,7 @@ test("a git common dir in Claude Code's directory is writable only when trusted 
 		expect(claudeDirs(common, true)).toEqual([OWN_TMP, common].sort());
 		expect(claudeDirs(common, false)).toEqual([OWN_TMP]);
 	}
-	for (const common of ["/private/tmp/claude-501", "/private/tmp/claude-501/x/session", "/private/tmp/claude-501/x/bare.git", "/private/tmp/claude-501/x/.github"]) {
+	for (const common of ["/private/tmp/claude-501", "/private/tmp/claude-501/x/session", "/private/tmp/claude-501/x/bare.git", "/private/tmp/claude-501/x/.github", "/private/tmp/claude-501/[!-~/.git/]**", "/private/tmp/claude-501/x?/.git"]) {
 		expect(claudeDirs(common, true)).toEqual([OWN_TMP]);
 	}
 });
