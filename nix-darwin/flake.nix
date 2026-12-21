@@ -190,7 +190,7 @@
           "com.apple.swipescrolldirection" = true;
         };
 
-        ".GlobalPreferences"."com.apple.mouse.scaling" = 3.0;
+        ".GlobalPreferences"."com.apple.mouse.scaling" = 5.0;
 
         trackpad = {
           Clicking = true;
