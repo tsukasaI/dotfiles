@@ -55,7 +55,7 @@ Declarative system configuration via Nix Flakes.
 
 **Packages** and **Homebrew Casks**: see [`nix-darwin/flake.nix`](nix-darwin/flake.nix) (`environment.systemPackages` and `homebrew.casks`) — the source of truth; not duplicated here to avoid drift.
 
-**macOS defaults** (`system.defaults`): fastest key repeat (`KeyRepeat=1`, `InitialKeyRepeat=10`), press-and-hold character picker disabled, trackpad tracking speed at the System Settings max (`3.0`), mouse tracking speed above it (`5.0`; moving the slider resets it). Requires logout after `darwin-rebuild switch` to take effect.
+**macOS defaults**: see `system.defaults` in [`nix-darwin/flake.nix`](nix-darwin/flake.nix) for the values. Key repeat, pointer tracking and scroll speed are set beyond the fastest System Settings allows, so moving one of those sliders overrides the value until the next `darwin-rebuild switch`. Requires logout after `darwin-rebuild switch` to take effect.
 
 **Standalone**: Claude Code (native installer, auto-updates)
 
