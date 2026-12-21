@@ -185,12 +185,12 @@
           InitialKeyRepeat = 10;
           ApplePressAndHoldEnabled = false;
 
-          "com.apple.trackpad.scaling" = 3.0;
+          "com.apple.trackpad.scaling" = 10.0;
 
           "com.apple.swipescrolldirection" = true;
         };
 
-        ".GlobalPreferences"."com.apple.mouse.scaling" = 5.0;
+        ".GlobalPreferences"."com.apple.mouse.scaling" = 10.0;
 
         trackpad = {
           Clicking = true;
@@ -217,7 +217,7 @@
           };
           NSGlobalDomain = {
             "com.apple.mouse.doubleClickThreshold" = 0.15;
-            "com.apple.scrollwheel.scaling" = 3.0;
+            "com.apple.scrollwheel.scaling" = 10.0;
             "com.apple.trackpad.forceClick" = 1;
           };
         };
