@@ -6,8 +6,11 @@ result-*
 karabiner/automatic_backups/
 
 # Overrides the user-global .claude/* ignore, keeping session-local state ignored.
-!.claude/*
-.claude/.cc-writes/
+# Not !.claude/*: that would also re-include .claude/.DS_Store, .claude/.env, etc.
+!.claude/settings.json
+!.claude/skills/
+!.claude/agents/
+!.claude/commands/
 .claude/memory/
 .claude/plans/
 .claude/worktrees/
