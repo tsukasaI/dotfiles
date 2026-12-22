@@ -5,8 +5,9 @@ result-*
 
 karabiner/automatic_backups/
 
-# Overrides the user-global .claude/ ignore, keeping session-local state ignored.
-!.claude/
+# Overrides the user-global .claude/* ignore, keeping session-local state ignored.
+!.claude/*
+.claude/.cc-writes/
 .claude/memory/
 .claude/plans/
 .claude/worktrees/
