@@ -80,6 +80,21 @@ Pi coding agent on API-key billing, kept off Claude Code's subscription.
   The other skills under `claude-code/skills/` (besides `rex`, which pi finds through `~/.agents/skills/`) depend on Claude Code features (Workflow, MCP,
   AskUserQuestion, SendMessage, `/goal`) and are not wired in. The unused built-in `mcp` and `llama.cpp` extensions are
   disabled there (`-builtin:<name>`).
+- Models follow new releases without an edit. `enabledModels` in
+  `settings.json` and the `opus`/`sonnet` aliases in `subagent.ts` resolve to
+  the newest ID in pi's model catalog, and the first `enabledModels` entry is
+  the default. Don't add `defaultModel`: it takes only an exact ID and
+  overrides that order while the aliases resolve to that ID. Ctrl+S in
+  `/model` writes it and `/scoped-models` rewrites `enabledModels`, both in
+  this repo's `pi/settings.json`; revert either there. pi compares IDs as text (checked in 1.10.0), so a `5-10`
+  would lose to `5-9`; `advisor.ts` picks the newest Fable itself and compares
+  numbers. scout stays pinned to an exact Haiku ID. pi refreshes the catalog
+  from pi.dev on `pi update --models`, and in the background in TUI and RPC
+  mode after the startup model is chosen, so a new release can take until the
+  next session. `pi -p`, which the subagents use, reads the saved copy. The container keeps no saved copy, so
+  the entrypoint in `Dockerfile.pi` refreshes it at every start and falls back
+  to the bundled list with a warning; run `pi-container --build` after
+  changing that file.
 - `themes/`: loaded through the `themes` setting. `flat-dark.json` is the
   built-in `dark.json` with `userMessageBg` and `tool*Bg` set to `""`
   (terminal default) and a pale blue `userMessageText` to mark user turns.

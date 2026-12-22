@@ -1,6 +1,6 @@
 {
   "defaultProvider": "anthropic",
-  "defaultModel": "claude-opus-5-5",
+  "enabledModels": ["anthropic/opus", "anthropic/sonnet", "anthropic/fable"],
   "enableInstallTelemetry": false,
   "lastChangelogVersion": "1.10.0",
   "extensions": [

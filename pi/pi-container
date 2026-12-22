@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-readonly DEFAULT_MODEL="claude-sonnet-5-5"
+readonly DEFAULT_MODEL="anthropic/opus"
 readonly IMAGE="pi-sandbox"
 readonly KEYCHAIN_SERVICE="claude-factory"
 readonly SECURITY=/usr/bin/security

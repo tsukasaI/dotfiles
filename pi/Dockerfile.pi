@@ -11,4 +11,5 @@ ARG PI_VERSION
 RUN test -n "$PI_VERSION" && npm install -g --ignore-scripts "@earendil-works/pi-coding-agent@${PI_VERSION}"
 WORKDIR /workspace
 # Runs as root on purpose: the container is the boundary.
-ENTRYPOINT ["pi"]
+# The refresh is needed at every start: `pi -p` never fetches the model list, and the agent dir is discarded.
+ENTRYPOINT ["sh", "-c", "pi update --models </dev/null >/dev/null || echo 'pi-container: model list not refreshed; using the bundled one' >&2; exec pi \"$@\"", "pi"]

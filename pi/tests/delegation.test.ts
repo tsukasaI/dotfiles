@@ -55,6 +55,7 @@ describe("subagent", () => {
 		const args = sub.childArgs(sub.AGENTS.scout, "find X");
 		expect(args.slice(0, 4)).toEqual(["--mode", "json", "-p", "--no-session"]);
 		expect(args).toContain("anthropic/claude-haiku-5-5");
+		expect(sub.childArgs(sub.AGENTS.worker, "t")).toContain("anthropic/sonnet");
 		expect(args[args.indexOf("--tools") + 1]).toBe("read,grep,find,ls,bash");
 		expect(args.at(-1)).toBe("Task: find X");
 		expect(sub.AGENTS.worker.tools).toContain("edit");
@@ -63,7 +64,7 @@ describe("subagent", () => {
 
 	test("reviewer: Opus, read-only, prompt is code-reviewer.md without frontmatter", () => {
 		const r = sub.AGENTS.reviewer;
-		expect(r.model).toBe("claude-opus-5-5");
+		expect(r.model).toBe("opus");
 		expect(r.tools).not.toContain("edit");
 		expect(r.tools).not.toContain("write");
 		expect(r.prompt).toContain("You are read-only");
@@ -94,6 +95,11 @@ describe("subagent", () => {
 		expect(timedOut).toMatchObject({ ok: false, error: `timed out after ${sub.TASK_TIMEOUT_MS / 60_000} min` });
 	});
 
+	test("runTask: reports the model that answered, not the alias", async () => {
+		const r = await sub.runTask("research", "t", "/repo", fakeSpawner([assistant("found it", 0, { model: "claude-sonnet-5-6" })]).spawner);
+		expect(r.model).toBe("claude-sonnet-5-6");
+	});
+
 	test("runTask: text from an earlier turn is not reported as the final report", async () => {
 		const empty = await sub.runTask("scout", "t", "/repo", fakeSpawner([assistant("let me look", 0), assistant("", 0)]).spawner);
 		expect(empty).toMatchObject({ ok: false, text: "let me look", stopReason: "stop" });
@@ -117,7 +123,7 @@ describe("subagent", () => {
 		expect(res.usage.cost.total).toBeCloseTo(0.01, 6);
 		expect(res.isError).toBe(false);
 		expect(res.content[0].text).toContain("## scout (claude-haiku-5-5) done");
-		expect(res.content[0].text).toContain("## research (claude-sonnet-5-5) done");
+		expect(res.content[0].text).toContain("## research (sonnet) done");
 	});
 
 	test("tool: invalid tasks throw before spawning anything", async () => {
@@ -141,6 +147,15 @@ describe("advisor", () => {
 		expect(adv.formatBrief(params)).toBe("## Goal\nG\n\n## Background\nB\n\n## Problem to solve\nP\n\n## Question\nQ?");
 	});
 
+	test("newestFable compares versions as numbers and skips other providers, dated and unrelated IDs", () => {
+		const m = (id: string, provider = "anthropic") => ({ id, provider });
+		const pick = (...models: { id: string; provider: string }[]) => adv.newestFable(models)?.id;
+		expect(pick(m("claude-fable-5"), m("claude-fable-5-10"), m("claude-fable-5-9"))).toBe("claude-fable-5-10");
+		expect(pick(m("claude-fable-5-2"), m("claude-fable-6"))).toBe("claude-fable-6");
+		expect(pick(m("claude-fable-5-2"), m("claude-fable-6", "other"), m("claude-fable-5-20270101"), m("claude-opus-9"))).toBe("claude-fable-5-2");
+		expect(pick(m("claude-opus-5-6"))).toBeUndefined();
+	});
+
 	test("cost estimate uses the catalog rates and the output cap", () => {
 		const est = adv.estimateCost("x".repeat(3000), { input: 10, output: 50 });
 		expect(est.outputCap).toBeCloseTo((adv.MAX_OUTPUT_TOKENS * 50) / 1e6, 6);
@@ -155,7 +170,7 @@ describe("advisor", () => {
 				hasUI: opts.hasUI,
 				ui: { confirm: async (title: string, msg: string) => ((seen.confirm = { title, msg }), opts.confirm ?? false) },
 				modelRegistry: {
-					find: (_p: string, id: string) => ({ id, cost: { input: 10, output: 50 } }),
+					getAll: () => ["claude-fable-5-1", "claude-fable-5-2", "claude-opus-5-6"].map((id) => ({ provider: "anthropic", id, cost: { input: 10, output: 50 } })),
 					streamSimple: (model: any, context: any, options: any) => {
 						seen.call = { model, context, options };
 						return { result: async () => opts.reply };
@@ -189,7 +204,8 @@ describe("advisor", () => {
 		const { ctx, seen } = ctxWith({ hasUI: true, confirm: true, reply: { stopReason: "stop", content: [{ type: "text", text: "Do A." }], usage } });
 		const [tool] = registered((pi) => adv.default(pi));
 		const res = await tool.execute("id", params, undefined, undefined, ctx);
-		expect(seen.call.model.id).toBe("claude-fable-5-1");
+		expect(seen.confirm.title).toBe("Consult claude-fable-5-2?");
+		expect(seen.call.model.id).toBe("claude-fable-5-2");
 		expect(seen.call.context.messages).toHaveLength(1);
 		expect(seen.call.context.messages[0].content).toBe(adv.formatBrief(params));
 		expect(seen.call.options.maxTokens).toBe(adv.MAX_OUTPUT_TOKENS);
