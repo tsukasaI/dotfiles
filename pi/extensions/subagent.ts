@@ -105,6 +105,7 @@ export interface TaskResult {
 	ok: boolean;
 	text: string;
 	error?: string;
+	stopReason: string;
 	usage: Usage;
 	turns: number;
 }
@@ -113,6 +114,7 @@ export class EventCollector {
 	usage = emptyUsage();
 	turns = 0;
 	lastText = "";
+	finalText = "";
 	stopReason = "";
 	errorMessage = "";
 	lastTool = "";
@@ -136,6 +138,7 @@ export class EventCollector {
 			.map((b: any) => b.text)
 			.join("\n")
 			.trim();
+		this.finalText = text;
 		if (text) this.lastText = text;
 	}
 }
@@ -219,7 +222,7 @@ export async function runTask(
 	onProgress?: (agent: string, tool: string) => void,
 ): Promise<TaskResult> {
 	const spec = AGENTS[agent];
-	if (!spec) return { agent, model: "-", ok: false, text: "", error: `unknown agent "${agent}"`, usage: emptyUsage(), turns: 0 };
+	if (!spec) return { agent, model: "-", ok: false, text: "", error: `unknown agent "${agent}"`, stopReason: "", usage: emptyUsage(), turns: 0 };
 	const c = new EventCollector();
 	const { code, stderr, aborted, timedOut } = await spawner(childArgs(spec, task), {
 		cwd,
@@ -230,14 +233,15 @@ export async function runTask(
 			if (c.lastTool && c.lastTool !== before) onProgress?.(agent, c.lastTool);
 		},
 	});
-	const failed = aborted || timedOut || code !== 0 || c.stopReason === "error" || c.stopReason === "aborted" || !c.lastText;
+	const finished = c.stopReason === "stop" || c.stopReason === "length";
+	const failed = aborted || timedOut || code !== 0 || !finished || !c.finalText;
 	const error = aborted
 		? "aborted"
 		: timedOut
 			? `timed out after ${TASK_TIMEOUT_MS / 60_000} min`
-			: c.errorMessage || (code !== 0 ? `exit ${code}: ${stderr.trim().slice(-500)}` : !c.lastText ? "no output" : undefined);
+			: c.errorMessage || (code !== 0 ? `exit ${code}: ${stderr.trim().slice(-500)}` : !c.lastText ? "no output" : failed ? `no final report (stop reason: ${c.stopReason || "none"}); any text below is partial` : undefined);
 	const text = c.stopReason === "length" && c.lastText ? `${c.lastText}\n[truncated: hit the max output tokens]` : c.lastText;
-	return { agent, model: spec.model, ok: !failed, text, error: failed ? error : undefined, usage: c.usage, turns: c.turns };
+	return { agent, model: spec.model, ok: !failed, text, error: failed ? error : undefined, stopReason: c.stopReason, usage: c.usage, turns: c.turns };
 }
 
 export function formatResults(results: TaskResult[]): string {
