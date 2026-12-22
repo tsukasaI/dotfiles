@@ -87,7 +87,7 @@ export default function advisor(pi: ExtensionAPI) {
 				.map((b: any) => b.text)
 				.join("\n")
 				.trim();
-			if (reply.stopReason === "error" || reply.stopReason === "aborted" || !text) {
+			if ((reply.stopReason !== "stop" && reply.stopReason !== "length") || !text) {
 				throw new Error(`consult_advisor: ${reply.errorMessage || reply.stopReason || "empty reply"}`);
 			}
 			return {

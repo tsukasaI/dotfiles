@@ -94,6 +94,14 @@ describe("subagent", () => {
 		expect(timedOut).toMatchObject({ ok: false, error: `timed out after ${sub.TASK_TIMEOUT_MS / 60_000} min` });
 	});
 
+	test("runTask: text from an earlier turn is not reported as the final report", async () => {
+		const empty = await sub.runTask("scout", "t", "/repo", fakeSpawner([assistant("let me look", 0), assistant("", 0)]).spawner);
+		expect(empty).toMatchObject({ ok: false, text: "let me look", stopReason: "stop" });
+		expect(empty.error).toContain("no final report");
+		const refused = await sub.runTask("scout", "t", "/repo", fakeSpawner([assistant("half", 0, { stopReason: "refusal" })]).spawner);
+		expect(refused).toMatchObject({ ok: false, stopReason: "refusal" });
+	});
+
 	test("runTask: a report cut at the output limit is marked as truncated", async () => {
 		const cut = await sub.runTask("scout", "t", "/repo", fakeSpawner([assistant("half a rep", 0, { stopReason: "length" })]).spawner);
 		expect(cut.ok).toBe(true);
@@ -194,6 +202,12 @@ describe("advisor", () => {
 		const [tool] = registered((pi) => adv.default(pi));
 		const res = await tool.execute("id", params, undefined, undefined, ctx);
 		expect(res.content[0].text).toEndWith(`Do A, then\n\n[truncated: the advisor hit maxTokens ${adv.MAX_OUTPUT_TOKENS}]`);
+	});
+
+	test("partial text from an unfinished reply is not returned as advice", async () => {
+		const { ctx } = ctxWith({ hasUI: true, confirm: true, reply: { stopReason: "refusal", content: [{ type: "text", text: "Do A, th" }] } });
+		const [tool] = registered((pi) => adv.default(pi));
+		await expect(tool.execute("id", params, undefined, undefined, ctx)).rejects.toThrow("refusal");
 	});
 
 	test("an error reply is a failed tool call", async () => {
