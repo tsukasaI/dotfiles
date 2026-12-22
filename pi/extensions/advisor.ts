@@ -54,7 +54,7 @@ export default function advisor(pi: ExtensionAPI) {
 	pi.registerTool({
 		name: "consult_advisor",
 		label: "Advisor",
-		description: `Ask Claude Fable (a stronger, ~2x pricier model than you) for advice on a genuinely hard problem: subtle design decisions, bugs you could not crack after real attempts, or high-stakes trade-offs. Not for routine questions or anything you can resolve by reading code. The advisor sees ONLY this brief (no files, no conversation), so make it self-contained and structured: what the user wants, the essential background and decisions so far, exactly what must be solved, what was tried and why it failed, and a precise question. The user must approve each call.`,
+		description: `Ask Claude Fable (a stronger, pricier model than you) for advice on a genuinely hard problem: subtle design decisions, bugs you could not crack after real attempts, or high-stakes trade-offs. Not for routine questions or anything you can resolve by reading code. The advisor sees ONLY this brief (no files, no conversation), so make it self-contained and structured: what the user wants, the essential background and decisions so far, exactly what must be solved, what was tried and why it failed, and a precise question. The user must approve each call.`,
 		promptSnippet: "Ask a stronger model (Fable) for advice on a hard problem, via a self-contained brief",
 		promptGuidelines: [
 			"Use consult_advisor only for genuinely hard problems after your own attempt; write the brief so it stands alone without the conversation.",
