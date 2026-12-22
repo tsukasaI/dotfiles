@@ -88,7 +88,10 @@ Pi coding agent on API-key billing, kept off Claude Code's subscription.
   would lose to `5-9`; `advisor.ts` picks the newest Fable itself and compares
   numbers. scout stays pinned to an exact Haiku ID. pi refreshes the catalog
   from pi.dev only in the TUI and on `pi update --models`; `pi -p`, which the
-  subagents use, reads the saved copy.
+  subagents use, reads the saved copy. The container keeps no saved copy, so
+  the entrypoint in `Dockerfile.pi` refreshes it at every start and falls back
+  to the bundled list with a warning; run `pi-container --build` after
+  changing that file.
 - `themes/`: loaded through the `themes` setting. `flat-dark.json` is the
   built-in `dark.json` with `userMessageBg` and `tool*Bg` set to `""`
   (terminal default) and a pale blue `userMessageText` to mark user turns.
