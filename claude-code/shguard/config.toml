@@ -627,7 +627,97 @@ targets = [
   { pat = ".env", kind = "prefix" },
 ]
 outcome = "block"
-reason = "gh uploads this file outside the sandbox: write it under /private/tmp/claude-501 or in the repository, and pass /private/tmp/claude-501/... or a path relative to the repository (absolute paths under /Users are refused)."
+reason = "gh uploads this file outside the sandbox: write it under /private/tmp/claude-501 and pass /private/tmp/claude-501/... (absolute paths under /Users are refused)."
+
+# A rule cannot say "only under", so this lists every first byte but "/" that
+# the loader accepts ("." takes two bytes: a bare "." prefix is rejected).
+# Absolute paths are dotfiles-gh-upload-path's. The digits are left out because
+# a target also hits the operand, so they would refuse every PR and issue
+# number; the two rules after this one add them where there is no operand.
+[[rule]]
+id = "dotfiles-gh-body-file-scratchpad"
+key = ["gh"]
+opts = [["-F", "--body-file"]]
+targets = [
+  { pat = "\u0001", kind = "prefix" }, { pat = "\u0002", kind = "prefix" }, { pat = "\u0003", kind = "prefix" }, { pat = "\u0004", kind = "prefix" },
+  { pat = "\u0005", kind = "prefix" }, { pat = "\u0006", kind = "prefix" }, { pat = "\u0007", kind = "prefix" }, { pat = "\u0008", kind = "prefix" },
+  { pat = "\u0009", kind = "prefix" }, { pat = "\u000A", kind = "prefix" }, { pat = "\u000B", kind = "prefix" }, { pat = "\u000C", kind = "prefix" },
+  { pat = "\u000D", kind = "prefix" }, { pat = "\u000E", kind = "prefix" }, { pat = "\u000F", kind = "prefix" }, { pat = "\u0010", kind = "prefix" },
+  { pat = "\u0011", kind = "prefix" }, { pat = "\u0012", kind = "prefix" }, { pat = "\u0013", kind = "prefix" }, { pat = "\u0014", kind = "prefix" },
+  { pat = "\u0015", kind = "prefix" }, { pat = "\u0016", kind = "prefix" }, { pat = "\u0017", kind = "prefix" }, { pat = "\u0018", kind = "prefix" },
+  { pat = "\u0019", kind = "prefix" }, { pat = "\u001A", kind = "prefix" }, { pat = "\u001B", kind = "prefix" }, { pat = "\u001C", kind = "prefix" },
+  { pat = "\u001D", kind = "prefix" }, { pat = "\u001E", kind = "prefix" }, { pat = "\u001F", kind = "prefix" },
+  { pat = " ", kind = "prefix" }, { pat = "!", kind = "prefix" }, { pat = "\"", kind = "prefix" }, { pat = "#", kind = "prefix" },
+  { pat = "%", kind = "prefix" }, { pat = "&", kind = "prefix" }, { pat = "'", kind = "prefix" }, { pat = "(", kind = "prefix" }, { pat = ")", kind = "prefix" },
+  { pat = "*", kind = "prefix" }, { pat = "+", kind = "prefix" }, { pat = ",", kind = "prefix" }, { pat = "-", kind = "prefix" }, { pat = ":", kind = "prefix" },
+  { pat = ";", kind = "prefix" }, { pat = "<", kind = "prefix" }, { pat = "=", kind = "prefix" }, { pat = ">", kind = "prefix" }, { pat = "?", kind = "prefix" },
+  { pat = "@", kind = "prefix" }, { pat = "A", kind = "prefix" }, { pat = "B", kind = "prefix" }, { pat = "C", kind = "prefix" }, { pat = "D", kind = "prefix" },
+  { pat = "E", kind = "prefix" }, { pat = "F", kind = "prefix" }, { pat = "G", kind = "prefix" }, { pat = "H", kind = "prefix" }, { pat = "I", kind = "prefix" },
+  { pat = "J", kind = "prefix" }, { pat = "K", kind = "prefix" }, { pat = "L", kind = "prefix" }, { pat = "M", kind = "prefix" }, { pat = "N", kind = "prefix" },
+  { pat = "O", kind = "prefix" }, { pat = "P", kind = "prefix" }, { pat = "Q", kind = "prefix" }, { pat = "R", kind = "prefix" }, { pat = "S", kind = "prefix" },
+  { pat = "T", kind = "prefix" }, { pat = "U", kind = "prefix" }, { pat = "V", kind = "prefix" }, { pat = "W", kind = "prefix" }, { pat = "X", kind = "prefix" },
+  { pat = "Y", kind = "prefix" }, { pat = "Z", kind = "prefix" }, { pat = "[", kind = "prefix" }, { pat = "\\", kind = "prefix" }, { pat = "]", kind = "prefix" },
+  { pat = "^", kind = "prefix" }, { pat = "_", kind = "prefix" }, { pat = "`", kind = "prefix" }, { pat = "a", kind = "prefix" }, { pat = "b", kind = "prefix" },
+  { pat = "c", kind = "prefix" }, { pat = "d", kind = "prefix" }, { pat = "e", kind = "prefix" }, { pat = "f", kind = "prefix" }, { pat = "g", kind = "prefix" },
+  { pat = "h", kind = "prefix" }, { pat = "i", kind = "prefix" }, { pat = "j", kind = "prefix" }, { pat = "k", kind = "prefix" }, { pat = "l", kind = "prefix" },
+  { pat = "m", kind = "prefix" }, { pat = "n", kind = "prefix" }, { pat = "o", kind = "prefix" }, { pat = "p", kind = "prefix" }, { pat = "q", kind = "prefix" },
+  { pat = "r", kind = "prefix" }, { pat = "s", kind = "prefix" }, { pat = "t", kind = "prefix" }, { pat = "u", kind = "prefix" }, { pat = "v", kind = "prefix" },
+  { pat = "w", kind = "prefix" }, { pat = "x", kind = "prefix" }, { pat = "y", kind = "prefix" }, { pat = "z", kind = "prefix" }, { pat = "{", kind = "prefix" },
+  { pat = "|", kind = "prefix" }, { pat = "}", kind = "prefix" }, { pat = "~", kind = "prefix" }, { pat = "\u007F", kind = "prefix" },
+  { pat = ".\u0001", kind = "prefix" }, { pat = ".\u0002", kind = "prefix" }, { pat = ".\u0003", kind = "prefix" }, { pat = ".\u0004", kind = "prefix" },
+  { pat = ".\u0005", kind = "prefix" }, { pat = ".\u0006", kind = "prefix" }, { pat = ".\u0007", kind = "prefix" }, { pat = ".\u0008", kind = "prefix" },
+  { pat = ".\u0009", kind = "prefix" }, { pat = ".\u000A", kind = "prefix" }, { pat = ".\u000B", kind = "prefix" }, { pat = ".\u000C", kind = "prefix" },
+  { pat = ".\u000D", kind = "prefix" }, { pat = ".\u000E", kind = "prefix" }, { pat = ".\u000F", kind = "prefix" }, { pat = ".\u0010", kind = "prefix" },
+  { pat = ".\u0011", kind = "prefix" }, { pat = ".\u0012", kind = "prefix" }, { pat = ".\u0013", kind = "prefix" }, { pat = ".\u0014", kind = "prefix" },
+  { pat = ".\u0015", kind = "prefix" }, { pat = ".\u0016", kind = "prefix" }, { pat = ".\u0017", kind = "prefix" }, { pat = ".\u0018", kind = "prefix" },
+  { pat = ".\u0019", kind = "prefix" }, { pat = ".\u001A", kind = "prefix" }, { pat = ".\u001B", kind = "prefix" }, { pat = ".\u001C", kind = "prefix" },
+  { pat = ".\u001D", kind = "prefix" }, { pat = ".\u001E", kind = "prefix" }, { pat = ".\u001F", kind = "prefix" },
+  { pat = ". ", kind = "prefix" }, { pat = ".!", kind = "prefix" }, { pat = ".\"", kind = "prefix" }, { pat = ".#", kind = "prefix" },
+  { pat = ".%", kind = "prefix" }, { pat = ".&", kind = "prefix" }, { pat = ".'", kind = "prefix" }, { pat = ".(", kind = "prefix" }, { pat = ".)", kind = "prefix" },
+  { pat = ".*", kind = "prefix" }, { pat = ".+", kind = "prefix" }, { pat = ".,", kind = "prefix" }, { pat = ".-", kind = "prefix" }, { pat = "..", kind = "prefix" },
+  { pat = ".0", kind = "prefix" }, { pat = ".1", kind = "prefix" }, { pat = ".2", kind = "prefix" }, { pat = ".3", kind = "prefix" },
+  { pat = ".4", kind = "prefix" }, { pat = ".5", kind = "prefix" }, { pat = ".6", kind = "prefix" }, { pat = ".7", kind = "prefix" }, { pat = ".8", kind = "prefix" },
+  { pat = ".9", kind = "prefix" }, { pat = ".:", kind = "prefix" }, { pat = ".;", kind = "prefix" }, { pat = ".<", kind = "prefix" }, { pat = ".=", kind = "prefix" },
+  { pat = ".>", kind = "prefix" }, { pat = ".?", kind = "prefix" }, { pat = ".@", kind = "prefix" }, { pat = ".A", kind = "prefix" }, { pat = ".B", kind = "prefix" },
+  { pat = ".C", kind = "prefix" }, { pat = ".D", kind = "prefix" }, { pat = ".E", kind = "prefix" }, { pat = ".F", kind = "prefix" }, { pat = ".G", kind = "prefix" },
+  { pat = ".H", kind = "prefix" }, { pat = ".I", kind = "prefix" }, { pat = ".J", kind = "prefix" }, { pat = ".K", kind = "prefix" }, { pat = ".L", kind = "prefix" },
+  { pat = ".M", kind = "prefix" }, { pat = ".N", kind = "prefix" }, { pat = ".O", kind = "prefix" }, { pat = ".P", kind = "prefix" }, { pat = ".Q", kind = "prefix" },
+  { pat = ".R", kind = "prefix" }, { pat = ".S", kind = "prefix" }, { pat = ".T", kind = "prefix" }, { pat = ".U", kind = "prefix" }, { pat = ".V", kind = "prefix" },
+  { pat = ".W", kind = "prefix" }, { pat = ".X", kind = "prefix" }, { pat = ".Y", kind = "prefix" }, { pat = ".Z", kind = "prefix" }, { pat = ".[", kind = "prefix" },
+  { pat = ".\\", kind = "prefix" }, { pat = ".]", kind = "prefix" }, { pat = ".^", kind = "prefix" }, { pat = "._", kind = "prefix" }, { pat = ".`", kind = "prefix" },
+  { pat = ".a", kind = "prefix" }, { pat = ".b", kind = "prefix" }, { pat = ".c", kind = "prefix" }, { pat = ".d", kind = "prefix" }, { pat = ".e", kind = "prefix" },
+  { pat = ".f", kind = "prefix" }, { pat = ".g", kind = "prefix" }, { pat = ".h", kind = "prefix" }, { pat = ".i", kind = "prefix" }, { pat = ".j", kind = "prefix" },
+  { pat = ".k", kind = "prefix" }, { pat = ".l", kind = "prefix" }, { pat = ".m", kind = "prefix" }, { pat = ".n", kind = "prefix" }, { pat = ".o", kind = "prefix" },
+  { pat = ".p", kind = "prefix" }, { pat = ".q", kind = "prefix" }, { pat = ".r", kind = "prefix" }, { pat = ".s", kind = "prefix" }, { pat = ".t", kind = "prefix" },
+  { pat = ".u", kind = "prefix" }, { pat = ".v", kind = "prefix" }, { pat = ".w", kind = "prefix" }, { pat = ".x", kind = "prefix" }, { pat = ".y", kind = "prefix" },
+  { pat = ".z", kind = "prefix" }, { pat = ".{", kind = "prefix" }, { pat = ".|", kind = "prefix" }, { pat = ".}", kind = "prefix" }, { pat = ".~", kind = "prefix" },
+  { pat = ".\u007F", kind = "prefix" },
+]
+outcome = "block"
+reason = "gh uploads this file outside the sandbox: write the body with the Write tool under /private/tmp/claude-501 and pass that absolute path (/private/tmp/claude-501/...) to -F/--body-file. Name the PR or issue by number."
+
+[[rule]]
+id = "dotfiles-gh-pr-create-body-file-digit"
+key = ["gh", "pr", "create"]
+opts = [["-F", "--body-file"]]
+targets = [
+  { pat = "0", kind = "prefix" }, { pat = "1", kind = "prefix" }, { pat = "2", kind = "prefix" }, { pat = "3", kind = "prefix" }, { pat = "4", kind = "prefix" },
+  { pat = "5", kind = "prefix" }, { pat = "6", kind = "prefix" }, { pat = "7", kind = "prefix" }, { pat = "8", kind = "prefix" }, { pat = "9", kind = "prefix" },
+]
+outcome = "block"
+reason = "gh uploads this file outside the sandbox: pass an absolute path under /private/tmp/claude-501 to -F/--body-file."
+
+[[rule]]
+id = "dotfiles-gh-issue-create-body-file-digit"
+key = ["gh", "issue", "create"]
+opts = [["-F", "--body-file"]]
+targets = [
+  { pat = "0", kind = "prefix" }, { pat = "1", kind = "prefix" }, { pat = "2", kind = "prefix" }, { pat = "3", kind = "prefix" }, { pat = "4", kind = "prefix" },
+  { pat = "5", kind = "prefix" }, { pat = "6", kind = "prefix" }, { pat = "7", kind = "prefix" }, { pat = "8", kind = "prefix" }, { pat = "9", kind = "prefix" },
+]
+outcome = "block"
+reason = "gh uploads this file outside the sandbox: pass an absolute path under /private/tmp/claude-501 to -F/--body-file."
+
 # One operand and only --get, so this row reads a value: a second operand,
 # --add, --unset, --file, --global, -e and --list all fall outside it. The
 # operand takes "path" so dotfiles-git-config-subcommand can see it.

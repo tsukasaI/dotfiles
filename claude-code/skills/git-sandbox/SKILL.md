@@ -35,8 +35,8 @@ Patterns that the sandbox or shguard denies by mechanism, not by policy:
   config (`lefthook.yaml`) in place first, then install.
 - shguard refuses `git commit -F`, which its row doesn't list. Pass a multi-part
   message with repeated `-m`, one per paragraph.
-- shguard refuses a `gh` body file outside `/private/tmp` and the repository
-  (`dotfiles-gh-upload-path`: gh runs unsandboxed and uploads it), and
+- shguard refuses a `gh` body file outside `/private/tmp`, a relative path and
+  `-` (stdin) included (gh runs unsandboxed and uploads it), and
   `gh api` with `-X`/`-f`/`-F`/`--input`, which turn it into a write.
 - shguard refuses `gh` with `-R`/`--repo` or a URL operand, which can send the
   token to another host, so `gh pr` commands reach only the cwd's repository.
@@ -83,14 +83,12 @@ to your own pane (`$REX_BLOCK`).
 - Run excluded commands standalone, not chained after `cd`/`&&`, because
   every command in a chain must match the exclusion or the whole line runs
   sandboxed.
-- A newline inside an argument splits the line the same way, so a
-  multi-line `gh pr create -b`/`gh issue create -b` fails on the keychain:
-  write the body to a file under the scratchpad
-  (`/private/tmp/claude-501/...`) and pass `--body-file`.
 - A backquote anywhere in the line, even inside single quotes or escaped in
-  double quotes, also drops the exclusion (8 of 8 observed `gh` calls ran
-  sandboxed): keep backquotes out of `--title`/`--body`/`--comment` and put
-  Markdown text in a `--body-file`.
+  double quotes, drops the exclusion (8 of 8 observed `gh` calls ran
+  sandboxed): keep backquotes out of `--title`/`--body`/`--comment`. Put
+  Markdown bodies in a `--body-file` under the scratchpad, as an absolute
+  path (`/private/tmp/claude-501/...`). A newline inside an argument does not
+  drop the exclusion (checked 2026-12-13).
 - If `gh auth status` inside the sandbox reports an invalid keyring token,
   that is the sandbox, not a broken login; never run `gh auth refresh` for
   it. shguard refuses `gh auth status` from Claude anyway: check access with

@@ -1215,3 +1215,23 @@ Checking out a branch is left to the user (`worktree-flow`:
   push (`dotfiles-git-fetch-url-remote`, `-pull-url-remote`); `git mv`
   onto a protected ancestor is blocked like cp
   (`dotfiles-rename-protected-ancestor-git-mv`).
+
+## 29. gh body files: scratchpad only, 2026-12-14
+
+#28 also allowed body files from the repository, and a relative path passed.
+The new rule `dotfiles-gh-body-file-scratchpad` limits `-F/--body-file` to
+absolute paths: it lists one prefix target per first byte other than `/`
+that the loader accepts (a rule cannot say "only under"; `.` takes
+two-byte prefixes because a bare `.` prefix is rejected).
+Absolute paths stay with `dotfiles-gh-upload-path`, now documented as
+`/private/tmp/claude-501/...` only.
+
+- A target also hits the operand, so digits are left out of the rule: they
+  would refuse every PR and issue number in the six rows that take both
+  (`gh pr edit`, `comment`, `merge`, `review`; `gh issue comment`, `edit`).
+  Two rules add the digits for `gh pr create` and `gh issue create`.
+- **cost** in those six rows a relative body file that starts with a digit
+  still passes, and a branch name as the operand is refused with `-F`.
+- URL operands stay refused in every row (owner, 2026-12-23): a URL can name
+  a host other than GitHub.
+- `--body-file -` is refused too. This supersedes #209 (owner, 2026-12-23).

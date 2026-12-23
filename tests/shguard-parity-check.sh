@@ -343,7 +343,34 @@ case_ "gh pr create -F .env"             'gh pr create -t x -F .env.local'     d
 case_ "gh body-file /.vol alias"         'gh issue create -t t -F /.vol/1/2'   deny "dotfiles-gh-upload-path"
 case_ "gh body-file case-folded"         'gh issue create -t t -F /PRIVATE/VAR/root/x' deny "dotfiles-gh-upload-path"
 case_ "gh body-file /tmp scratch"        'gh issue create -t t -F /tmp/claude-501/b.md' allow
-case_ "gh body-file in repo"             'gh issue create -t t -F docs/body.md' allow
+case_ "gh body-file in repo"             'gh issue create -t t -F docs/body.md' deny "dotfiles-gh-body-file-scratchpad"
+case_ "gh body-file bare relative"       'gh pr create -t x -F notes.md'       deny "dotfiles-gh-body-file-scratchpad"
+case_ "gh body-file ./ relative"         'gh pr create -t x --body-file ./b.md' deny "dotfiles-gh-body-file-scratchpad"
+case_ "gh body-file =relative"           'gh pr create -t x --body-file=docs/b.md' deny "dotfiles-gh-body-file-scratchpad"
+case_ "gh body-file glued -F relative"   'gh issue create -t t -Fb.md'            deny "dotfiles-gh-body-file-scratchpad"
+case_ "gh body-file stdin"               'gh issue create -t t --body-file -'     deny "owner decision 2026-12-23, supersedes #209"
+case_ "gh body-file -F= form"            'gh pr comment 3 -F=/private/tmp/claude-501/b.md' deny "write -F <path>, without ="
+case_ "gh pr edit scratchpad -F"         'gh pr edit 3 -F /private/tmp/claude-501/b.md' allow
+case_ "gh pr edit relative -F"           'gh pr edit 3 -F notes.md'               deny "dotfiles-gh-body-file-scratchpad"
+case_ "gh pr merge scratchpad -F"        'gh pr merge 12 --squash -F /private/tmp/claude-501/b.md' allow
+case_ "gh pr merge clustered -sF"        'gh pr merge 12 -sF notes.md'            deny "dotfiles-gh-body-file-scratchpad"
+case_ "gh issue edit scratchpad -F"      'gh issue edit 5 -F /private/tmp/claude-501/b.md' allow
+case_ "gh issue edit relative -F"        'gh issue edit 5 -F notes.md'            deny "dotfiles-gh-body-file-scratchpad"
+case_ "gh pr comment relative body-file" 'gh pr comment 3 --body-file sub/notes.md' deny "dotfiles-gh-body-file-scratchpad"
+case_ "gh issue comment scratchpad -F"   'gh issue comment 5 -F /private/tmp/claude-501/b.md' allow
+case_ "gh pr comment scratchpad body"    'gh pr comment 3 --body-file /private/tmp/claude-501/b.md' allow
+case_ "gh pr review scratchpad -F"       'gh pr review 3 -c -F /private/tmp/claude-501/b.md' allow
+case_ "gh pr comment URL with -F"        'gh pr comment https://x.example/y -F /private/tmp/claude-501/b.md' deny "a URL can name another host (owner decision 2026-12-23)"
+case_ "gh pr merge URL"                  'gh pr merge https://github.com/o/r/pull/1 --squash' deny "gh-url-operand"
+case_ "gh pr edit URL"                   'gh pr edit https://github.com/o/r/pull/1 -t x' deny "gh-url-operand"
+case_ "gh pr review URL"                 'gh pr review https://github.com/o/r/pull/1 -c -b x' deny "gh-url-operand"
+case_ "gh issue comment URL"             'gh issue comment https://github.com/o/r/issues/1 -b x' deny "gh-url-operand"
+case_ "gh issue edit URL"                'gh issue edit https://github.com/o/r/issues/1 -t x' deny "gh-url-operand"
+case_ "gh pr create digit body-file"     'gh pr create -t x -F 1.md'              deny "dotfiles-gh-pr-create-body-file-digit"
+case_ "gh issue create digit body-file"  'gh issue create -t t -F 1.md'           deny "dotfiles-gh-issue-create-body-file-digit"
+case_ "gh pr comment digit body-file"    'gh pr comment 3 -F 1.md'                allow "a digit target would also refuse the PR number (accepted)"
+case_ "gh pr comment -b number"          'gh pr comment 3 -b hi'               allow
+case_ "gh pr comment -b URL operand"     'gh pr comment https://x.example/y -b hi' deny "gh-url-operand"
 case_ "gh pr comment --delete-last"      'gh pr comment 12 --delete-last'      deny "the row lists no --delete-last"
 case_ "gh pr checkout --force"           'gh pr checkout 12 --force'           deny "no row"
 case_ "gh pr merge squash"               'gh pr merge 12 --squash --delete-branch' allow "owner decision; review-gate decides when"
