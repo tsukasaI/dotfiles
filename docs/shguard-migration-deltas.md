@@ -1082,9 +1082,10 @@ lists, by the same words with a listed extension plus fixed names
 behind in fini (inferred, not reproduced). Recovery and backup code names
 (`.txt`, `.pdf`) were added, also as `~/**/` rules, because a `**/` rule does
 not reach outside the working directory. Patterns are written in lowercase
-only: both layers ignored case that day (the Write tool refused `B2.PEM`
-under `Read(**/*.pem)`, and a sandboxed write to `LEFTHOOK.y` was refused
-under `~/**/lefthook.*`).
+only: both layers ignored case that day. For `Read` rules, the Read tool
+refused an uppercase `SECRET` name under `Read(**/*secret*)`. For the sandbox
+only a write was tested: `LEFTHOOK.y` was refused under `~/**/lefthook.*`. A
+sandboxed read of an uppercase name is still to be checked after merge.
 
 Sandbox escape: `sandbox.allowUnsandboxedCommands: false`, so a
 `dangerouslyDisableSandbox` retry is refused instead of classifier-gated,

@@ -7,11 +7,11 @@ description: How git and gh behave inside this Mac's Claude Code Bash sandbox an
 
 Patterns that the sandbox or shguard denies by mechanism, not by policy:
 
-- Never use a branch name with a `secrets/` segment, or one whose last
-  segment is `credentials` or starts with `.credentials`: the ref file under
-  `.git/refs/heads/` matches a sandbox denyRead glob (`**/secrets/**`,
-  `**/credentials`), so git can't read or delete it. `secret` or
-  `credential` inside a longer segment (`fix/secret-mask`) is fine.
+- Never use a branch name with a segment that is exactly `secrets` or
+  `credentials`, or whose last segment is a denied file name
+  (`fix/client-secret.json`): the ref file under `.git/refs/heads/` matches a
+  sandbox denyRead glob, so sandboxed git can fail on it. `secret` or
+  `credential` inside a longer segment (`fix/secret-mask`) matches none.
 - `git worktree add` fails in the sandbox: create worktrees as the
   `worktree-flow` skill says. Create other branches with `--no-track`
   (`git switch -c <b> --no-track origin/main`): the sandbox

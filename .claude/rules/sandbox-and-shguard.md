@@ -34,7 +34,9 @@ paths:
   2026-12-09 with a rule on a dummy path: `EPERM` from a sandboxed process).
   `denyRead` keeps only what a `Read` rule does not express the same way:
   `~/.kube` and `~/.claude/projects` (wider than their `Read` rules) and the
-  `**/` globs (the two lists anchor a bare pattern differently). Keep the
+  `**/` globs (the two lists anchor a bare pattern differently). The `~/**/`
+  recovery and backup code rows are in both lists too, because the copy was
+  checked only for literal paths. Keep the
   transcript rule narrowed to `**/*.jsonl`: large Bash output is saved under
   `tool-results/` in the same directory and has to stay readable. A settings
   edit takes a moment to reach the sandbox: a Bash call sent in the same
