@@ -348,13 +348,21 @@ case_ "gh body-file bare relative"       'gh pr create -t x -F notes.md'       d
 case_ "gh body-file ./ relative"         'gh pr create -t x --body-file ./b.md' deny "dotfiles-gh-body-file-scratchpad"
 case_ "gh body-file =relative"           'gh pr create -t x --body-file=docs/b.md' deny "dotfiles-gh-body-file-scratchpad"
 case_ "gh body-file glued -F relative"   'gh issue create -t t -Fb.md'            deny "dotfiles-gh-body-file-scratchpad"
-case_ "gh pr comment relative body-file" 'gh pr comment 3 --body-file sub/notes.md' deny "dotfiles-gh-body-file-scratchpad"
+case_ "gh body-file stdin"               'gh issue create -t t --body-file -'     deny "owner decision 2026-12-23, supersedes #209"
+case_ "gh body-file -F= form"            'gh pr comment 3 -F=/private/tmp/claude-501/b.md' deny "write -F <path>, without ="
+case_ "gh pr edit scratchpad -F"         'gh pr edit 3 -F /private/tmp/claude-501/b.md' allow
+case_ "gh pr edit relative -F"           'gh pr edit 3 -F notes.md'               deny "dotfiles-gh-body-file-scratchpad"
+case_ "gh pr merge scratchpad -F"        'gh pr merge 12 --squash -F /private/tmp/claude-501/b.md' allow
+case_ "gh pr merge clustered -sF"        'gh pr merge 12 -sF notes.md'            deny "dotfiles-gh-body-file-scratchpad"
+case_ "gh issue edit scratchpad -F"      'gh issue edit 5 -F /private/tmp/claude-501/b.md' allow
+case_ "gh issue edit relative -F"        'gh issue edit 5 -F notes.md'            deny "dotfiles-gh-body-file-scratchpad"
+case_ "gh pr comment relative body-file"'gh pr comment 3 --body-file sub/notes.md' deny "dotfiles-gh-body-file-scratchpad"
 case_ "gh issue comment scratchpad -F"   'gh issue comment 5 -F /private/tmp/claude-501/b.md' allow
 case_ "gh pr comment scratchpad body"    'gh pr comment 3 --body-file /private/tmp/claude-501/b.md' allow
 case_ "gh pr review scratchpad -F"       'gh pr review 3 -c -F /private/tmp/claude-501/b.md' allow
-case_ "gh pr comment URL with -F"        'gh pr comment https://x.example/y -F /private/tmp/claude-501/b.md' allow "the operand is inert, so no rule sees it (documented cost)"
+case_ "gh pr comment URL with -F"        'gh pr comment https://x.example/y -F /private/tmp/claude-501/b.md' allow "the operand is inert, so no rule sees it (owner decision 2026-12-23)"
 case_ "gh pr comment -b number"          'gh pr comment 3 -b hi'               allow
-case_ "gh pr comment -b URL operand"     'gh pr comment https://x.example/y -b hi' allow "the operand is inert, so gh-url-operand no longer sees it (documented cost)"
+case_ "gh pr comment -b URL operand"     'gh pr comment https://x.example/y -b hi' allow "the operand is inert, so gh-url-operand no longer sees it (owner decision 2026-12-23)"
 case_ "gh pr comment --delete-last"      'gh pr comment 12 --delete-last'      deny "the row lists no --delete-last"
 case_ "gh pr checkout --force"           'gh pr checkout 12 --force'           deny "no row"
 case_ "gh pr merge squash"               'gh pr merge 12 --squash --delete-branch' allow "owner decision; review-gate decides when"

@@ -35,13 +35,14 @@ Patterns that the sandbox or shguard denies by mechanism, not by policy:
   config (`lefthook.yaml`) in place first, then install.
 - shguard refuses `git commit -F`, which its row doesn't list. Pass a multi-part
   message with repeated `-m`, one per paragraph.
-- shguard refuses a `gh` body file outside `/private/tmp` and the repository
-  (`dotfiles-gh-upload-path`: gh runs unsandboxed and uploads it), and
+- shguard refuses a `gh` body file outside `/private/tmp`, a relative path and
+  `-` (stdin) included (gh runs unsandboxed and uploads it), and
   `gh api` with `-X`/`-f`/`-F`/`--input`, which turn it into a write.
-- shguard refuses `gh` with `-R`/`--repo` or a URL operand, which can send the
-  token to another host, so `gh pr` commands reach only the cwd's repository.
-  Read another repository with a GET `gh api repos/<o>/<r>/...` (`-H` is refused
-  too); give the user the command for a write.
+- shguard refuses `gh` with `-R`/`--repo`, and a URL operand except in
+  `gh pr edit|comment|merge|review` and `gh issue comment|edit`. A URL there
+  reaches another repository: use one only when the user named that
+  repository. Read another repository with a GET `gh api repos/<o>/<r>/...`
+  (`-H` is refused too); give the user the command for any other write.
 
 ## Excluded commands and what shguard allows
 
@@ -87,9 +88,8 @@ to your own pane (`$REX_BLOCK`).
   double quotes, drops the exclusion (8 of 8 observed `gh` calls ran
   sandboxed): keep backquotes out of `--title`/`--body`/`--comment`. Put
   Markdown bodies in a `--body-file` under the scratchpad, as an absolute
-  path (`/private/tmp/claude-501/...`): shguard refuses any other body-file
-  path. A newline inside an argument does not drop the exclusion (checked
-  2026-12-13).
+  path (`/private/tmp/claude-501/...`). A newline inside an argument does not
+  drop the exclusion (checked 2026-12-13).
 - If `gh auth status` inside the sandbox reports an invalid keyring token,
   that is the sandbox, not a broken login; never run `gh auth refresh` for
   it. shguard refuses `gh auth status` from Claude anyway: check access with

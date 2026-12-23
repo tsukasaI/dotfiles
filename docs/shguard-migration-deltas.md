@@ -1230,6 +1230,8 @@ Absolute paths stay with `dotfiles-gh-upload-path`, now documented as
   `comment`, `merge`, `review`; `gh issue comment`, `edit`) now declare the
   operand `inert`, so a PR or issue number is not hit by the new rule.
 - **cost** `gh-url-operand` no longer sees a URL operand in those rows, with
-  or without `-F`: no rule sees an `inert` word.
+  or without `-F`: no rule sees an `inert` word. Accepted by the owner on
+  2026-12-23: these writes leave a history on GitHub.
+- `--body-file -` is refused too. This supersedes #209 (owner, 2026-12-23).
 - shguard matches targets lexically since 0.10 and has no
   `resolve_symlinks`; #27's table did not record that.
