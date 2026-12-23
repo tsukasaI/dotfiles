@@ -570,6 +570,13 @@ fail_check() {
 }
 pass_check() { total=$((total + 1)); }
 
+pull_excluded=$(jq -r '.sandbox.excludedCommands[] | select(startswith("git pull"))' "$settings")
+if [[ "$pull_excluded" == "git pull --rebase origin main" ]]; then
+  pass_check
+else
+  fail_check "only the exact 'git pull --rebase origin main' may run outside the sandbox, got: $pull_excluded"
+fi
+
 # excludedCommands entries that are not reads must prompt through permissions.ask.
 if rex_excluded=$(jq -r --argjson reads "$rex_reads" \
     '.sandbox.excludedCommands[] | select(test("^rex([ :*]|$)")) | select(IN($reads[]) | not)' "$settings") \

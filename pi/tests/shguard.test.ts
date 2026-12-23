@@ -270,7 +270,7 @@ describe("extension", () => {
 
 		writeFileSync(join(top, "sub/.git"), "gitdir: ../x\n");
 		expect(await nestedRepos(join(top, "dir"))).toEqual(["sub"]);
-		for (const command of ["git fetch origin", "git pull origin", "gh pr create --fill"]) {
+		for (const command of ["git fetch origin", "git pull --rebase origin main", "gh pr create --fill"]) {
 			await expect(load({ cwd: top }).bash({ command })).rejects.toThrow('nested repository "sub"');
 		}
 		expect(spawned).toHaveLength(1);
