@@ -143,9 +143,10 @@ Pi coding agent on API-key billing, kept off Claude Code's subscription.
   The wrapper also takes the `Read(...)` rules of `permissions.deny` as read
   denials and the `Edit(...)` rules of `permissions.deny` and `permissions.ask`
   as write denials (a trailing `/**` removed). srt anchors a `**/` rule at the
-  cwd, so a name with only a `**/` rule, such as `*.pem`, stays readable outside
-  the cwd. Denied under all of `~` are the names with a `~/**/` rule and
-  `.wrangler`, except the paths in `sandbox.filesystem.allowRead`. A missing list, no `Read` rule,
+  cwd, so a name with only a `**/` rule, such as `*.pem`, stays readable
+  outside the cwd. Names with a `~/**/` rule are denied under all of `~`, and
+  so is `.wrangler`, except the paths inside it that
+  `sandbox.filesystem.allowRead` lists. A missing list, no `Read` rule,
   or a rule not starting with `~/` or `**/` stops the wrapper. Claude Code's
   own temp directory is not writable, except the cwd, the command's own
   `TMPDIR` and a trusted git common dir (below) that is or lies inside a

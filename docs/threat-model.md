@@ -72,7 +72,7 @@
 新しい影響が見つかったときだけ報告する。
 
 - sandbox 内のスクリプトが `security` を呼べば Keychain を読める（`.claude/rules/sandbox-and-shguard.md`）
-- cwd の外では、`*.pem`、`*.key`、`*.p12`、`*.pfx`、`id_rsa` などの鍵の名前、`secrets/` の中、`credentials` という名前のファイル（`~/.*/` と `~/.config/*/` の直下を除く）が、個別のパスのルールに当たらない限り読める。cwd と `~` のどちらにも含まれない場所では、名前のルールはどれも効かない（deltas #26 の 2026-12-23 追記）
+- cwd の外では、`*.pem`、`*.key`、`*.p12`、`*.pfx`、`id_rsa` などの鍵の名前、`kubeconfig`、`.netrc`、`.pgpass`、`secrets/` の中、`credentials` という名前のファイル（`~/.*/` と `~/.config/*/` の直下を除く）が、個別のパスのルールに当たらない限り読める。cwd と `~` のどちらにも含まれない場所では、名前のルールはどれも効かない（deltas #26 の 2026-12-23 追記）
 - `secret` や `credential` を含んでいても、列挙した拡張子でも `secrets/`、`credentials`、`.credentials*`、`.git-credentials` でもない名前（`secret.env`、`.secrets` など）は cwd 内でも読める（deltas #26 の 2026-12-23 追記）
 - `prepush-sandbox` の `denyRead` はホーム配下の固定パスだけで、`**/.env*` のような glob を持たない。pre-push で動くコードは、この一覧にないパス（cwd 内外の `.env` など）を読める（`nix-darwin/prepush-sandbox/srt-settings.jq`）
 - open の issue（#169、#133、#132）は既存 issue として扱い、再報告しない

@@ -38,7 +38,8 @@ paths:
   wildcard `~/` rows for secret names are in both lists too, because the copy
   was checked only for literal paths; change both together. Don't add
   `~/**/credentials`: it also matches directories such as `grpc@.../credentials`
-  in the Go module cache, and a `~/` rule can't have exceptions. Keep the
+  in the Go module cache. A wider `allowRead` does not reopen a match, and a
+  `~/` `Read` rule can't have exceptions. Keep the
   transcript rule narrowed to `**/*.jsonl`: large Bash output is saved under
   `tool-results/` in the same directory and has to stay readable. A settings
   edit takes a moment to reach the sandbox: a Bash call sent in the same
