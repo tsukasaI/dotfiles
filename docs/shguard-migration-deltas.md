@@ -1087,6 +1087,27 @@ refused an uppercase `SECRET` name under `Read(**/*secret*)`. For the sandbox
 only a write was tested: `LEFTHOOK.y` was refused under `~/**/lefthook.*`. A
 sandboxed read of an uppercase name is still to be checked after merge.
 
+Second update 2026-12-23 (owner decision, reversing "keep as is" in #305): the
+extension patterns, `.credentials*`, `.git-credentials`, `.env*` and
+`.dev.vars*` got `~/**/` rows in both lists, so another repository's `.env` or
+`~/Downloads/client_secret_x.json` is denied from any cwd. The `**/` rows stay
+for a cwd outside `~`. Left out on purpose:
+- `~/**/credentials`: a wildcard deny covers a matching directory's contents,
+  so it would hide `grpc@.../credentials/` in the sandbox's Go module cache and
+  break those builds. A wildcard deny holds inside a wider `allowRead`, and `!`
+  cannot carve out of a `~/` `Read` rule (Claude Code docs). In srt 0.0.83 an
+  `allowRead` entry at or below the match does reopen it for Bash, but that
+  would take an entry per module version.
+  `~/.*/credentials` and `~/.config/*/credentials` are listed instead.
+- `*.pem`, `*.key`, `*.p12`, `*.pfx` and `secrets/`: development certificates,
+  test keys and source directories use these names.
+
+Accepted cost: `.env.example`-style templates of other repositories and the
+pnpm store's index files for `secretlint` packages are no longer readable.
+By srt 0.0.83's source, a sandboxed command also can't delete or rename a
+matching file in a writable path under `~`, such as the package caches in
+`~/.cache/claude-sandbox` (not run).
+
 Sandbox escape: `sandbox.allowUnsandboxedCommands: false`, so a
 `dangerouslyDisableSandbox` retry is refused instead of classifier-gated,
 and `excludedCommands` is the only unsandboxed path. Cost: commands that
