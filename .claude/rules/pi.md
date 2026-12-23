@@ -130,7 +130,7 @@ Pi coding agent on API-key billing, kept off Claude Code's subscription.
   `pi-bash-sandbox` (`nix-darwin/pi-bash-sandbox.nix`: srt, with the sandbox
   settings of `claude-code/settings.json` plus pi's own write denials),
   except a single command matching `sandbox.excludedCommands` there (git
-  push/fetch, the pull of `main`, gh, go mod/get, rex reads), which runs outside it. A
+  push/fetch, the exact `git pull --rebase origin main`, gh, go mod/get, rex reads), which runs outside it. A
   compound line or a pipe always runs inside. The verdict comes first, in the
   tool's `execute()`: `shguard-hook` gets the same PreToolUse JSON on stdin as
   from the Claude Code hook (same store copy of `config.toml`), with
