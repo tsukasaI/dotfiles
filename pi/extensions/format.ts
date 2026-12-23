@@ -31,7 +31,10 @@ export async function formatFile(path: string, run: FiniRunner = runFini): Promi
 	// Not silent like Claude Code's hook: after a rewrite the model's next edit would target stale text.
 	if (snapshot(path) !== before) notes.push(`[format] fini normalized ${path}; re-read it before the next edit.`);
 	const findings = stdout.trim();
-	if (/^Detected:/m.test(findings)) notes.push(`[format] fini findings:\n${findings.slice(0, MAX_NOTE_CHARS)}`);
+	if (/^Detected:/m.test(findings)) {
+		const more = findings.length - MAX_NOTE_CHARS;
+		notes.push(`[format] fini findings:\n${findings.slice(0, MAX_NOTE_CHARS)}${more > 0 ? `\n[truncated: ${more} more characters]` : ""}`);
+	}
 	return notes.length ? notes.join("\n") : undefined;
 }
 

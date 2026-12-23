@@ -26,7 +26,6 @@ link_with_backup() {
 mkdir -p ~/.config
 link_with_backup "$DOTFILES/nvim" ~/.config/nvim
 link_with_backup "$DOTFILES/ghostty" ~/.config/ghostty
-link_with_backup "$DOTFILES/wezterm" ~/.config/wezterm
 mkdir -p ~/.config/mise
 link_with_backup "$DOTFILES/mise/config.toml" ~/.config/mise/config.toml
 mkdir -p ~/.config/karabiner
@@ -57,6 +56,7 @@ link_with_backup "$DOTFILES/claude-code/skills" ~/.claude/skills
 link_with_backup "$DOTFILES/claude-code/rules" ~/.claude/rules
 link_with_backup "$DOTFILES/claude-code/agents" ~/.claude/agents
 link_with_backup "$DOTFILES/claude-code/themes" ~/.claude/themes
+link_with_backup "$DOTFILES/claude-code/output-styles" ~/.claude/output-styles
 link_with_backup "$DOTFILES/claude-code/settings.json" ~/.claude/settings.json
 link_with_backup "$DOTFILES/claude-code/CLAUDE.md" ~/.claude/CLAUDE.md
 link_with_backup "$DOTFILES/claude-code/AGENTS.md" ~/.claude/AGENTS.md
@@ -129,10 +129,10 @@ else
 fi
 
 mkdir -p ~/.local/bin ~/.pi/agent
-link_with_backup "$DOTFILES/pi/pi-factory" ~/.local/bin/pi-factory
+link_with_backup "$DOTFILES/pi/pi-container" ~/.local/bin/pi-container
 link_with_backup "$DOTFILES/pi/settings.json" ~/.pi/agent/settings.json
 # Context files have no settings.json path option, so they need links;
-# extensions/prompts/skills are referenced from settings.json instead.
+# extensions/skills are referenced from settings.json instead.
 link_with_backup "$DOTFILES/claude-code/AGENTS.md" ~/.pi/agent/AGENTS.md
 link_with_backup "$DOTFILES/pi/APPEND_SYSTEM.md" ~/.pi/agent/APPEND_SYSTEM.md
 

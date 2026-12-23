@@ -17,16 +17,16 @@
 
 | 入口 | 到達できる者 | 守り |
 |---|---|---|
-| モデルが出す Bash コマンド | プロンプトインジェクション（Web、issue や PR の本文、他 repo のファイル、MCP の結果） | shguard（PreToolUse、fail-closed）、Seatbelt sandbox、`allowUnsandboxedCommands: false`、`strictAllowlist` |
+| モデルが出す Bash コマンド | プロンプトインジェクション（Web、issue や PR の本文、他 repo のファイル、MCP の結果） | shguard（PreToolUse、fail-closed）、Seatbelt sandbox、`failIfUnavailable`、`allowUnsandboxedCommands: false`、`strictAllowlist` |
 | sandbox 外で動く行（`excludedCommands`: origin 向けの git push/fetch/pull、`gh`、`go mod`/`go get`、rex の読み取りと実行） | 同上 | shguard の行と規則、pre-push を包む `prepush-sandbox`、rex の実行系は `permissions.ask`（Claude Code）と `shguard.ts` の ask ブロック（pi） |
 | Edit/Write ツール | 同上 | `block-config-edit`、`permissions.ask`、Claude Code の保護パス、PR レビュー |
 | Read ツールと sandbox 内の読み取り | 同上 | `permissions.deny` の `Read(...)`、`denyRead`、資格情報プリセット |
 | MCP（agent-browser は sandbox 外、cc-memory、Gmail、Calendar） | 同上、および閲覧先のページ | `agent-browser-guard`、`deniedMcpServers`、許可リスト |
 | git フック（pre-commit、pre-push、agent-guard） | repo のファイルを書き換えられる者 | sandbox、`prepush-sandbox`、denyWrite |
 | `darwin-rebuild`（root）と flake 入力、Homebrew tap | 上流の依存の改ざん | `flake.lock`、ガードは store コピー、`guard-diff` を読んでからユーザーが switch |
-| GitHub（公開 repo、fork からの PR、Actions、Dependabot） | 外部の GitHub ユーザー | `permissions: contents: read`、SHA 固定、main の ruleset |
+| GitHub（公開 repo、fork からの PR、Actions、Dependabot） | 外部の GitHub ユーザー | `permissions: contents: read`、SHA 固定、main の ruleset（PR と一部の CI が必須） |
 | cloud セッション（`bootstrap.sh` が main を clone して `setup.sh` を実行） | main に入った変更、ダウンロード元 | コンテナ、バージョンと SHA256 の固定 |
-| pi エージェント（OS sandbox なし） | プロンプトインジェクション | `shguard.ts`、`file-guard.ts`、`style-guards.ts`、`--container` |
+| pi エージェント（bash は sandbox 内、ほかのツールと `!` は sandbox 外） | プロンプトインジェクション | `pi-bash-sandbox`、`shguard.ts`、`file-guard.ts`、`style-guards.ts`、`pi-container` |
 | セッション記録の保存と Turso への手動 push | 記録に混ざった秘密 | `redact.ts`、push は手動のみ |
 | `setup.sh`（`$HOME` への symlink） | repo の内容 | denyWrite、worktree では実行しない規則 |
 
@@ -64,13 +64,16 @@
 11. mod のフックは fail-open。安全を担うものは置かない設計（`claude-code/hooks/README.md`）
 12. cloud の gitleaks はバージョン固定のみ（`claude-code/cloud/CLAUDE.md`）
 13. agent-guard は環境変数（`CLAUDECODE`、`PI_AGENT`）でエージェントのコミットを見分ける規約の検査で、境界ではない。エージェントが自分の子プロセスで外せる。main を守るのは GitHub の ruleset（PR 必須、force push と削除の禁止）（`git/agent-guard`、2026-12-15 に所有者が受容）
+14. `pi-container`: コンテナ内の API キーとマウントしたワークスペースの内容は、コンテナから外へ持ち出せる（env に渡すキーと、制限のない外向き通信）。`--rw` ではコンテナが `.git/config` を書き換えられるため、信頼できない素材には使わない。取り込んだコンテナのセッション記録はコンテナ側で偽造できるが、ID はホスト側で作るので他のレコードは上書きできない（`pi/pi-container`、`pi/lib/save-container-session.ts`、2026-12-18 に pi-container の計画で所有者が受容）。同日受容: セッション記録用ディレクトリには書き込み量の上限がなく、コンテナがディスクを埋められる（logs.db への取り込みは 1 回 64 MiB まで）。HUP、INT、TERM を起動スクリプトに送っても、`container run` が戻るまで処理されず、その後に `container stop` を試す
+15. pi の起動時検査の廃止: `pi-factory` が行っていた `auth.json` と `models.json` と引数と環境変数の検査（#230、#231、#228）はなくなった。export した `ANTHROPIC_*` のキーは pi 自身の環境に残り、子の pi プロセスにも渡る（bash には引き続き渡らない）。所有者自身の `/login`、変更した `models.json`、export した環境変数は、課金やエンドポイントを気づかれずに動かせる。エージェントによるエージェントディレクトリへの書き込みは、引き続き `file-guard.ts` と sandbox が止める（`.claude/rules/pi.md`、2026-12-18 に所有者が受容）
 
 ### 既知だが、受容と明記されていないもの
 
 新しい影響が見つかったときだけ報告する。
 
 - sandbox 内のスクリプトが `security` を呼べば Keychain を読める（`.claude/rules/sandbox-and-shguard.md`）
-- cwd 外の `*secret*` という名前のファイルが sandbox 内の Bash から読める（deltas #26 の 2026-12-09 追記）
+- cwd 外の `*secret*.json` のような名前のファイルが sandbox 内の Bash から読める。`~` 全体で拒否するのはリカバリーコードとバックアップコードの名前だけ（deltas #26 の 2026-12-09 と 2026-12-23 追記）
+- `secret` や `credential` を含んでいても、列挙した拡張子でも `secrets/`、`credentials`、`.credentials*`、`.git-credentials` でもない名前（`secret.env`、`.secrets` など）は cwd 内でも読める（deltas #26 の 2026-12-23 追記）
 - `prepush-sandbox` の `denyRead` はホーム配下の固定パスだけで、`**/.env*` のような glob を持たない。pre-push で動くコードは、この一覧にないパス（cwd 内外の `.env` など）を読める（`nix-darwin/prepush-sandbox/srt-settings.jq`）
 - open の issue（#169、#133、#132）は既存 issue として扱い、再報告しない
 

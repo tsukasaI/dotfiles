@@ -1,8 +1,8 @@
 {
   "defaultProvider": "anthropic",
-  "defaultModel": "claude-opus-5-5",
+  "enabledModels": ["anthropic/opus", "anthropic/sonnet", "anthropic/fable"],
   "enableInstallTelemetry": false,
-  "lastChangelogVersion": "1.9.0",
+  "lastChangelogVersion": "1.10.0",
   "extensions": [
     "~/dotfiles/pi/extensions",
     "-builtin:mcp",
@@ -16,12 +16,8 @@
     "~/.claude/skills/visual-explain",
     "~/.claude/skills/shell-tools",
     "~/.claude/skills/user-handoff",
-    "~/.claude/skills/goal-loop",
     "~/.claude/skills/commit-format",
     "/etc/pstack-skills"
-  ],
-  "prompts": [
-    "~/dotfiles/pi/prompts"
   ],
   "themes": [
     "~/dotfiles/pi/themes"

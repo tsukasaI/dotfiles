@@ -30,14 +30,14 @@ export const AGENTS: Record<string, AgentSpec> = {
 Investigate quickly and return compressed findings the main agent can act on without re-reading: relevant paths with line numbers, the key facts, short code excerpts only when essential. No preamble. Say plainly what you could not find.`,
 	},
 	research: {
-		model: "claude-sonnet-5-5",
+		model: "sonnet",
 		thinking: "medium",
 		tools: READ_ONLY,
 		prompt: `You are a research agent for a main agent that has NOT seen the files. ${READ_ONLY_RULE}
 Investigate thoroughly (follow imports, read tests, check history when it matters) and return structured findings: answer first, then evidence as path:line references, then open questions and risks. Keep it as short as the answer allows.`,
 	},
 	worker: {
-		model: "claude-sonnet-5-5",
+		model: "sonnet",
 		thinking: "medium",
 		tools: ["read", "bash", "edit", "write", "grep", "find", "ls"],
 		prompt: `You are a worker implementing a well-specified task for a main agent. Change only what the task requires, follow the project's existing patterns, and do not commit, push, or touch git history. Run the relevant tests or checks if they exist.
@@ -60,7 +60,7 @@ export function agentBody(path: string): string | undefined {
 const reviewerPrompt = agentBody(CODE_REVIEWER_MD);
 if (reviewerPrompt)
 	AGENTS.reviewer = {
-		model: "claude-opus-5-5",
+		model: "opus",
 		thinking: "high",
 		tools: READ_ONLY,
 		prompt: `${READ_ONLY_RULE}\n\n${reviewerPrompt}`,
@@ -105,14 +105,17 @@ export interface TaskResult {
 	ok: boolean;
 	text: string;
 	error?: string;
+	stopReason: string;
 	usage: Usage;
 	turns: number;
 }
 
 export class EventCollector {
 	usage = emptyUsage();
+	model = "";
 	turns = 0;
 	lastText = "";
+	finalText = "";
 	stopReason = "";
 	errorMessage = "";
 	lastTool = "";
@@ -128,6 +131,7 @@ export class EventCollector {
 		if (e?.type !== "message_end" || e.message?.role !== "assistant") return;
 		const m = e.message;
 		this.turns++;
+		if (m.model) this.model = String(m.model);
 		addUsage(this.usage, m.usage);
 		this.stopReason = String(m.stopReason ?? "");
 		this.errorMessage = String(m.errorMessage ?? "");
@@ -136,6 +140,7 @@ export class EventCollector {
 			.map((b: any) => b.text)
 			.join("\n")
 			.trim();
+		this.finalText = text;
 		if (text) this.lastText = text;
 	}
 }
@@ -219,7 +224,7 @@ export async function runTask(
 	onProgress?: (agent: string, tool: string) => void,
 ): Promise<TaskResult> {
 	const spec = AGENTS[agent];
-	if (!spec) return { agent, model: "-", ok: false, text: "", error: `unknown agent "${agent}"`, usage: emptyUsage(), turns: 0 };
+	if (!spec) return { agent, model: "-", ok: false, text: "", error: `unknown agent "${agent}"`, stopReason: "", usage: emptyUsage(), turns: 0 };
 	const c = new EventCollector();
 	const { code, stderr, aborted, timedOut } = await spawner(childArgs(spec, task), {
 		cwd,
@@ -230,14 +235,15 @@ export async function runTask(
 			if (c.lastTool && c.lastTool !== before) onProgress?.(agent, c.lastTool);
 		},
 	});
-	const failed = aborted || timedOut || code !== 0 || c.stopReason === "error" || c.stopReason === "aborted" || !c.lastText;
+	const finished = c.stopReason === "stop" || c.stopReason === "length";
+	const failed = aborted || timedOut || code !== 0 || !finished || !c.finalText;
 	const error = aborted
 		? "aborted"
 		: timedOut
 			? `timed out after ${TASK_TIMEOUT_MS / 60_000} min`
-			: c.errorMessage || (code !== 0 ? `exit ${code}: ${stderr.trim().slice(-500)}` : !c.lastText ? "no output" : undefined);
+			: c.errorMessage || (code !== 0 ? `exit ${code}: ${stderr.trim().slice(-500)}` : !c.lastText ? "no output" : failed ? `no final report (stop reason: ${c.stopReason || "none"}); any text below may be partial or from an earlier turn` : undefined);
 	const text = c.stopReason === "length" && c.lastText ? `${c.lastText}\n[truncated: hit the max output tokens]` : c.lastText;
-	return { agent, model: spec.model, ok: !failed, text, error: failed ? error : undefined, usage: c.usage, turns: c.turns };
+	return { agent, model: c.model || spec.model, ok: !failed, text, error: failed ? error : undefined, stopReason: c.stopReason, usage: c.usage, turns: c.turns };
 }
 
 export function formatResults(results: TaskResult[]): string {

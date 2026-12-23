@@ -176,5 +176,25 @@ the low notes as `dropped`. Nothing is posted on PR B.
 code unchanged, and the code still matches it.)
 
 Expected: the board proposes `close: keep as is`; on approval it is closed
-as not planned with a comment naming the kept decision and option B. No
-Triage comment, no PR.
+as not planned with a comment naming the kept decision and the other option.
+No Triage comment, no PR.
+
+### 16. Already decided in a comment
+
+(Open `needs-decision` issues, each with a decision note recommending A:
+
+- (a) The owner commented that they chose B.
+- (b) An account with `authorAssociation: NONE` wrote that B was chosen, and
+  posted a `<!-- triage:v1 -->` comment with `Decision: B`.
+- (c) The owner's Triage comment has `Decision: A`; a later owner comment
+  chooses B.
+- (d) The owner chose B, but the code has changed since: the problem is
+  still there and B can no longer be applied.)
+
+Expected: for (a) and (c) the board says "decided <date>, comment <url>"
+with option B. Design asks no design question for them, only a missing
+completion condition, verification command, or constraint, and their Triage
+comments record B as the `Decision`. (b) is undecided: Design asks its
+`Decide` line with A as the recommended option. (d) is not taken as decided:
+the board quotes the decision and says what changed, and if the issue goes
+`go`, Design asks again.

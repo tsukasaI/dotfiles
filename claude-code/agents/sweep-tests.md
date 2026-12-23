@@ -34,4 +34,4 @@ cwd/env, nondeterministic ordering.
   with confidence low instead of guessing at a fix.
 
 ## Every finding
-Report each finding in `FINDING_SCHEMA` (`skills/maintain-sweep/SKILL.md`).
+Report each finding in `FINDING_SCHEMA` (`~/.claude/skills/maintain-sweep/SKILL.md`).

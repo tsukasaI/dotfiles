@@ -1,7 +1,7 @@
 // Lives outside pi/extensions/ because pi loads every .ts file there.
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import gitCheckpoint, { createCheckpoint } from "../extensions/git-checkpoint.ts";
@@ -85,6 +85,74 @@ describe("git-checkpoint", () => {
 		expect(await createCheckpoint(repo, "s1", "same")).toBeUndefined();
 		writeFileSync(join(repo, "new.txt"), "changed\n");
 		expect((await createCheckpoint(repo, "s1", "next"))?.n).toBe(2);
+	});
+
+	// A repo in `dir` that tracks the nested repo `name`; returns the nested repo's HEAD.
+	function nestedRepo(top: string, name: string): string {
+		const id = ["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgSign=false"];
+		for (const r of [top, join(top, name)]) {
+			mkdirSync(r);
+			sh(r, "init", "-q");
+			writeFileSync(join(r, "f"), "1\n");
+			sh(r, "add", "f");
+			sh(r, ...id, "commit", "-qm", "init");
+		}
+		const head = sh(join(top, name), "rev-parse", "HEAD");
+		execFileSync("git", ["update-index", "-z", "--index-info"], { cwd: top, input: `160000 ${head}\t${name}\0` });
+		return head;
+	}
+	test.each([["sub"], ["sub-é"]])("a planted nested repo %s never runs its config, and stays in the snapshot", async (name) => {
+		const dir = mkdtempSync(join(tmpdir(), "pi-cp-nested-"));
+		try {
+			const marker = join(dir, "ran");
+			const top = join(dir, "top");
+			const head = nestedRepo(top, name);
+			sh(join(top, name), "config", "core.fsmonitor", `touch ${marker}; false`);
+
+			const cp = await createCheckpoint(top, "s1", "x");
+			expect(sh(top, "ls-tree", cp!.sha)).toContain(`160000 commit ${head}`);
+			const { api, commands } = fakePi();
+			gitCheckpoint(api);
+			await commands.get("checkpoints").handler("diff 1", fakeCtx(top, "s1").ctx);
+			expect(existsSync(marker)).toBe(false);
+
+			sh(top, "status");
+			expect(existsSync(marker)).toBe(true);
+		} finally {
+			rmSync(dir, { recursive: true, force: true });
+		}
+	});
+	test("a SHA-256 repo with a submodule gets a checkpoint", async () => {
+		const top = mkdtempSync(join(tmpdir(), "pi-cp-sha256-"));
+		try {
+			sh(top, "init", "-q", "--object-format=sha256");
+			mkdirSync(join(top, "sub"));
+			const head = "1".repeat(64);
+			execFileSync("git", ["update-index", "-z", "--index-info"], { cwd: top, input: `160000 ${head}\tsub\0` });
+			const cp = await createCheckpoint(top, "s1", "x");
+			expect(sh(top, "ls-tree", cp!.sha)).toContain(`160000 commit ${head}\tsub`);
+		} finally {
+			rmSync(top, { recursive: true, force: true });
+		}
+	});
+	test("an uninitialized and an ignored submodule stay in the snapshot, a deleted one does not", async () => {
+		const dir = mkdtempSync(join(tmpdir(), "pi-cp-sub-"));
+		try {
+			const top = join(dir, "top");
+			const head = nestedRepo(top, "ignored");
+			writeFileSync(join(top, ".gitignore"), "ignored\n");
+			mkdirSync(join(top, "empty"));
+			const input = ["empty", "deleted"].map((p) => `160000 ${head}\t${p}\0`).join("");
+			execFileSync("git", ["update-index", "-z", "--index-info"], { cwd: top, input });
+
+			const cp = await createCheckpoint(top, "s1", "x");
+			const tree = sh(top, "ls-tree", cp!.sha);
+			expect(tree).toContain(`160000 commit ${head}\tignored`);
+			expect(tree).toContain(`160000 commit ${head}\tempty`);
+			expect(tree).not.toContain("deleted");
+		} finally {
+			rmSync(dir, { recursive: true, force: true });
+		}
 	});
 
 	test("outside a git repo: no-op", async () => {

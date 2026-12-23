@@ -33,5 +33,5 @@ simplified without changing behavior.
   confidence low.
 
 ## Every finding
-Report each finding in `FINDING_SCHEMA` (`skills/maintain-sweep/SKILL.md`).
+Report each finding in `FINDING_SCHEMA` (`~/.claude/skills/maintain-sweep/SKILL.md`).
 If you find many, report the strongest first.

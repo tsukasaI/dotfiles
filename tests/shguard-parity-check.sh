@@ -172,8 +172,8 @@ case_ "gh api -F @file"                  'gh api x -F k=@/x/.netrc'            d
 case_ "gh gist create"                   'gh gist create /x/.netrc'            deny
 case_ "gh auth token"                    'gh auth token'                       deny
 case_ "turso"                            'turso db shell x'                    deny
-case_ "pi-factory"                       'pi-factory -p hi'                    deny "spends the factory API key"
-case_ "pi-factory by path"               '/Users/inouetsukasa/.local/bin/pi-factory --version' deny
+case_ "pi-container"                     'pi-container -p hi'                  deny "spends the factory API key"
+case_ "pi-container by path"             '/Users/inouetsukasa/.local/bin/pi-container --version' deny
 case_ "keychain find-generic-password"   'security find-generic-password -s other -g' deny "sandboxed Bash can read the Keychain"
 case_ "keychain claude-factory item"     'security delete-generic-password -s claude-factory' deny
 case_ "keychain find-internet-password"  'security find-internet-password -s github.com -w' deny
@@ -380,7 +380,7 @@ case_ "ja-lint strict"                   'ja-lint doc.md --strict'             a
 case_ "ja-lint relative path head"       './ja-lint doc.md'                    allow "$SANDBOX_NOTE"
 case_ "ja-lint env file"                 'ja-lint .env'                        allow "sandbox denyRead **/.env*"
 case_ "ja-lint env variant"              'ja-lint sub/.env.local'              allow "sandbox denyRead **/.env*"
-case_ "ja-lint nested aws dir"           'ja-lint sub/.aws/credentials'        allow "sandbox denyRead **/*credential*"
+case_ "ja-lint nested aws dir"           'ja-lint sub/.aws/credentials'        allow "sandbox denyRead **/credentials"
 case_ "ja-lint nested ssh key"           'ja-lint sub/id_rsa'                  allow "sandbox denyRead **/id_rsa"
 case_ "ja-lint env lookalike"            'ja-lint docs/environment.md'         allow "a name that only starts with env is prose"
 case_ "career-consistency"               'career-consistency --check staleness --verbose career/story.md' allow
@@ -518,7 +518,7 @@ case_ "rex after export REX_SERVER"      'export REX_SERVER=h && rex ls'       d
 case_ "rex rename label after --"        'rex session rename -- -S h'          allow "after -- both words are operands"
 case_ "rex two read commands"            'rex ls && rex whoami'                allow
 
-# pi has no OS sandbox and sends dangerouslyDisableSandbox, so nothing is relaxed.
+# What pi sends for a command it runs outside pi-bash-sandbox: nothing is relaxed.
 pi_case() {
   local desc=$1 command_str=$2 expected=$3
   total=$((total + 1))

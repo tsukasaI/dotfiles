@@ -1,5 +1,5 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "bun:test";
+import { mkdirSync, mkdtempSync, realpathSync, rmdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import fileGuard, {
@@ -172,7 +172,7 @@ describe("pi guard files", () => {
 		expect(isPiGuardFile("/r/pi/extensions/shguard.ts", "/r/pi")).toBe(true);
 		expect(isPiGuardFile("/r/PI/Extensions/File-Guard.ts", "/r/pi")).toBe(true);
 		expect(isPiGuardFile("/r/pi/settings.json", "/r/pi")).toBe(true);
-		expect(isPiGuardFile("/r/pi/pi-factory", "/r/pi")).toBe(true);
+		expect(isPiGuardFile("/r/pi/pi-container", "/r/pi")).toBe(true);
 		expect(isPiGuardFile("/r/pi/Dockerfile.pi", "/r/pi")).toBe(true);
 		expect(isPiGuardFile("/r/pi/extensions/style-guards.ts", "/r/pi")).toBe(true);
 		expect(isPiGuardFile("/Users/me/.pi/agent/settings.json", "/r/pi")).toBe(true);
@@ -192,6 +192,100 @@ describe("pi guard files", () => {
 		expect(isPiGuardFile("/x/agent/settings.json", "/r/pi", "/x/agent")).toBe(true);
 		expect(isPiGuardFile("/x/agent/extensions/a.ts", "/r/pi", "/x/agent")).toBe(true);
 		expect(isPiGuardFile("/x/agent/usage/2026-12.jsonl", "/r/pi", "/x/agent")).toBe(false);
+	});
+});
+
+describe("base paths in a variant spelling", () => {
+	const data = "/System/Volumes/Data";
+	const longS = String.fromCodePoint(0x17f);
+
+	test("a data volume home still anchors the read and edit rules", () => {
+		const read = loadReadDeny(CLAUDE_SETTINGS, `${data}${HOME}`);
+		const edit = loadEditBlock(CLAUDE_SETTINGS, `${data}${HOME}`);
+		for (const prefix of ["", data]) {
+			expect(matchesAny(`${prefix}/Users/me/.aws/config`, read)).toBe(true);
+			expect(matchesAny(`${prefix}/Users/me/dotfiles/nix-darwin/flake.nix`, edit)).toBe(true);
+			expect(matchesAny(`${prefix}/Users/me/dotfiles/README.md`, read)).toBe(false);
+			expect(matchesAny(`${prefix}/Users/me/dotfiles/README.md`, edit)).toBe(false);
+			expect(matchesAny(`${prefix}/Users/other/.aws/config`, read)).toBe(false);
+		}
+	});
+	test("a data volume PI_CODING_AGENT_DIR still guards the agent dir", () => {
+		const prev = process.env.PI_CODING_AGENT_DIR;
+		process.env.PI_CODING_AGENT_DIR = `${data}/x/agent`;
+		try {
+			const read = loadReadDeny(CLAUDE_SETTINGS, HOME);
+			const edit = loadEditBlock(CLAUDE_SETTINGS, HOME);
+			for (const prefix of ["", data]) {
+				expect(matchesAny(`${prefix}/x/agent/auth.json`, read)).toBe(true);
+				expect(matchesAny(`${prefix}/x/agent/models.json`, edit)).toBe(true);
+				expect(matchesAny(`${prefix}/x/agent2/models.json`, edit)).toBe(false);
+			}
+		} finally {
+			if (prev === undefined) delete process.env.PI_CODING_AGENT_DIR;
+			else process.env.PI_CODING_AGENT_DIR = prev;
+		}
+	});
+	test("a data volume repo or agent dir still guards pi's own files", () => {
+		for (const prefix of ["", data]) {
+			expect(isPiGuardFile(`${prefix}/r/pi/settings.json`, `${data}/r/pi`, "/x/agent")).toBe(true);
+			expect(isPiGuardFile(`${prefix}/r/.claude/worktrees/wt/pi/settings.json`, `${data}/r/pi`, "/x/agent")).toBe(true);
+			expect(isPiGuardFile(`${prefix}/x/agent/settings.json`, "/r/pi", `${data}/x/agent`)).toBe(true);
+			expect(isPiGuardFile(`${prefix}/x/agent/extensions/a.ts`, "/r/pi", `${data}/x/agent`)).toBe(true);
+			expect(isPiGuardFile(`${prefix}/r/pi/AGENTS.md`, `${data}/r/pi`, `${data}/x/agent`)).toBe(false);
+		}
+	});
+	test("a base path with a letter APFS folds matches both spellings", () => {
+		const home = `/Users/ro${longS}e`;
+		const read = loadReadDeny(CLAUDE_SETTINGS, home);
+		for (const h of [home, "/Users/rose"]) {
+			expect(matchesAny(`${h}/.aws/config`, read)).toBe(true);
+			expect(isPiGuardFile(`${h}/pi/settings.json`, `${home}/pi`, "/x/agent")).toBe(true);
+			expect(isPiGuardFile(`${h}/.claude/worktrees/wt/pi/settings.json`, `${home}/pi`, "/x/agent")).toBe(true);
+			expect(isPiGuardFile(`${h}/agent/settings.json`, "/r/pi", `${home}/agent`)).toBe(true);
+		}
+	});
+	test("sharp s, capital sharp s and ss match each other in every direction", () => {
+		const spellings = [String.fromCodePoint(0xdf), String.fromCodePoint(0x1e9e), "ss"].map((s) => `/Users/x${s}`);
+		for (const base of spellings) {
+			const read = loadReadDeny(CLAUDE_SETTINGS, base);
+			for (const tested of spellings) {
+				expect(matchesAny(`${tested}/.aws/config`, read)).toBe(true);
+				expect(isPiGuardFile(`${tested}/pi/settings.json`, `${base}/pi`, "/x/agent")).toBe(true);
+			}
+			expect(matchesAny("/Users/xs/.aws/config", read)).toBe(false);
+		}
+	});
+});
+
+describe("deleted cwd", () => {
+	const prevEnv = process.env.PI_CODING_AGENT_DIR;
+	const prevCwd = process.cwd();
+	const allow = async () => ({ code: 0, stderr: "" });
+	beforeEach(() => {
+		const gone = mkdtempSync(join(tmpdir(), "pi-fg-gone-"));
+		process.chdir(gone);
+		rmdirSync(gone);
+	});
+	afterEach(() => {
+		process.chdir(prevCwd);
+		if (prevEnv === undefined) delete process.env.PI_CODING_AGENT_DIR;
+		else process.env.PI_CODING_AGENT_DIR = prevEnv;
+	});
+
+	test("writes are still judged when the agent dir does not depend on the cwd", async () => {
+		expect(() => process.cwd()).toThrow();
+		for (const v of [undefined, "", "/x/agent", "~/agent"]) {
+			if (v === undefined) delete process.env.PI_CODING_AGENT_DIR;
+			else process.env.PI_CODING_AGENT_DIR = v;
+			expect(await checkWrite("/w/a.ts", allow, "/r/pi")).toBeUndefined();
+			expect((await checkWrite("/r/pi/settings.json", allow, "/r/pi"))?.block).toBe(true);
+		}
+	});
+	test("a relative agent dir fails closed: it has no absolute path to match", async () => {
+		process.env.PI_CODING_AGENT_DIR = "rel/agent";
+		expect(() => agentDirSpellings(HOME)).toThrow();
+		await expect(checkWrite("/w/a.ts", allow, "/r/pi")).rejects.toThrow();
 	});
 });
 

@@ -9,6 +9,10 @@
 # Not dead config: ~/oss/ doesn't exist yet; kept for future OSS work (#29).
 [includeIf "gitdir:~/oss/"]
 	path = ~/.config/git/gitconfig-oss
+# Not the default `all`: sandboxed code can lay out HEAD, objects, refs and
+# config in a work tree, and git outside the sandbox would run that config.
+[safe]
+	bareRepository = explicit
 [commit]
 	gpgsign = true
 [hook "agent-commit-msg"]
@@ -23,6 +27,9 @@
 	rebase = false
 [fetch]
 	prune = true
+	# Not the default `on-demand`: fetch would run inside a nested repository
+	# that sandboxed code planted, under that repository's config.
+	recurseSubmodules = false
 [merge]
 	conflictstyle = zdiff3
 [rebase]

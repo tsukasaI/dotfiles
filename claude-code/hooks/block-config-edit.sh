@@ -37,8 +37,28 @@ esac
 # file as `.gitleaks.toml`.
 shopt -s nocasematch
 
+# UTF-8 bytes of every character APFS treats as ASCII (U+00DF, U+017F, U+037E,
+# U+1E9E, U+1FEF, U+212A, U+FB00 to U+FB06; all of Unicode tried on macOS 27.2).
+# Not left to nocasematch: the globs below would miss most of these spellings.
+ASCII_LOOKALIKES=(
+  $'\xc3\x9f' $'\xc5\xbf' $'\xcd\xbe' $'\xe1\xba\x9e' $'\xe1\xbf\xaf' $'\xe2\x84\xaa'
+  $'\xef\xac\x80' $'\xef\xac\x81' $'\xef\xac\x82' $'\xef\xac\x83' $'\xef\xac\x84' $'\xef\xac\x85' $'\xef\xac\x86'
+)
+
+check_spelling() {
+  # Not the caller's locale: in UTF-8, nocasematch lowercases U+212A to k and
+  # would deny every path with a k in it.
+  local LC_ALL=C char
+  for char in "${ASCII_LOOKALIKES[@]}"; do
+    if [[ "$1" == *"$char"* ]]; then
+      deny "PATH_FORM" "\"$1\" contains a character the file system treats as plain ASCII letters or punctuation. Use the ordinary spelling; if the file is really named this way, ask the user to make the change."
+    fi
+  done
+}
+
 check_path() {
   local path=$1 basename
+  check_spelling "$path"
   basename=$(basename "$path")
 
   # Full path, not basename: same-named files in other projects stay editable.
@@ -74,13 +94,13 @@ check_path() {
     */claude-code/skills/ja-lint/scripts/* | \
     */.claude/skills/ja-lint/scripts/* | \
     */engineer/ops/scripts/check_career_consistency.py | \
-    */dotfiles/pi/pi-factory | \
+    */dotfiles/pi/pi-container | \
     */dotfiles/pi/Dockerfile.pi | \
     */dotfiles/pi/settings.json | \
     */dotfiles/pi/extensions/file-guard.ts | \
     */dotfiles/pi/extensions/shguard.ts | \
     */dotfiles/pi/extensions/style-guards.ts | \
-    */dotfiles/.claude/worktrees/*/pi/pi-factory | \
+    */dotfiles/.claude/worktrees/*/pi/pi-container | \
     */dotfiles/.claude/worktrees/*/pi/Dockerfile.pi | \
     */dotfiles/.claude/worktrees/*/pi/settings.json | \
     */dotfiles/.claude/worktrees/*/pi/extensions/file-guard.ts | \
@@ -102,8 +122,9 @@ Ask the user to apply the change manually; a real leaked credential is rotated, 
   esac
 
   case "$basename" in
-    package-lock.json | pnpm-lock.yaml | yarn.lock | bun.lock | bun.lockb | Cargo.lock | go.sum)
-      deny "LOCKFILE_PROTECTION" "\"$basename\" is tool-generated; run the tool instead of editing it directly (e.g. npm install, cargo build, go mod tidy)."
+    *.lock | package-lock.json | npm-shrinkwrap.json | pnpm-lock.yaml | bun.lockb | go.sum | \
+    go.work.sum | lazy-lock.json | .terraform.lock.hcl | Package.resolved | gradle.lockfile)
+      deny "LOCKFILE_PROTECTION" "\"$basename\" is tool-generated; run the tool instead of editing it directly (e.g. npm install, cargo build, go mod tidy). If no tool generates this file, or you cannot run the tool (nix flake lock), ask the user to make the change."
       ;;
   esac
 }
