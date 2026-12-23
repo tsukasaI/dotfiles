@@ -1073,6 +1073,19 @@ locations stay hidden. Checked live the same day, after merge and pull: a
 sandboxed `bun` script could list `~/.gnupg` but got `EPERM` on both denied
 directories, and a sandboxed `git commit` with `commit.gpgsign` on succeeded.
 
+Update 2026-12-23: `**/*secret*` and `**/*credential*` were replaced, in both
+lists, by the same words with a listed extension plus fixed names
+(`**/secrets/**`, `**/credentials`, `**/.credentials*`,
+`**/.git-credentials`, `**/.dev.vars*`). The substring form also matched
+`.git/refs/heads/...` files of a branch such as `fix/g1-secret-mask`, and srt
+0.0.83 denies unlinking a read-denied path, which fits the ref lock file left
+behind in fini (inferred, not reproduced). Recovery and backup code names
+(`.txt`, `.pdf`) were added, also as `~/**/` rules, because a `**/` rule does
+not reach outside the working directory. Patterns are written in lowercase
+only: both layers ignored case that day (the Write tool refused `B2.PEM`
+under `Read(**/*.pem)`, and a sandboxed write to `LEFTHOOK.y` was refused
+under `~/**/lefthook.*`).
+
 Sandbox escape: `sandbox.allowUnsandboxedCommands: false`, so a
 `dangerouslyDisableSandbox` retry is refused instead of classifier-gated,
 and `excludedCommands` is the only unsandboxed path. Cost: commands that
