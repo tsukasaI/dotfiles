@@ -63,9 +63,12 @@ description: The code-reviewer gate between `gh pr create` and `gh pr merge` in 
   - `needs-decision`, and anything the implementer found on its own: file
     a GitHub issue labeled `needs-decision` (`gh label create
     needs-decision` if the label is missing) whose body starts with the
-    decision note below, after checking `gh issue list --label
-    needs-decision --search "<title>"` for a duplicate. Open issues never
-    block the merge.
+    decision note below, after scanning the titles from `gh issue list
+    --state all --label needs-decision --limit 200 --json number,title`
+    for a duplicate (`--search` needs every word to match, so it misses
+    reworded titles). An open issue asking the same question is a
+    duplicate: don't file. A closed one is not: file, quoting its
+    decision. Open issues never block the merge.
 - Decision note (`/triage` parses this shape; keep the marker and field
   names verbatim; `Severity` was added later, so older notes lack it):
   ```
@@ -89,11 +92,15 @@ description: The code-reviewer gate between `gh pr create` and `gh pr merge` in 
   reviewer run inside a Workflow has no agent id, so it always gets a fresh
   one.
 - Docs-only PR: no review when every changed path is `*.md` or under
-  `docs/`, excluding instruction files (`CLAUDE.md`, `AGENTS.md`,
-  `.claude/**`, `**/SKILL.md`, `rules/**`, `agents/**`). It may merge
-  without review; say so in the PR body. A diff that changes only comments
-  in code files still gets reviewed. In `dotfiles` only this and the
-  lock-only PR below skip the review: any other config-only PR there
+  `docs/`, excluding instruction files: any file whose text an agent loads
+  as instructions, such as `CLAUDE.md`, `AGENTS.md`, `.claude/**`,
+  `skills/**`, `rules/**`, `agents/**`, `output-styles/**`, and in
+  `dotfiles` `claude-code/hooks/compact-instructions.md`,
+  `claude-code/cloud/CLAUDE.cloud.md` and `pi/APPEND_SYSTEM.md`. If unsure
+  whether a file counts, it gets the review. A docs-only PR may merge
+  without review; say so in the PR body. A diff that changes only
+  comments in code files still gets reviewed. In `dotfiles` only this and
+  the lock-only PR below skip the review: any other config-only PR there
   changes the live harness.
 - Lock-only PR (`dotfiles`): no review when all of these hold, because the
   diff is then only revisions and hashes a reviewer can't judge:

@@ -11,13 +11,15 @@ const call = (tool: string, input: unknown) => ({
   tool_input: input,
 });
 
-// ROOT is the macOS sandbox temp dir; on Linux CI it can't be created.
+// Not under ROOT: prepush-sandbox denies writes there. srt always allows this
+// one, and it keeps the /tmp spelling that os.tmpdir() would lose.
+const WRITABLE = "/private/tmp/claude";
 const onMac = process.platform === "darwin";
 let tmp: string | null = null;
 beforeAll(() => {
   if (!onMac) return;
-  mkdirSync(ROOT, { recursive: true });
-  tmp = mkdtempSync(join(ROOT, "abguard-test-"));
+  mkdirSync(WRITABLE, { recursive: true });
+  tmp = mkdtempSync(join(WRITABLE, "abguard-test-"));
 });
 afterAll(() => {
   if (tmp) rmSync(tmp, { recursive: true, force: true });
@@ -25,7 +27,7 @@ afterAll(() => {
 // Not `if (!tmp) return`: that turned these tests into silent passes when the
 // temp dir could not be created. Off macOS they are reported as skipped instead.
 const tmpDir = (): string => {
-  if (!tmp) throw new Error("temp dir under ROOT was not created");
+  if (!tmp) throw new Error("temp dir was not created");
   return tmp;
 };
 
@@ -41,10 +43,10 @@ describe("allows", () => {
   test.each(["work", "my-session_2", "A1"])("session name %s", (session) =>
     expect(decide(call("snapshot", { session }))).toBeNull());
   test.skipIf(!onMac)("screenshot path under the allowed root", () => {
-    expect(decide(call("screenshot", { path: join(tmpDir(), "x", "a.png") }))).toBeNull();
+    expect(decide(call("screenshot", { path: join(tmpDir(), "x", "a.png") }), tmpDir())).toBeNull();
   });
   test.skipIf(!onMac)("screenshot path via /tmp spelling", () => {
-    expect(decide(call("screenshot", { path: join(tmpDir(), "a.png").replace("/private", "") }))).toBeNull();
+    expect(decide(call("screenshot", { path: join(tmpDir(), "a.png").replace("/private", "") }), tmpDir())).toBeNull();
   });
 });
 
@@ -74,8 +76,10 @@ describe("denies", () => {
   test("baseline outside root", () => expect(decide(call("diff_screenshot", { baseline: "/etc/passwd" }))).not.toBeNull());
   test.skipIf(!onMac)("symlink escape", () => {
     symlinkSync("/Users", join(tmpDir(), "link"));
-    expect(decide(call("screenshot", { path: join(tmpDir(), "link", "new", "a.png") }))).toContain("symlink");
+    expect(decide(call("screenshot", { path: join(tmpDir(), "link", "new", "a.png") }), tmpDir())).toContain("symlink");
   });
+  test("the default root is ROOT", () =>
+    expect(decide(call("screenshot", { path: "/private/tmp/claude/a.png" }))).toContain(`must be under ${ROOT}/`));
   test("file: URL", () => expect(decide(call("open", { url: "file:///etc/passwd" }))).not.toBeNull());
   test("javascript: URL", () => expect(decide(call("open", { url: "javascript:alert(1)" }))).not.toBeNull());
   test("data: URL", () => expect(decide(call("open", { url: "data:text/html,hi" }))).not.toBeNull());

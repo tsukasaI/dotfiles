@@ -9,10 +9,11 @@ shguard must parse the whole command. A command with a catalog row must match
 it; one with no row runs inside the sandbox, except the strict heads in
 `config.toml` (`[sandbox]`): `git`/`gh` subcommands without a row, `find`,
 shells, `sudo`/`xargs` and other wrappers, and tools that reach outside the
-sandbox (`security`, `nix`, `mv`). Use the built-ins first (`Grep` for content,
-`Glob` for filenames); `grep` ignores `.gitignore`, so prefer `rg`. `fd` and
-`rg` work on a directory named relative to the working directory; absolute
-paths under `/Users` are refused.
+sandbox (`security`, `nix`, `mv`). Where the session has the `Grep` and `Glob`
+tools, use them first; otherwise use `rg` for content and `fd` for filenames.
+`grep` ignores `.gitignore`, so prefer `rg`. `fd` and `rg` work on a directory
+named relative to the working directory; absolute paths under `/Users` are
+refused.
 
 ## A row-less command needs a line of its own
 
@@ -60,5 +61,9 @@ command). A word starting with `~` in option position is also refused, so
 
 ## In pi
 
-pi has no OS sandbox, so shguard relaxes nothing there: a command with no
-catalog row is refused, as are `sed`, `awk`, `curl` and interpreters.
+pi's bash runs in an OS sandbox with the same shguard relaxation as Claude
+Code. If the sandbox is not installed, shguard relaxes nothing: a command
+with no catalog row is refused, as are `sed`, `awk`, `curl` and
+interpreters. If it is installed but fails at session start, every bash call
+is refused ("bash is disabled this session"). `$HOME` is rewritten in pi,
+`$TMPDIR` is not.

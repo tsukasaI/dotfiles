@@ -107,6 +107,14 @@ content, ANSI-C raw strings, etc. still reach the fallback path, they just
 land on `deny` instead of `ask` once there); those rows above stay real
 gaps, just no longer silent ones under `bypassPermissions`.
 
+The rex execution and layout rows (`run`, `split`, `new`, `send`, `send-key`,
+`wait`, `zoom`, `focus`, `window new`/`close`, `block close`) are not covered
+by that floor: shguard allows them and only `permissions.ask` in
+`settings.json` prompts. Under `bypassPermissions` the prompt depends on
+Claude Code honouring ask rules in that mode, which its docs say it does but
+this setup has not tested. Remove the rows or their
+`sandbox.excludedCommands` entries before switching.
+
 ## 1. Malformed-input fail-closed mode
 
 `block-dangerous.sh` hard-blocks (exit 2, no override) on malformed JSON,
@@ -1065,6 +1073,20 @@ locations stay hidden. Checked live the same day, after merge and pull: a
 sandboxed `bun` script could list `~/.gnupg` but got `EPERM` on both denied
 directories, and a sandboxed `git commit` with `commit.gpgsign` on succeeded.
 
+Update 2026-12-23: `**/*secret*` and `**/*credential*` were replaced, in both
+lists, by the same words with a listed extension plus fixed names
+(`**/secrets/**`, `**/credentials`, `**/.credentials*`,
+`**/.git-credentials`, `**/.dev.vars*`). The substring form also matched
+`.git/refs/heads/...` files of a branch such as `fix/g1-secret-mask`, and srt
+0.0.83 denies unlinking a read-denied path, which fits the ref lock file left
+behind in fini (inferred, not reproduced). Recovery and backup code names
+(`.txt`, `.pdf`) were added, also as `~/**/` rules, because a `**/` rule does
+not reach outside the working directory. Patterns are written in lowercase
+only: both layers ignored case that day. For `Read` rules, the Read tool
+refused an uppercase `SECRET` name under `Read(**/*secret*)`. For the sandbox
+only a write was tested: `LEFTHOOK.y` was refused under `~/**/lefthook.*`. A
+sandboxed read of an uppercase name is still to be checked after merge.
+
 Sandbox escape: `sandbox.allowUnsandboxedCommands: false`, so a
 `dangerouslyDisableSandbox` retry is refused instead of classifier-gated,
 and `excludedCommands` is the only unsandboxed path. Cost: commands that
@@ -1170,6 +1192,11 @@ listed in its row and blocked by a named rule (`dotfiles-git-reset-discard-workt
 `dotfiles-gh-pr-checkout-force`, `-pr-merge-admin`); `git checkout`,
 `restore`, `clean`, `rm` get no row. Also allowed by decision: `gh pr merge`
 (review-gate decides when) and `git stash drop|clear`.
+
+Update 2026-12-15 (owner decision): the `gh pr checkout` row is removed.
+gh runs outside the sandbox, so its checkout is not bound by denyWrite.
+Checking out a branch is left to the user (`worktree-flow`:
+`git worktree add`).
 
 - **gap (pending upstream)** `git push --force-with-lease` stays refused
   although the owner wants it: the embedded `git-push-force-with-lease` is

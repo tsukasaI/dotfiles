@@ -82,6 +82,7 @@
         (jaLintFor pkgs)
         (pkgs.callPackage ./career-consistency.nix { opsDir = "/Users/${primaryUser}/engineer/ops"; })
         (pkgs.callPackage ./prepush-sandbox.nix { })
+        (pkgs.callPackage ./pi-bash-sandbox.nix { })
         (pkgs.callPackage ./claude-guards.nix {
           shguard = shguardFor pkgs;
           repoDir = "/Users/${primaryUser}/dotfiles";
@@ -113,7 +114,7 @@
         bun
         nodejs
         pnpm
-        pi-coding-agent # run via ~/.local/bin/pi-factory, not bare `pi`
+        pi-coding-agent # plain `pi` reads the key through ~/.pi/agent/auth.json
         agent-browser # run as a user-scope MCP server, not from Bash: Chromium can't launch in the Bash sandbox
 
         # Not `go`: it lags a minor release behind on a slower-moving alias.
@@ -160,7 +161,7 @@
           "mise"
           "yt-dlp"
           "apw"
-          "container"  # used by pi-factory --container
+          "container"  # used by pi-container
           "tursodatabase/tap/turso"  # not core "turso": that is a different DB engine
           "ariga/tap/atlas"
           "charmbracelet/tap/freeze"
@@ -168,7 +169,6 @@
 
         casks = [
           "ghostty"
-          "wezterm"
           "rex-app"
           "karabiner-elements"
           "session-manager-plugin"
@@ -185,12 +185,12 @@
           InitialKeyRepeat = 10;
           ApplePressAndHoldEnabled = false;
 
-          "com.apple.trackpad.scaling" = 3.0;
+          "com.apple.trackpad.scaling" = 10.0;
 
           "com.apple.swipescrolldirection" = true;
         };
 
-        ".GlobalPreferences"."com.apple.mouse.scaling" = 3.0;
+        ".GlobalPreferences"."com.apple.mouse.scaling" = 10.0;
 
         trackpad = {
           Clicking = true;
@@ -217,7 +217,7 @@
           };
           NSGlobalDomain = {
             "com.apple.mouse.doubleClickThreshold" = 0.15;
-            "com.apple.scrollwheel.scaling" = 3.0;
+            "com.apple.scrollwheel.scaling" = 10.0;
             "com.apple.trackpad.forceClick" = 1;
           };
         };

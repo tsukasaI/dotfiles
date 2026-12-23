@@ -7,11 +7,14 @@ description: How git and gh behave inside this Mac's Claude Code Bash sandbox an
 
 Patterns that the sandbox or shguard denies by mechanism, not by policy:
 
-- Never put `secret` or `credential` in a branch name: the ref lock file
-  (`.git/refs/heads/...secret....lock`) matches the `**/*secret*` /
-  `**/*credential*` sandbox denyRead glob, so `git switch -c` fails.
-- Create branches with `--no-track` (`git switch -c <b> --no-track origin/main`,
-  `git worktree add --no-track -b <b> <path> origin/main`): the sandbox
+- Never use a branch name with a segment that is exactly `secrets` or
+  `credentials`, or whose last segment is a denied file name
+  (`fix/client-secret.json`): the ref file under `.git/refs/heads/` matches a
+  sandbox denyRead glob, so sandboxed git can fail on it. `secret` or
+  `credential` inside a longer segment (`fix/secret-mask`) matches none.
+- `git worktree add` fails in the sandbox: create worktrees as the
+  `worktree-flow` skill says. Create other branches with `--no-track`
+  (`git switch -c <b> --no-track origin/main`): the sandbox
   write-protects `.git/config`, so recording the upstream fails. Set the
   upstream with the unsandboxed `git push -u origin <b>` instead.
 - The sandbox also write-protects `lefthook*`, `.lefthook*`, `.gitleaks.toml`,
@@ -42,7 +45,7 @@ Patterns that the sandbox or shguard denies by mechanism, not by policy:
 
 ## Excluded commands and what shguard allows
 
-`git push/fetch/pull/ls-remote`, `git remote prune`, `gh`,
+`git push/fetch/ls-remote`, `git pull --rebase origin main`, `git remote prune`, `gh`,
 `go mod download`/`go mod tidy`/`go get`, and the rex reads plus
 `rex session rename` (`whoami`, `ls`/`list`, `capture`, `ls`/`list`/`inspect`
 under `session`/`window`/`block`, `block types`) run outside the Bash
@@ -51,6 +54,11 @@ remotes can't resolve `github.com`, `gh` can't read the keychain, and `rex`
 can't reach the Rex server socket. Run each `rex` command standalone.
 `capture` returns the block's whole scrollback, so pick the block with `-b`;
 `rex --help` and `rex version` are refused.
+The execution and layout commands (`run`, `split`, `new`, `send`, `send-key`,
+`wait`, `zoom`, `focus`, `window new`/`close`, `block close`) are excluded
+too, but each call asks for approval, even in auto mode. `--env`,
+`--interactive` and the global options are refused. Never `send`/`send-key`
+to your own pane (`$REX_BLOCK`).
 
 - shguard allows everyday git/gh writes (commit, rebase, `reset --soft`,
   switch, stash, fetch/pull, push to a named remote,
@@ -63,10 +71,11 @@ can't reach the Rex server socket. Run each `rex` command standalone.
 - Only the exact prefixes listed there are excluded: for git, the bare form
   or `origin` after the subcommand or one of the listed flags (`git push`,
   `git push origin <branch>`, `git push -u origin <branch>`,
-  `git fetch origin`, `git remote prune origin`,
-  `git pull --rebase origin main`). Any other form, and any line with a
-  redirect or pipe, runs sandboxed and fails SSH, so put other flags after
-  `origin`.
+  `git fetch origin`, `git remote prune origin`). Any other form, and any
+  line with a redirect or pipe, runs sandboxed and fails SSH, so put other
+  flags after `origin`. For pull, only the exact
+  `git pull --rebase origin main` is excluded; for another branch, run
+  `git fetch origin`, then a sandboxed `git merge` or `git rebase`.
 - Every other git command, `git commit` included, runs sandboxed. GPG
   signing there needs both `sandbox.network.allowUnixSockets` (the agent
   sockets) and `~/.gnupg` in `sandbox.filesystem.allowRead`; without the

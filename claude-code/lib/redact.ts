@@ -25,11 +25,17 @@ export const REDACTIONS: Array<[RegExp, string]> = [
   [new RegExp(`${B}(?:AKIA|ASIA|ABIA|ACCA)[A-Z0-9]{16}\\b`, "g"), "[REDACTED:aws-key-id]"],
   [new RegExp(`${B}AIza[0-9A-Za-z_-]{35}`, "g"), "[REDACTED:google-key]"],
   [
+    // Anchored at the start of a [A-Za-z0-9_-] run, with a lookahead for the other
+    // two segments: a scan from every `eyJ` inside a long run is quadratic. $1 is
+    // the text before the first `eyJ` that follows a `-`, a JSON escape letter or
+    // the run start, which the rule leaves in place.
     new RegExp(
-      `${B}eyJ[A-Za-z0-9_-]{10,}\\.eyJ[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}\\b`,
+      `(?<![A-Za-z0-9_-])(?=[A-Za-z0-9_-]+\\.eyJ[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}\\b)` +
+        `((?:(?<=\\\\)[nrtbf])?(?:[A-Za-z0-9_-]*?-)??)` +
+        `eyJ[A-Za-z0-9_-]{10,}\\.eyJ[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}\\b`,
       "g",
     ),
-    "[REDACTED:jwt]",
+    "$1[REDACTED:jwt]",
   ],
   [new RegExp(`${B}Bearer\\s+[A-Za-z0-9._~+/=-]{20,}`, "g"), "Bearer [REDACTED:token]"],
   [new RegExp(`${B}[rs]k_(?:live|test)_[A-Za-z0-9]{16,}`, "g"), "[REDACTED:stripe-key]"],
@@ -65,7 +71,9 @@ export const REDACTIONS: Array<[RegExp, string]> = [
     // user:password@ in a URL. `"` and `\` are excluded so a match can't span
     // a JSON string boundary; a `/` before the `@` (path, port-then-path)
     // means it isn't userinfo.
-    new RegExp(`${B}([a-z][a-z0-9+.-]*:\\/\\/)[^\\s/:@"\\\\]+:[^\\s/@"\\\\]+@`, "gi"),
+    // The last scheme character, not a scan of the whole scheme: a scan from each start
+    // in a long run of scheme characters is quadratic. $1 keeps the scheme as written.
+    new RegExp(`([a-z0-9+.-]:\\/\\/)[^\\s/:@"\\\\]+:[^\\s/@"\\\\]+@`, "gi"),
     "$1[REDACTED:url-creds]@",
   ],
 ];

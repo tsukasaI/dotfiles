@@ -2,7 +2,6 @@
 import { readFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { abbreviateHome } from "../../claude-code/lib/home-path.ts";
-import { GOAL_ENTRY } from "../extensions/goal.ts";
 import { piAgentDir } from "./agent-dir.ts";
 import { logsDbPath, openLogsDb, warnIfLogsDbTooLarge } from "../../claude-code/lib/logs-db.ts";
 import { redactTranscript } from "../../claude-code/lib/redact.ts";
@@ -64,23 +63,17 @@ export function parseSession(lines: string[]): PiSessionMeta {
 			m.formatVersion = num(e.version);
 			continue;
 		}
-		const addUsage = (u: any) => {
+		if (e.type !== "message") continue;
+		const msg = e.message ?? {};
+		// toolResult usage is a subagent's or advisor's spend; leaving it out would undercount the session.
+		const u = msg.usage;
+		if (u && (msg.role === "assistant" || msg.role === "toolResult")) {
 			m.inputTokens += num(u.input);
 			m.outputTokens += num(u.output);
 			m.cacheReadTokens += num(u.cacheRead);
 			m.cacheWriteTokens += num(u.cacheWrite);
 			m.costUsd += num(u.cost?.total);
-		};
-		// goal.ts's evaluator calls are not messages; each goal entry carries its own call's usage (as statusline counts it).
-		if (e.type === "custom" && e.customType === GOAL_ENTRY && e.data?.evalUsage) {
-			addUsage(e.data.evalUsage);
-			continue;
 		}
-		if (e.type !== "message") continue;
-		const msg = e.message ?? {};
-		// toolResult usage is a subagent's or advisor's spend; leaving it out would undercount the session.
-		const u = msg.usage;
-		if (u && (msg.role === "assistant" || msg.role === "toolResult")) addUsage(u);
 		if (msg.role === "user") m.numUser++;
 		else if (msg.role === "assistant") {
 			m.numAssistant++;
@@ -129,9 +122,20 @@ export function defaultDbPath(home: string): string {
 	return process.env.PI_SESSION_LOG_DB ?? logsDbPath(home);
 }
 
-export function saveSession(dbPath: string, transcript: string, endReason: string, home: string): PiSessionMeta | undefined {
+export function saveSession(
+	dbPath: string,
+	transcript: string,
+	endReason: string,
+	home: string,
+	overrides?: { sessionId: string; projectDir: string },
+): PiSessionMeta | undefined {
 	const meta = parseSession(transcript.split("\n").filter((l) => l.trim()));
 	if (!meta.sessionId) return undefined;
+	if (overrides) {
+		meta.sessionId = overrides.sessionId;
+		meta.cwd = overrides.projectDir;
+	}
+	const redacted = redactTranscript(transcript);
 	const db = openLogsDb(dbPath, SCHEMA);
 	try {
 		db.transaction(() => {
@@ -157,7 +161,6 @@ export function saveSession(dbPath: string, transcript: string, endReason: strin
 				meta.numUser,
 				meta.numAssistant,
 			);
-			const redacted = redactTranscript(transcript);
 			db.prepare(`INSERT OR REPLACE INTO pi_transcript_raw (session_id, transcript_jsonl, size_bytes) VALUES (?, ?, ?)`).run(
 				meta.sessionId,
 				redacted,

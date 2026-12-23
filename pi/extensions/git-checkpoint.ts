@@ -19,22 +19,24 @@ const IDENTITY_ENV = {
 
 type GitResult = { code: number; stdout: string; stderr: string };
 
-function git(cwd: string, args: string[], env: Record<string, string> = {}): Promise<GitResult> {
+function git(cwd: string, args: string[], env: Record<string, string> = {}, input = ""): Promise<GitResult> {
 	return new Promise((resolve) => {
-		execFile(
+		const child = execFile(
 			"git",
 			args,
-			{ cwd, env: { ...process.env, ...env }, timeout: 30_000, maxBuffer: 16 * 1024 * 1024 },
+			{ cwd, env: { ...process.env, ...env }, timeout: 30_000, maxBuffer: 128 * 1024 * 1024 },
 			(err, stdout, stderr) => {
 				const code = err ? (typeof (err as { code?: unknown }).code === "number" ? (err as { code: number }).code : 1) : 0;
 				resolve({ code, stdout: String(stdout), stderr: String(stderr) });
 			},
 		);
+		child.stdin?.on("error", () => {});
+		child.stdin?.end(input);
 	});
 }
 
-async function gitOk(cwd: string, args: string[], env?: Record<string, string>): Promise<string> {
-	const r = await git(cwd, args, env);
+async function gitOk(cwd: string, args: string[], env?: Record<string, string>, input?: string): Promise<string> {
+	const r = await git(cwd, args, env, input);
 	if (r.code !== 0) throw new Error(`git ${args[0]} failed: ${r.stderr.trim() || `exit ${r.code}`}`);
 	return r.stdout.trim();
 }
@@ -60,7 +62,26 @@ export async function createCheckpoint(cwd: string, sessionId: string, label: st
 		if (existsSync(realIndex)) copyFileSync(realIndex, indexFile);
 		const env = { GIT_INDEX_FILE: indexFile };
 
+		// git runs `git status` inside a nested repo it already tracks, and that repo's config can name a command to run.
+		// `add` takes an untracked one without entering it. Paths go through stdin: git rewrites an NFD path given as an
+		// argument to NFC on macOS, so the entry would stay. Not only the ones with a .git: one can appear before `add`.
+		const entries = async () => (await gitOk(root, ["ls-files", "-s", "-z"], env)).split("\0").filter(Boolean);
+		const pathOf = (entry: string) => entry.slice(entry.indexOf("\t") + 1);
+		const nested = (await entries()).filter((e) => e.startsWith("160000 "));
+		const updateIndex = (lines: string[]) => gitOk(root, ["update-index", "-z", "--index-info"], env, lines.map((l) => `${l}\0`).join(""));
+		if (nested.length > 0) await updateIndex(nested.map((e) => `0 ${"0".repeat(e.split(" ")[1].length)}\t${pathOf(e)}`));
+
 		await gitOk(root, ["add", "-A", "--", "."], env);
+
+		if (nested.length > 0) {
+			const now = (await entries()).map((e) => pathOf(e).normalize("NFC"));
+			const gone = nested.filter((e) => {
+				const path = pathOf(e).normalize("NFC");
+				return existsSync(join(root, path)) && !now.some((p) => p === path || p.startsWith(`${path}/`));
+			});
+			if (gone.length > 0) await updateIndex(gone);
+		}
+
 		const tree = await gitOk(root, ["write-tree"], env);
 
 		const prefix = `${REF_ROOT}/${sessionId}/`;
@@ -157,7 +178,7 @@ export default function gitCheckpoint(pi: ExtensionAPI) {
 				case "diff": {
 					const sha = await resolve(arg);
 					if (!sha) return say("Usage: /checkpoints diff <n>  (n from /checkpoints list)", "warning");
-					const stat = await gitOk(root, ["diff", "--stat", sha]);
+					const stat = await gitOk(root, ["diff", "--stat", "--ignore-submodules=dirty", sha]);
 					return say(stat ? `Changes since checkpoint ${arg} (tracked files):\n${stat}` : `No tracked changes since checkpoint ${arg}.`);
 				}
 				case "restore": {

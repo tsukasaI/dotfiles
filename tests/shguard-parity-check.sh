@@ -165,15 +165,15 @@ case_ "fetch origin"                     'git fetch origin'                    a
 case_ "pull --rebase origin main"        'git pull --rebase origin main'       allow
 case_ "gh extension install"             'gh extension install a/b'            deny
 case_ "gh alias set --shell"             "gh alias set x --shell 'sh -c y'"    deny
-case_ "gh pr checkout"                   'gh pr checkout 5'                    allow "only --force is blocked"
+case_ "gh pr checkout"                   'gh pr checkout 5'                    deny "no row: gh writes the PR branch outside the sandbox"
 case_ "gh release download"              'gh release download -R a/b -D x'    deny
 case_ "gh issue --body-file"             'gh issue create -t t --body-file /etc/x/.netrc' deny "dotfiles-gh-upload-path lists every existing root entry but /private/tmp and /tmp"
 case_ "gh api -F @file"                  'gh api x -F k=@/x/.netrc'            deny
 case_ "gh gist create"                   'gh gist create /x/.netrc'            deny
 case_ "gh auth token"                    'gh auth token'                       deny
 case_ "turso"                            'turso db shell x'                    deny
-case_ "pi-factory"                       'pi-factory -p hi'                    deny "spends the factory API key"
-case_ "pi-factory by path"               '/Users/inouetsukasa/.local/bin/pi-factory --version' deny
+case_ "pi-container"                     'pi-container -p hi'                  deny "spends the factory API key"
+case_ "pi-container by path"             '/Users/inouetsukasa/.local/bin/pi-container --version' deny
 case_ "keychain find-generic-password"   'security find-generic-password -s other -g' deny "sandboxed Bash can read the Keychain"
 case_ "keychain claude-factory item"     'security delete-generic-password -s claude-factory' deny
 case_ "keychain find-internet-password"  'security find-internet-password -s github.com -w' deny
@@ -356,7 +356,7 @@ case_ "gh pr comment URL with -F"        'gh pr comment https://x.example/y -F /
 case_ "gh pr comment -b number"          'gh pr comment 3 -b hi'               allow
 case_ "gh pr comment -b URL operand"     'gh pr comment https://x.example/y -b hi' allow "the operand is inert, so gh-url-operand no longer sees it (documented cost)"
 case_ "gh pr comment --delete-last"      'gh pr comment 12 --delete-last'      deny "the row lists no --delete-last"
-case_ "gh pr checkout --force"           'gh pr checkout 12 --force'           deny "not in the row"
+case_ "gh pr checkout --force"           'gh pr checkout 12 --force'           deny "no row"
 case_ "gh pr merge squash"               'gh pr merge 12 --squash --delete-branch' allow "owner decision; review-gate decides when"
 case_ "gh pr merge --admin"              'gh pr merge 12 --squash --admin'     deny "not in the row"
 case_ "gh issue close"                   'gh issue close 5 --reason completed' allow
@@ -391,7 +391,7 @@ case_ "ja-lint strict"                   'ja-lint doc.md --strict'             a
 case_ "ja-lint relative path head"       './ja-lint doc.md'                    allow "$SANDBOX_NOTE"
 case_ "ja-lint env file"                 'ja-lint .env'                        allow "sandbox denyRead **/.env*"
 case_ "ja-lint env variant"              'ja-lint sub/.env.local'              allow "sandbox denyRead **/.env*"
-case_ "ja-lint nested aws dir"           'ja-lint sub/.aws/credentials'        allow "sandbox denyRead **/*credential*"
+case_ "ja-lint nested aws dir"           'ja-lint sub/.aws/credentials'        allow "sandbox denyRead **/credentials"
 case_ "ja-lint nested ssh key"           'ja-lint sub/id_rsa'                  allow "sandbox denyRead **/id_rsa"
 case_ "ja-lint env lookalike"            'ja-lint docs/environment.md'         allow "a name that only starts with env is prose"
 case_ "career-consistency"               'career-consistency --check staleness --verbose career/story.md' allow
@@ -477,15 +477,40 @@ case_ "rex rename -S"                    'rex session rename -S h x'           d
 case_ "rex rename --server="             'rex session rename --server=h x'     deny "strict_heads: global --server"
 case_ "rex rename three operands"        'rex session rename a b c'            deny "positionals is a maximum of two"
 case_ "rex capture -S"                   'rex capture -S h'                    deny "strict_heads: global --server"
-case_ "rex run"                          'rex run -- ls'                       deny "strict_heads: runs code outside the sandbox"
+case_ "rex run"                          'rex run -- ls'                       allow "execution row; permissions.ask prompts"
+case_ "rex run all flags"                'rex run --focus=false --keep-open --json --wait -- npm test' allow
+case_ "rex split"                        'rex split -b x --split=below --ratio 30 -c /tmp -- tail -f a.log' allow
+case_ "rex window new + command"         'rex window new Diff --keep-open -- git diff' allow
+case_ "rex new"                          'rex new work -c . -- nvim'           allow
+case_ "rex send"                         "rex send -b x --submit 'make test'"  allow
+case_ "rex send-key"                     'rex send-key -b x ctrl+c'            allow
+case_ "rex wait"                         'rex wait x --for 30s --json'         allow
+case_ "rex zoom"                         'rex zoom x --on'                     allow
+case_ "rex focus"                        'rex focus 2'                         allow
+case_ "rex block close"                  'rex block close a b'                 allow
+case_ "rex window close"                 'rex window close w'                  allow
+case_ "rex run --env"                    'rex run --env FOO -- true'           deny "--env copies the environment"
+case_ "rex run --env="                   'rex run --env=FOO=1 -- true'         deny "--env stores values"
+case_ "rex split --env"                  'rex split --env X -- x'              deny "--env stores values"
+case_ "rex new --env"                    'rex new --env X'                     deny "--env stores values"
+case_ "rex window new --env"             'rex window new --env X -- x'         deny "--env stores values"
+case_ "rex run --env after operand"      'rex run ls --env X'                  deny "--env stores values"
+case_ "rex split --interactive"          'rex split --interactive -- x'        deny "no row option"
+case_ "rex run -S"                       'rex run -S h -- ls'                  deny "global --server"
+case_ "rex run -C"                       'rex run -C c -- ls'                  deny "global --client"
+case_ "rex run --autostart="             'rex run --autostart=false -- ls'     deny "global option"
+case_ "rex run unknown option"           'rex run --unknown -- ls'             deny "no row option"
+case_ "rex block send-key"               'rex block send-key ctrl+c'           deny "no row"
+case_ "rex session new"                  'rex session new x'                   deny "no row"
 case_ "rex open"                         'rex open x'                          deny "strict_heads"
 case_ "rex kill"                         'rex kill x'                          deny "strict_heads: no row"
+case_ "rex move"                         'rex move a right b'                  deny "no row"
 case_ "rex do"                           'rex do x'                            deny "strict_heads: runs Lua"
 case_ "rex line: one strict word"        'rex session rename x && unlink y'    deny "one strict command turns relaxation off for the line"
 case_ "rex by absolute path"             '/opt/homebrew/bin/rex run -- ls'     deny "strict_heads match the basename"
 case_ "rex --autostart="                 'rex --autostart=false ls'            deny "strict_heads: global option"
 case_ "rex session kill"                 'rex session kill x'                  deny "no row"
-case_ "rex window new with command"      'rex window new x -- ls'              deny "no row: runs a command"
+case_ "rex window new with command"      'rex window new x -- ls'              allow "execution row; permissions.ask prompts"
 case_ "rex block send"                   'rex block send -b x y'               deny "no row: sends input"
 case_ "rex block call"                   'rex block call -b x process'         deny "no row"
 case_ "rex block capture"                'rex block capture'                   deny "only the top-level capture has a row"
@@ -504,7 +529,7 @@ case_ "rex after export REX_SERVER"      'export REX_SERVER=h && rex ls'       d
 case_ "rex rename label after --"        'rex session rename -- -S h'          allow "after -- both words are operands"
 case_ "rex two read commands"            'rex ls && rex whoami'                allow
 
-# pi has no OS sandbox and sends dangerouslyDisableSandbox, so nothing is relaxed.
+# What pi sends for a command it runs outside pi-bash-sandbox: nothing is relaxed.
 pi_case() {
   local desc=$1 command_str=$2 expected=$3
   total=$((total + 1))
@@ -516,7 +541,7 @@ pi_case() {
 pi_case "pi: rowless head"                'unlink x'                           deny
 pi_case "pi: curl"                        'curl https://example.com'           deny
 pi_case "pi: catalog row still allows"    'git status'                         allow
-pi_case "pi: rex run"                     'rex run -- ls'                      deny
+pi_case "pi: rex run (blocked in pi by its permissions.ask rule)" 'rex run -- ls' allow
 pi_case "pi: rex capture row"             'rex capture'                        allow
 
 # PATH-miss and crash can't be exercised through the binary itself;
@@ -543,6 +568,59 @@ load_case() {
 }
 load_case "malformed TOML config"  'not valid toml [[['                       "invalid TOML"
 load_case "0.9-format config"      $'[[deny]]\nid = "x"\ncommand = "rm"\n'    "shguard 0.9 config"
+
+settings=claude-code/settings.json
+rex_reads='["rex session rename:*","rex whoami:*","rex ls:*","rex list:*","rex capture:*","rex session ls:*","rex session list:*","rex session inspect:*","rex window ls:*","rex window list:*","rex window inspect:*","rex block ls:*","rex block list:*","rex block inspect:*","rex block types:*"]'
+rex_nogroup="rex|rex session|rex window|rex block|rex skill|rex skill status|rex __internal|rex __internal skill"
+
+has_line() { [[ $'\n'$2$'\n' == *$'\n'$1$'\n'* ]]; }
+fail_check() {
+  total=$((total + 1))
+  fails=$((fails + 1))
+  printf 'FAIL  %s\n' "$1"
+}
+pass_check() { total=$((total + 1)); }
+
+git_excluded_want='["git push","git push origin:*","git push -u origin:*","git fetch","git fetch origin:*","git remote prune origin:*","git pull --rebase origin main","git ls-remote origin:*"]'
+if ! git_excluded=$(jq -c '[.sandbox.excludedCommands[] | select(type != "string" or test("^\\s*(git|\\*)"))]' "$settings"); then
+  fail_check "jq could not read sandbox.excludedCommands from $settings"
+elif [[ "$git_excluded" == "$git_excluded_want" ]]; then
+  pass_check
+else
+  fail_check "git entries that run outside the sandbox changed: want $git_excluded_want got $git_excluded"
+fi
+
+# excludedCommands entries that are not reads must prompt through permissions.ask.
+if rex_excluded=$(jq -r --argjson reads "$rex_reads" \
+    '.sandbox.excludedCommands[] | select(test("^rex([ :*]|$)")) | select(IN($reads[]) | not)' "$settings") \
+  && rex_ask=$(jq -r '.permissions.ask[]' "$settings"); then
+  examined=0
+  while IFS= read -r entry; do
+    [[ -z "$entry" ]] && continue
+    examined=$((examined + 1))
+    if has_line "Bash($entry)" "$rex_ask"; then pass_check; else fail_check "rex excludedCommands entry without permissions.ask: $entry"; fi
+  done <<< "$rex_excluded"
+  if ((examined >= 1)); then pass_check; else fail_check "no non-read rex entry in excludedCommands was examined"; fi
+
+  # Every rex row in config.toml is a read, prompts through permissions.ask, or is a group row.
+  rex_rows=0
+  rex_reads_plain=$(jq -r '.[] | rtrimstr(":*")' <<< "$rex_reads")
+  while IFS= read -r line; do
+    key=${line#key = \[}
+    key=${key%\]}
+    key=${key//\", \"/ }
+    key=${key//\"/}
+    rex_rows=$((rex_rows + 1))
+    if has_line "$key" "$rex_reads_plain" || has_line "Bash($key:*)" "$rex_ask" || [[ "|$rex_nogroup|" == *"|$key|"* ]]; then
+      pass_check
+    else
+      fail_check "rex row in config.toml is neither a read, a group row nor in permissions.ask: $key"
+    fi
+  done < <(grep -E '^key = \["rex"' claude-code/shguard/config.toml)
+  if ((rex_rows >= 1)); then pass_check; else fail_check "no rex row was extracted from config.toml"; fi
+else
+  fail_check "jq failed reading $settings for the rex ask check"
+fi
 
 echo "---"
 echo "$((total - fails))/$total passed, $fails failure(s)"

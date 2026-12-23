@@ -9,14 +9,13 @@ Personal dotfiles for macOS (Apple Silicon) managed with nix-darwin.
 ├── nix-darwin/    # System configuration (packages, Homebrew, macOS defaults)
 ├── nvim/          # Neovim with lazy.nvim
 ├── zsh/           # Shell config and aliases
-├── ghostty/       # Terminal emulator (primary)
-├── wezterm/       # Terminal emulator (fallback)
+├── ghostty/       # Terminal emulator
 ├── karabiner/     # Keyboard remapping
 ├── ssh/           # SSH client config
 ├── mise/          # Near-empty on purpose; toolchains come from Nix
 ├── git/           # Git configuration
 ├── claude-code/   # Global Claude Code config (settings, hooks, skills, agents, rules)
-├── pi/            # Pi coding agent (API-key billing): settings, extensions, prompts
+├── pi/            # Pi coding agent (API-key billing): settings, extensions, themes
 ├── docs/          # Investigation memos for this repo
 └── tests/         # shellcheck / shguard parity / rules sync checks (CI + lefthook)
 ```
@@ -56,7 +55,7 @@ Declarative system configuration via Nix Flakes.
 
 **Packages** and **Homebrew Casks**: see [`nix-darwin/flake.nix`](nix-darwin/flake.nix) (`environment.systemPackages` and `homebrew.casks`) — the source of truth; not duplicated here to avoid drift.
 
-**macOS defaults** (`system.defaults`): fastest key repeat (`KeyRepeat=1`, `InitialKeyRepeat=10`), press-and-hold character picker disabled, trackpad/mouse tracking speed maxed (`3.0`). Requires logout after `darwin-rebuild switch` to take effect.
+**macOS defaults**: see `system.defaults` in [`nix-darwin/flake.nix`](nix-darwin/flake.nix) for the values. Key repeat, pointer tracking and scroll speed are set beyond the fastest System Settings allows, so moving one of those sliders overrides the value until the next `darwin-rebuild switch`. Requires logout after `darwin-rebuild switch` to take effect.
 
 **Standalone**: Claude Code (native installer, auto-updates)
 
@@ -84,7 +83,7 @@ Zsh with modern CLI aliases:
 
 ## Terminal
 
-Primary: Ghostty (GitHub Dark theme, BlexMono Nerd Font, 80% opacity). WezTerm is kept as a fallback.
+Ghostty (GitHub Dark theme, BlexMono Nerd Font, 80% opacity).
 
 ## Claude Code
 
@@ -100,7 +99,7 @@ claude-code/
 ├── hooks/               # PreToolUse/PreCompact/SessionEnd hooks (see hooks/README.md)
 ├── lib/                 # Shared code for the hooks (transcript parsing, redaction)
 ├── mod/                 # dotfiles-mod plugin (rule guards, $HOME rewrite, panes)
-├── rules/ skills/ agents/ themes/   # → ~/.claude/
+├── rules/ skills/ agents/ themes/ output-styles/   # → ~/.claude/
 ├── scripts/             # Manual-only tools (push-to-turso.sh)
 └── shguard/
     └── config.toml       # Rules for the shguard binary (PreToolUse Bash guardrail)
@@ -113,10 +112,11 @@ wired and what it allows: the shguard row in `claude-code/hooks/README.md`.
 
 ### Managing the ruleset
 
-`claude-code/shguard/config.toml` is Claude-edit-blocked (see `block-config-edit.sh`); changes
-need to be applied manually. See the `hooks-guardrails` skill for the safe-change procedure
-and `docs/shguard-migration-deltas.md` for the history of behavior differences found and
-resolved during the migration from the old hand-written hook.
+Claude can edit `claude-code/shguard/config.toml`, but the hook reads a store copy
+(`nix-darwin/claude-guards.nix`): a change goes live only when the user runs
+`sudo darwin-rebuild switch` after reading `guard-diff`. See the `hooks-guardrails` skill for the
+safe-change procedure and `docs/shguard-migration-deltas.md` for the history of behavior
+differences found and resolved during the migration from the old hand-written hook.
 
 A `[[row]]` block allows a command shape (every row widens Allow); a `[[rule]]` block
 (outcome `block` or `ask`) can only raise a decision, and its `id` is its only reason text.
@@ -143,7 +143,7 @@ see the `Read(...)` entries there (secrets, credentials, `.env*`, private keys).
 
 ## Pi
 
-`pi/` configures the pi coding agent (`pi-coding-agent` from nixpkgs), run through `pi-factory` so it bills an API key instead of the Claude Code
+`pi/` configures the pi coding agent (`pi-coding-agent` from nixpkgs), run as plain `pi`, which bills an API key read from Keychain instead of the Claude Code
 subscription. Its extensions reuse the Claude Code guardrails rather than
 copying them: shguard gates bash, `file-guard` applies the `Read(...)` deny
 rules and `block-config-edit.sh` to file tools, and `style-guards` runs
