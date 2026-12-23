@@ -380,7 +380,7 @@ case_ "ja-lint strict"                   'ja-lint doc.md --strict'             a
 case_ "ja-lint relative path head"       './ja-lint doc.md'                    allow "$SANDBOX_NOTE"
 case_ "ja-lint env file"                 'ja-lint .env'                        allow "sandbox denyRead **/.env*"
 case_ "ja-lint env variant"              'ja-lint sub/.env.local'              allow "sandbox denyRead **/.env*"
-case_ "ja-lint nested aws dir"           'ja-lint sub/.aws/credentials'        allow "sandbox denyRead **/*credential*"
+case_ "ja-lint nested aws dir"           'ja-lint sub/.aws/credentials'        allow "sandbox denyRead **/credentials"
 case_ "ja-lint nested ssh key"           'ja-lint sub/id_rsa'                  allow "sandbox denyRead **/id_rsa"
 case_ "ja-lint env lookalike"            'ja-lint docs/environment.md'         allow "a name that only starts with env is prose"
 case_ "career-consistency"               'career-consistency --check staleness --verbose career/story.md' allow
