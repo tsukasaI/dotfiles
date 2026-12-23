@@ -251,10 +251,6 @@ rest = "path"
 opt = [{ short = "n", long = "dry-run" }, { short = "v", long = "verbose" }, { short = "k" }]
 
 # Body files take "path", not "inert", so dotfiles-gh-upload-path sees them.
-# The operands of the rows that take -F/--body-file (pr edit, comment, merge,
-# review; issue comment, edit) are "inert", so dotfiles-gh-body-file-scratchpad
-# does not hit a PR or issue number; the cost is that gh-url-operand no longer
-# sees a URL operand in them.
 # Left out everywhere: -w/--web (opens a browser), --attach (uploads files),
 # -e/--editor (waits for an editor).
 
@@ -288,7 +284,7 @@ source = "https://cli.github.com/manual/gh_pr_edit"
 cwd_sensitive = true
 order = "permute"
 dashdash = "ends"
-positionals = ["inert"]
+positionals = ["path"]
 opt = [
   { short = "t", long = "title", value = { takes = "inert" } },
   { short = "b", long = "body", value = { takes = "inert" } },
@@ -310,7 +306,7 @@ source = "https://cli.github.com/manual/gh_pr_comment"
 cwd_sensitive = true
 order = "permute"
 dashdash = "ends"
-positionals = ["inert"]
+positionals = ["path"]
 opt = [
   { short = "b", long = "body", value = { takes = "inert" } },
   { short = "F", long = "body-file", value = { takes = "path" } },
@@ -354,7 +350,7 @@ source = "https://cli.github.com/manual/gh_pr_merge"
 cwd_sensitive = true
 order = "permute"
 dashdash = "ends"
-positionals = ["inert"]
+positionals = ["path"]
 opt = [
   { short = "s", long = "squash" },
   { short = "m", long = "merge" },
@@ -390,7 +386,7 @@ source = "https://cli.github.com/manual/gh_issue_comment"
 cwd_sensitive = true
 order = "permute"
 dashdash = "ends"
-positionals = ["inert"]
+positionals = ["path"]
 opt = [
   { short = "b", long = "body", value = { takes = "inert" } },
   { short = "F", long = "body-file", value = { takes = "path" } },
@@ -403,7 +399,7 @@ source = "https://cli.github.com/manual/gh_issue_edit"
 cwd_sensitive = true
 order = "permute"
 dashdash = "ends"
-positionals = ["inert"]
+positionals = ["path"]
 opt = [
   { short = "t", long = "title", value = { takes = "inert" } },
   { short = "b", long = "body", value = { takes = "inert" } },
@@ -635,7 +631,9 @@ reason = "gh uploads this file outside the sandbox: write it under /private/tmp/
 
 # A rule cannot say "only under", so this lists every first byte but "/" that
 # the loader accepts ("." takes two bytes: a bare "." prefix is rejected).
-# Absolute paths are dotfiles-gh-upload-path's.
+# Absolute paths are dotfiles-gh-upload-path's. The digits are left out because
+# a target also hits the operand, so they would refuse every PR and issue
+# number; the two rules after this one add them where there is no operand.
 [[rule]]
 id = "dotfiles-gh-body-file-scratchpad"
 key = ["gh"]
@@ -651,9 +649,7 @@ targets = [
   { pat = "\u001D", kind = "prefix" }, { pat = "\u001E", kind = "prefix" }, { pat = "\u001F", kind = "prefix" },
   { pat = " ", kind = "prefix" }, { pat = "!", kind = "prefix" }, { pat = "\"", kind = "prefix" }, { pat = "#", kind = "prefix" },
   { pat = "%", kind = "prefix" }, { pat = "&", kind = "prefix" }, { pat = "'", kind = "prefix" }, { pat = "(", kind = "prefix" }, { pat = ")", kind = "prefix" },
-  { pat = "*", kind = "prefix" }, { pat = "+", kind = "prefix" }, { pat = ",", kind = "prefix" }, { pat = "-", kind = "prefix" }, { pat = "0", kind = "prefix" },
-  { pat = "1", kind = "prefix" }, { pat = "2", kind = "prefix" }, { pat = "3", kind = "prefix" }, { pat = "4", kind = "prefix" }, { pat = "5", kind = "prefix" },
-  { pat = "6", kind = "prefix" }, { pat = "7", kind = "prefix" }, { pat = "8", kind = "prefix" }, { pat = "9", kind = "prefix" }, { pat = ":", kind = "prefix" },
+  { pat = "*", kind = "prefix" }, { pat = "+", kind = "prefix" }, { pat = ",", kind = "prefix" }, { pat = "-", kind = "prefix" }, { pat = ":", kind = "prefix" },
   { pat = ";", kind = "prefix" }, { pat = "<", kind = "prefix" }, { pat = "=", kind = "prefix" }, { pat = ">", kind = "prefix" }, { pat = "?", kind = "prefix" },
   { pat = "@", kind = "prefix" }, { pat = "A", kind = "prefix" }, { pat = "B", kind = "prefix" }, { pat = "C", kind = "prefix" }, { pat = "D", kind = "prefix" },
   { pat = "E", kind = "prefix" }, { pat = "F", kind = "prefix" }, { pat = "G", kind = "prefix" }, { pat = "H", kind = "prefix" }, { pat = "I", kind = "prefix" },
@@ -698,7 +694,29 @@ targets = [
   { pat = ".\u007F", kind = "prefix" },
 ]
 outcome = "block"
-reason = "gh uploads this file outside the sandbox: write the body with the Write tool under /private/tmp/claude-501 and pass that absolute path (/private/tmp/claude-501/...) to -F/--body-file."
+reason = "gh uploads this file outside the sandbox: write the body with the Write tool under /private/tmp/claude-501 and pass that absolute path (/private/tmp/claude-501/...) to -F/--body-file. Name the PR or issue by number."
+
+[[rule]]
+id = "dotfiles-gh-pr-create-body-file-digit"
+key = ["gh", "pr", "create"]
+opts = [["-F", "--body-file"]]
+targets = [
+  { pat = "0", kind = "prefix" }, { pat = "1", kind = "prefix" }, { pat = "2", kind = "prefix" }, { pat = "3", kind = "prefix" }, { pat = "4", kind = "prefix" },
+  { pat = "5", kind = "prefix" }, { pat = "6", kind = "prefix" }, { pat = "7", kind = "prefix" }, { pat = "8", kind = "prefix" }, { pat = "9", kind = "prefix" },
+]
+outcome = "block"
+reason = "gh uploads this file outside the sandbox: pass an absolute path under /private/tmp/claude-501 to -F/--body-file."
+
+[[rule]]
+id = "dotfiles-gh-issue-create-body-file-digit"
+key = ["gh", "issue", "create"]
+opts = [["-F", "--body-file"]]
+targets = [
+  { pat = "0", kind = "prefix" }, { pat = "1", kind = "prefix" }, { pat = "2", kind = "prefix" }, { pat = "3", kind = "prefix" }, { pat = "4", kind = "prefix" },
+  { pat = "5", kind = "prefix" }, { pat = "6", kind = "prefix" }, { pat = "7", kind = "prefix" }, { pat = "8", kind = "prefix" }, { pat = "9", kind = "prefix" },
+]
+outcome = "block"
+reason = "gh uploads this file outside the sandbox: pass an absolute path under /private/tmp/claude-501 to -F/--body-file."
 
 # One operand and only --get, so this row reads a value: a second operand,
 # --add, --unset, --file, --global, -e and --list all fall outside it. The
@@ -866,7 +884,7 @@ source = "https://cli.github.com/manual/gh_pr_review"
 cwd_sensitive = true
 order = "permute"
 dashdash = "ends"
-positionals = ["inert"]
+positionals = ["path"]
 opt = [
   { short = "c", long = "comment" },
   { short = "b", long = "body", value = { takes = "inert" } },

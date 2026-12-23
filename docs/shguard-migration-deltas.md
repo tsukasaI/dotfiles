@@ -1226,12 +1226,12 @@ two-byte prefixes because a bare `.` prefix is rejected).
 Absolute paths stay with `dotfiles-gh-upload-path`, now documented as
 `/private/tmp/claude-501/...` only.
 
-- The six rows that take `-F/--body-file` and an operand (`gh pr edit`,
-  `comment`, `merge`, `review`; `gh issue comment`, `edit`) now declare the
-  operand `inert`, so a PR or issue number is not hit by the new rule.
-- **cost** `gh-url-operand` no longer sees a URL operand in those rows, with
-  or without `-F`: no rule sees an `inert` word. Accepted by the owner on
-  2026-12-23: these writes leave a history on GitHub.
+- A target also hits the operand, so digits are left out of the rule: they
+  would refuse every PR and issue number in the six rows that take both
+  (`gh pr edit`, `comment`, `merge`, `review`; `gh issue comment`, `edit`).
+  Two rules add the digits for `gh pr create` and `gh issue create`.
+- **cost** in those six rows a relative body file that starts with a digit
+  still passes, and a branch name as the operand is refused with `-F`.
+- URL operands stay refused in every row (owner, 2026-12-23): a URL can name
+  a host other than GitHub.
 - `--body-file -` is refused too. This supersedes #209 (owner, 2026-12-23).
-- shguard matches targets lexically since 0.10 and has no
-  `resolve_symlinks`; #27's table did not record that.

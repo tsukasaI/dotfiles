@@ -360,9 +360,17 @@ case_ "gh pr comment relative body-file" 'gh pr comment 3 --body-file sub/notes.
 case_ "gh issue comment scratchpad -F"   'gh issue comment 5 -F /private/tmp/claude-501/b.md' allow
 case_ "gh pr comment scratchpad body"    'gh pr comment 3 --body-file /private/tmp/claude-501/b.md' allow
 case_ "gh pr review scratchpad -F"       'gh pr review 3 -c -F /private/tmp/claude-501/b.md' allow
-case_ "gh pr comment URL with -F"        'gh pr comment https://x.example/y -F /private/tmp/claude-501/b.md' allow "the operand is inert, so no rule sees it (owner decision 2026-12-23)"
+case_ "gh pr comment URL with -F"        'gh pr comment https://x.example/y -F /private/tmp/claude-501/b.md' deny "a URL can name another host (owner decision 2026-12-23)"
+case_ "gh pr merge URL"                  'gh pr merge https://github.com/o/r/pull/1 --squash' deny "gh-url-operand"
+case_ "gh pr edit URL"                   'gh pr edit https://github.com/o/r/pull/1 -t x' deny "gh-url-operand"
+case_ "gh pr review URL"                 'gh pr review https://github.com/o/r/pull/1 -c -b x' deny "gh-url-operand"
+case_ "gh issue comment URL"             'gh issue comment https://github.com/o/r/issues/1 -b x' deny "gh-url-operand"
+case_ "gh issue edit URL"                'gh issue edit https://github.com/o/r/issues/1 -t x' deny "gh-url-operand"
+case_ "gh pr create digit body-file"     'gh pr create -t x -F 1.md'              deny "dotfiles-gh-pr-create-body-file-digit"
+case_ "gh issue create digit body-file"  'gh issue create -t t -F 1.md'           deny "dotfiles-gh-issue-create-body-file-digit"
+case_ "gh pr comment digit body-file"    'gh pr comment 3 -F 1.md'                allow "a digit target would also refuse the PR number (accepted)"
 case_ "gh pr comment -b number"          'gh pr comment 3 -b hi'               allow
-case_ "gh pr comment -b URL operand"     'gh pr comment https://x.example/y -b hi' allow "the operand is inert, so gh-url-operand no longer sees it (owner decision 2026-12-23)"
+case_ "gh pr comment -b URL operand"     'gh pr comment https://x.example/y -b hi' deny "gh-url-operand"
 case_ "gh pr comment --delete-last"      'gh pr comment 12 --delete-last'      deny "the row lists no --delete-last"
 case_ "gh pr checkout --force"           'gh pr checkout 12 --force'           deny "no row"
 case_ "gh pr merge squash"               'gh pr merge 12 --squash --delete-branch' allow "owner decision; review-gate decides when"
