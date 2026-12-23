@@ -570,6 +570,15 @@ fail_check() {
 }
 pass_check() { total=$((total + 1)); }
 
+git_excluded_want='["git push","git push origin:*","git push -u origin:*","git fetch","git fetch origin:*","git remote prune origin:*","git pull --rebase origin main","git ls-remote origin:*"]'
+if ! git_excluded=$(jq -c '[.sandbox.excludedCommands[] | select(type != "string" or test("^\\s*(git|\\*)"))]' "$settings"); then
+  fail_check "jq could not read sandbox.excludedCommands from $settings"
+elif [[ "$git_excluded" == "$git_excluded_want" ]]; then
+  pass_check
+else
+  fail_check "git entries that run outside the sandbox changed: want $git_excluded_want got $git_excluded"
+fi
+
 # excludedCommands entries that are not reads must prompt through permissions.ask.
 if rex_excluded=$(jq -r --argjson reads "$rex_reads" \
     '.sandbox.excludedCommands[] | select(test("^rex([ :*]|$)")) | select(IN($reads[]) | not)' "$settings") \

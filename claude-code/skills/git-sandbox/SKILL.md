@@ -45,7 +45,7 @@ Patterns that the sandbox or shguard denies by mechanism, not by policy:
 
 ## Excluded commands and what shguard allows
 
-`git push/fetch/pull/ls-remote`, `git remote prune`, `gh`,
+`git push/fetch/ls-remote`, `git pull --rebase origin main`, `git remote prune`, `gh`,
 `go mod download`/`go mod tidy`/`go get`, and the rex reads plus
 `rex session rename` (`whoami`, `ls`/`list`, `capture`, `ls`/`list`/`inspect`
 under `session`/`window`/`block`, `block types`) run outside the Bash
@@ -71,10 +71,11 @@ to your own pane (`$REX_BLOCK`).
 - Only the exact prefixes listed there are excluded: for git, the bare form
   or `origin` after the subcommand or one of the listed flags (`git push`,
   `git push origin <branch>`, `git push -u origin <branch>`,
-  `git fetch origin`, `git remote prune origin`,
-  `git pull --rebase origin main`). Any other form, and any line with a
-  redirect or pipe, runs sandboxed and fails SSH, so put other flags after
-  `origin`.
+  `git fetch origin`, `git remote prune origin`). Any other form, and any
+  line with a redirect or pipe, runs sandboxed and fails SSH, so put other
+  flags after `origin`. For pull, only the exact
+  `git pull --rebase origin main` is excluded; for another branch, run
+  `git fetch origin`, then a sandboxed `git merge` or `git rebase`.
 - Every other git command, `git commit` included, runs sandboxed. GPG
   signing there needs both `sandbox.network.allowUnixSockets` (the agent
   sockets) and `~/.gnupg` in `sandbox.filesystem.allowRead`; without the

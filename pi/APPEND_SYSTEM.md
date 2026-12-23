@@ -15,10 +15,11 @@
   unsandboxed and shguard allows fewer commands. Tell me once. One that says
   "bash is disabled this session" means every bash call is refused: do not
   work around it, tell me.
-- `git push/fetch/pull` and `gh` need SSH or the Keychain and run outside the
+- `git push/fetch` and `gh` need SSH or the Keychain and run outside the
   sandbox, but only as the sole command on the line: no `&&`, `;` or pipe. For
   git, put `origin` right after the subcommand (`git push origin <branch>`,
-  `git push -u origin <branch>`). shguard refuses `go mod` and `go get`: ask
+  `git push -u origin <branch>`). The only pull that does is exactly
+  `git pull --rebase origin main`. shguard refuses `go mod` and `go get`: ask
   me to run them. In a repo with an initialized submodule or another nested
   repo, `git` and `gh` are refused there too: ask me.
 - `Operation not permitted` or a blocked domain is the sandbox refusing. Tell

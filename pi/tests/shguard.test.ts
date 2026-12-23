@@ -270,7 +270,7 @@ describe("extension", () => {
 
 		writeFileSync(join(top, "sub/.git"), "gitdir: ../x\n");
 		expect(await nestedRepos(join(top, "dir"))).toEqual(["sub"]);
-		for (const command of ["git fetch origin", "git pull origin", "gh pr create --fill"]) {
+		for (const command of ["git fetch origin", "git pull --rebase origin main", "gh pr create --fill"]) {
 			await expect(load({ cwd: top }).bash({ command })).rejects.toThrow('nested repository "sub"');
 		}
 		expect(spawned).toHaveLength(1);
@@ -422,6 +422,7 @@ describe("routing", () => {
 		"git push",
 		"git push origin feat/x",
 		"git push origin feat/x 2>&1",
+		"git pull --rebase origin main",
 		"gh pr view 1 2>/dev/null",
 		'gh pr create --title "a; b | c && (d)" --body "x\ny"',
 		"gh pr create --title 'costs $(5) `x`'",
@@ -435,6 +436,10 @@ describe("routing", () => {
 		"ls",
 		"git status",
 		"git push --force origin main",
+		"git pull",
+		"git pull origin main",
+		"git pull --rebase origin feat/x",
+		"git pull --rebase origin main --autostash",
 		"ghx pr",
 		"git push && node x.js",
 		"gh pr view 1 | sh",
