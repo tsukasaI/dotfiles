@@ -356,7 +356,7 @@ case_ "gh pr merge scratchpad -F"        'gh pr merge 12 --squash -F /private/tm
 case_ "gh pr merge clustered -sF"        'gh pr merge 12 -sF notes.md'            deny "dotfiles-gh-body-file-scratchpad"
 case_ "gh issue edit scratchpad -F"      'gh issue edit 5 -F /private/tmp/claude-501/b.md' allow
 case_ "gh issue edit relative -F"        'gh issue edit 5 -F notes.md'            deny "dotfiles-gh-body-file-scratchpad"
-case_ "gh pr comment relative body-file"'gh pr comment 3 --body-file sub/notes.md' deny "dotfiles-gh-body-file-scratchpad"
+case_ "gh pr comment relative body-file" 'gh pr comment 3 --body-file sub/notes.md' deny "dotfiles-gh-body-file-scratchpad"
 case_ "gh issue comment scratchpad -F"   'gh issue comment 5 -F /private/tmp/claude-501/b.md' allow
 case_ "gh pr comment scratchpad body"    'gh pr comment 3 --body-file /private/tmp/claude-501/b.md' allow
 case_ "gh pr review scratchpad -F"       'gh pr review 3 -c -F /private/tmp/claude-501/b.md' allow
