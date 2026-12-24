@@ -96,7 +96,9 @@ esac
 # and autocommits each statement, so a partial push persists. Not one call for the whole
 # snapshot: one Hrana stream expires under large input (upstream #839), so one call per
 # batch. Each UPSERT updates only when the incoming row is at least as new: the count gate
-# below cannot catch a stale remote row.
+# below cannot catch a stale remote row. A transcript is as new as its session's ended_at,
+# which the sessions UPSERT earlier in the batch has just settled; not its size, because a
+# re-save under new redaction rules can shrink it.
 # Break lines only between the concatenated pieces: a break inside a string literal ends up in
 # the generated INSERT.
 sessions_sql() {
@@ -121,8 +123,9 @@ transcript_sql() {
     ||quote(session_id)||','||quote(transcript_jsonl)||','||quote(size_bytes)
     ||') ON CONFLICT(session_id) DO UPDATE SET '
     ||'transcript_jsonl=excluded.transcript_jsonl,size_bytes=excluded.size_bytes '
-    ||'WHERE coalesce(excluded.size_bytes,0) >= coalesce(transcript_raw.size_bytes,0);'
-  FROM transcript_raw WHERE session_id IN ($1);"
+    ||'WHERE (SELECT coalesce(ended_at,'''') FROM sessions WHERE session_id = excluded.session_id) = '
+    ||quote(coalesce(ended_at,''))||';'
+  FROM transcript_raw JOIN sessions USING (session_id) WHERE session_id IN ($1);"
 }
 days_sql() {
   echo "SELECT

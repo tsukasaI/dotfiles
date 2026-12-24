@@ -71,6 +71,36 @@ describe.skipIf(!Bun.which("sqlite3"))("push-to-turso.sh", () => {
 		expect(out.stdout.toString()).toContain("VACUUM は省略");
 	});
 
+	describe("a transcript Turso already has", () => {
+		const push = (name: string, remoteEndedAt: string, remoteSize: number) => {
+			const s = setup(name);
+			const remote = new Database(s.remote);
+			remote.exec(SCHEMA);
+			remote.query("INSERT INTO sessions (session_id, ended_at) VALUES ('a', ?)").run(remoteEndedAt);
+			remote.query("INSERT INTO transcript_raw VALUES ('a', 'remote', ?)").run(remoteSize);
+			remote.close();
+			const out = s.run([]);
+			expect(out.stderr.toString()).toBe("");
+			expect(out.exitCode).toBe(0);
+			const after = new Database(s.remote, { readonly: true });
+			const row = after.query("SELECT transcript_jsonl, size_bytes FROM transcript_raw WHERE session_id = 'a'").values();
+			after.close();
+			return row;
+		};
+
+		test("is replaced by a newer one that got smaller", () => {
+			expect(push("shrunk", "2026-12-07T00:00:00Z", 100)).toEqual([["{}", 2]]);
+		});
+
+		test("is replaced by a smaller one with the same ended_at", () => {
+			expect(push("same-end", "2026-12-08T00:00:00Z", 100)).toEqual([["{}", 2]]);
+		});
+
+		test("is kept when the local one is older, even if larger", () => {
+			expect(push("stale", "2026-12-09T00:00:00Z", 1)).toEqual([["remote", 1]]);
+		});
+	});
+
 	test("--vacuum runs VACUUM after the delete", () => {
 		const s = setup("vacuum");
 		const out = s.run(["--vacuum"]);
