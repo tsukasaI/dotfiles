@@ -1084,8 +1084,10 @@ behind in fini (inferred, not reproduced). Recovery and backup code names
 not reach outside the working directory. Patterns are written in lowercase
 only: both layers ignored case that day. For `Read` rules, the Read tool
 refused an uppercase `SECRET` name under `Read(**/*secret*)`. For the sandbox
-only a write was tested: `LEFTHOOK.y` was refused under `~/**/lefthook.*`. A
-sandboxed read of an uppercase name is still to be checked after merge.
+only a write was tested before the merge: `LEFTHOOK.y` was refused under
+`~/**/lefthook.*`. Checked live after merge and pull: a sandboxed read and the
+Read tool were both refused on `Backup-codes-x.txt`, inside the working
+directory and outside it under `~/.cache`.
 
 Second update 2026-12-23 (owner decision, reversing "keep as is" in #305): the
 extension patterns, `.credentials*`, `.git-credentials`, `.env*` and
