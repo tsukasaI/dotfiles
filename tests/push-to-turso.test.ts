@@ -72,8 +72,11 @@ describe.skipIf(!Bun.which("sqlite3"))("push-to-turso.sh", () => {
 	});
 
 	describe("a transcript Turso already has", () => {
-		const push = (name: string, remoteEndedAt: string, remoteSize: number) => {
+		const push = (name: string, remoteEndedAt: string | null, remoteSize: number, localEndedAt: string | null = "2026-12-08T00:00:00Z") => {
 			const s = setup(name);
+			const local = new Database(s.local);
+			local.query("UPDATE sessions SET ended_at = ? WHERE session_id = 'a'").run(localEndedAt);
+			local.close();
 			const remote = new Database(s.remote);
 			remote.exec(SCHEMA);
 			remote.query("INSERT INTO sessions (session_id, ended_at) VALUES ('a', ?)").run(remoteEndedAt);
@@ -98,6 +101,14 @@ describe.skipIf(!Bun.which("sqlite3"))("push-to-turso.sh", () => {
 
 		test("is kept when the local one is older, even if larger", () => {
 			expect(push("stale", "2026-12-09T00:00:00Z", 1)).toEqual([["remote", 1]]);
+		});
+
+		test("is replaced when neither side has an ended_at", () => {
+			expect(push("both-null", null, 100, null)).toEqual([["{}", 2]]);
+		});
+
+		test("is kept when only the local one lacks an ended_at", () => {
+			expect(push("local-null", "2026-12-07T00:00:00Z", 1, null)).toEqual([["remote", 1]]);
 		});
 	});
 
