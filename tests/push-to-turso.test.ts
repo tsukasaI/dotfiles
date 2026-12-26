@@ -112,6 +112,35 @@ describe.skipIf(!Bun.which("sqlite3"))("push-to-turso.sh", () => {
 		});
 	});
 
+	test("--keep-local --full resends a transcript already marked as sent", () => {
+		const s = setup("resend");
+		const local = new Database(s.local);
+		local.exec("CREATE TABLE push_state (session_id TEXT PRIMARY KEY, ended_at TEXT, size_bytes INTEGER)");
+		local.exec("INSERT INTO push_state SELECT session_id, ended_at, 2 FROM sessions");
+		local.close();
+		const seed = new Database(s.remote);
+		seed.exec(SCHEMA);
+		seed.exec("INSERT INTO sessions (session_id, ended_at) VALUES ('a', '2026-12-08T00:00:00Z'), ('b', '2026-12-08T00:00:00Z')");
+		seed.exec("INSERT INTO transcript_raw VALUES ('a', 'remote', 100), ('b', 'remote', 100)");
+		seed.exec("INSERT INTO session_days VALUES ('a', '2026-12-08', 1), ('b', '2026-12-08', 1)");
+		seed.close();
+		const transcripts = () => {
+			const d = new Database(s.remote, { readonly: true });
+			const rows = d.query("SELECT transcript_jsonl, size_bytes FROM transcript_raw ORDER BY session_id").values();
+			d.close();
+			return rows;
+		};
+
+		expect(s.run(["--keep-local"]).exitCode).toBe(0);
+		expect(transcripts()).toEqual([["remote", 100], ["remote", 100]]);
+
+		const out = s.run(["--keep-local", "--full"]);
+		expect(out.stderr.toString()).toBe("");
+		expect(out.exitCode).toBe(0);
+		expect(transcripts()).toEqual([["{}", 2], ["{}", 2]]);
+		expect(s.ids(s.local, "transcript_raw")).toEqual(["a", "b"]);
+	});
+
 	test("--vacuum runs VACUUM after the delete", () => {
 		const s = setup("vacuum");
 		const out = s.run(["--vacuum"]);

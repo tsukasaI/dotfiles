@@ -93,7 +93,7 @@ bash claude-code/scripts/push-to-turso.sh --vacuum
 各 INSERT は、受け取った行が Turso 側の既存行と同じかより新しい場合にだけ更新する UPSERT である
 （`sessions` と `transcript_raw` は `ended_at` で比較、`session_days` は `message_count` の大きい方）。
 このため**途中で失敗しても、原因を直して再実行すれば同じ結果に収束する**（再実行で冪等）。
-再開したセッションの長い transcript は Turso 側の古いコピーを置き換え、古いローカル行が新しいリモート行を上書きすることはない。
+より新しい transcript は、短くなっていても Turso 側の古いコピーを置き換え、古いローカル行が新しいリモート行を上書きすることはない。
 削除はスナップショット限定の件数照合ゲートを通過した場合のみ行う。
 
 ## Turso のデータにアクセスする（分析・閲覧）
