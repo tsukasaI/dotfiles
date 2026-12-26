@@ -8,10 +8,6 @@ Personal dotfiles for macOS (Apple Silicon) managed with nix-darwin.
 - [Nix](https://nixos.org/download) with flakes enabled
 - [Homebrew](https://brew.sh)
 - Claude Code (native installer)
-- After the first `darwin-rebuild switch`, `herdr`'s own integration setup for
-  Claude Code. It installs `~/.claude/hooks/herdr-agent-state.sh`, which a
-  `SessionStart` hook in `claude-code/settings.json` runs; without `herdr`,
-  remove that hook.
 
 ## Installation
 
