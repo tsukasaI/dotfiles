@@ -21,5 +21,5 @@ What `bootstrap.sh`, `setup.sh` and `exclude.txt` do not show:
   lands: compare each against `gh api repos/<owner>/<repo>/releases/latest`
   (gitleaks/gitleaks, EmbarkStudios/cargo-deny, ariga/atlas; for
   cargo-audit, the newest `cargo-audit/v*` tag in rustsec/rustsec, whose
-  latest release may be another crate), then bump the version and recompute
-  each SHA256 from the downloaded artifact.
+  latest release may be another crate), then bump the version and, where the pin has
+  a SHA256, recompute it from the downloaded artifact.

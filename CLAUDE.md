@@ -20,7 +20,7 @@ main checkout pulls `origin/main` (steps: `worktree-flow` skill).
 - **Guards run from store copies** (the list: `nix-darwin/claude-guards.nix`).
   An edit to one changes nothing, even after merge and pull, until the user
   reads `guard-diff` and switches. To test before then, run the repo script
-  directly, not the installed command.
+  directly, not the installed command; for `config.toml`, the parity suite.
 - **Edit live config with Edit/Write, never from Bash**: `denyWrite` in
   `claude-code/settings.json` covers it. Sandboxed git operations that
   rewrite the worktree (`stash`, `merge`) fail on those paths, and

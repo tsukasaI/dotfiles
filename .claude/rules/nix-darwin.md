@@ -14,7 +14,9 @@ paths:
   sliders overrides the value until the next switch.
 - **Never set `nix.settings.sandbox` to `false` or `relaxed`**, and never
   add `__noChroot`: `settings.json` lets the Bash sandbox reach the nix
-  daemon, so an unsandboxed builder is a way out of it.
+  daemon, so an unsandboxed builder is a way out of it. Accepted:
+  fixed-output derivations still get network access around the proxy
+  allowlist.
 - **pstack skills** (`pstack-skills.{nix,txt}`, flake input `pstack`) are
   third-party and pinned by rev. Re-audit the pin quarterly, and read
   upstream's diff before bumping it (steps: `docs/pstack-adoption.md`).

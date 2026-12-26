@@ -38,24 +38,26 @@ load denies every Bash call.
 
 3. **Write the rule narrowly.** A target matches a basename at any depth, so
    a bare name in a rule also hits a search pattern that is a path word
-   (`rg id_rsa`). Use outcome `ask` when a human should see the prompt:
-   `ask_outcome = "deny"` already turns every Ask into a deny.
+   (`rg id_rsa`). Under `ask_outcome = "deny"` an `ask` rule denies and
+   shows no prompt; use `block` when the rule must hold even if that
+   setting changes.
 
 4. **Add parity cases** to `tests/shguard-parity-check.sh`: the command you
    intend to deny, at least 2 nearby legitimate commands that share a
    prefix or substring with it, and a quoted variant
    (`git commit -m "..."`), which must stay allowed.
 
-5. **Probe the candidate** with a synthetic payload. Plain `shguard` reads
-   the repo `config.toml` through the `~/.config/shguard/config.toml`
-   symlink; nothing executes. Never probe a command you expect to be denied
-   by running it through the hook: if the rule is wrong, it runs.
+5. **Probe with a synthetic payload**; nothing executes. Plain `shguard`
+   reads the main checkout's `config.toml` through the
+   `~/.config/shguard/config.toml` symlink, so it does not see a worktree
+   edit: only the parity suite (step 6) tests that. Never probe a command
+   you expect to be denied by running it through the hook: if the rule is
+   wrong, it runs.
    ```
    echo '{"tool_input":{"command":"<CMD>"},"tool_name":"Bash","hook_event_name":"PreToolUse"}' | shguard
    ```
-   Check `.hookSpecificOutput.permissionDecision`. Run `rm -rf foo` first,
-   before and after the edit: if it is not `deny`, the guardrail itself is
-   broken, so stop.
+   Check `.hookSpecificOutput.permissionDecision`. Run `rm -rf foo` first:
+   if it is not `deny`, the guardrail itself is broken, so stop.
 
 6. **Hand the suite to the user.** Claude cannot start
    `tests/shguard-parity-check.sh` (no row for `bash` or a script path, and
