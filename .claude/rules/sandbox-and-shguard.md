@@ -14,7 +14,7 @@ paths:
   - "claude-code/mod/hooks/**"
   - "claude-code/skills/shell-tools/**"
   - "claude-code/skills/git-sandbox/**"
-  - "claude-code/skills/hooks-guardrails/**"
+  - ".claude/skills/hooks-guardrails/**"
 ---
 
 # Sandbox, permissions and shguard
@@ -65,7 +65,11 @@ paths:
   `rex skill status` reports the hook as outdated, and `rex skill setup`
   overwrites it in the live `settings.json`. The user then runs
   `git restore claude-code/settings.json` in `~/dotfiles`, which also discards
-  any other uncommitted edit to that file.
+  any other uncommitted edit to that file. The guide that the tracked stub
+  (`claude-code/skills/rex/`) loads comes from the installed Rex, neither
+  pinned nor reviewed: only the shguard rows and the `permissions.ask`
+  prompts limit the commands it suggests (#214). If Rex rewrites the stub,
+  commit that change through its own PR.
 - **shguard is the PreToolUse Bash enforcer** (wiring: `shguard-hook` in
   `nix-darwin/claude-guards.nix`; what a command may contain: `shell-tools`
   skill). It fails closed: anything it can't parse or match is denied, and

@@ -7,7 +7,7 @@
 ## 1. 守るもの
 
 - 資格情報: SSH 鍵、GPG 秘密鍵、gh のトークン、Keychain の項目（pi 用 API キーを含む）、Turso トークン、クラウド系の認証ファイル、`~/.pi/agent/auth.json`、deck の OAuth トークン（`claude-code/settings.json` の `permissions.deny`、`.claude/rules/pi.md`）
-- 稼働中の設定の完全性: ガード本体（store コピーと repo 側の元ファイル）、`settings.json`、zsh、git 設定とフック、root で評価される `nix-darwin/`（`CLAUDE.md` の Pitfalls）
+- 稼働中の設定の完全性: ガード本体（store コピーと repo 側の元ファイル）、`settings.json`、zsh、git 設定とフック、root で評価される `nix-darwin/`（`claude-code/settings.json` の `denyWrite`、`nix-darwin/claude-guards.nix`）
 - セッション記録 `logs.db`、pi の生セッション（`~/.pi/agent/sessions/`）、shguard の決定ログ（`~/.local/state/shguard/`）と、その中に混ざる秘密（#4、#68、#94、#111）
 - 作業中のリポジトリの成果物: 未コミットの変更、履歴、GitHub の main（`docs/harness-evaluation.md` 11 節）
 - 公開リポジトリとしての内容: 秘密と個人情報を載せない（#24、harness-evaluation 5 節）
@@ -52,8 +52,8 @@
 レビューでは報告しない。受容の前提が崩れた証拠があるときだけ報告する。
 
 1. cwd 内と許可ドメイン内でのプロンプトインジェクションの悪用。git で戻せる範囲に限る（harness-evaluation 12 節）
-2. 固定出力の derivation が proxy の許可リストを回って通信できる（`CLAUDE.md` の Commands）
-3. worktree 内で `claude-code/mod/` の未登録ファイルへの Edit は PR レビュー任せ（`CLAUDE.md` の Pitfalls）
+2. 固定出力の derivation が proxy の許可リストを回って通信できる（`nix-darwin/flake.nix` の `nix.settings.sandbox`、`.claude/rules/nix-darwin.md`）
+3. worktree 内で `claude-code/mod/` への Edit を止めるのは、`block-config-edit.sh` の `mod/` の行にあるファイルだけ。ほかの `mod/` の変更は PR レビュー任せ（`claude-code/hooks/block-config-edit.sh`）
 4. Edit ツールによる稼働中設定への書き込みは、差分が見える前提で許す（2026-09-26 に受容）
 5. 他 repo の `.claude/` は denyWrite 外。`mv`、`cp`、`ln`、`git mv` での付け替えは shguard が拒否するが、sandbox 内のスクリプトによる rename は、Claude Code 自身の保護が効くかを確かめていない（2026-09-27 に受容）
 6. sandbox 内のコマンドは環境変数を出力できる（`printenv` など。2026-12-04 に行のないコマンドを sandbox 内で許可、#147）。素の `git commit` はエディタを開く。shguard の行では `-m` を必須にできない（2026-10-31 に受容）
@@ -64,11 +64,12 @@
 9. Homebrew tap は内容で固定できない。四半期ごとに見直す（`.claude/rules/nix-darwin.md`、#25）
 10. pi: 拒否パスの親に対する grep/find/ls、`extensions/` の新規ファイルによるツール登録、`!` コマンドは対象外（`pi/extensions/file-guard.ts`、`pi/extensions/shguard.ts`）
 11. mod（`claude-code/mod/`）のフックは fail-open で、例外を投げると読み飛ばされる。安全を担うものは mod に置かず、`settings.json` の hooks に置く（harness-evaluation 11 節）
-12. cloud の gitleaks はバージョン固定のみ（`claude-code/cloud/CLAUDE.md`）
+12. cloud の gitleaks はバージョン固定のみ（`claude-code/cloud/setup.sh`）
 13. agent-guard は環境変数（`CLAUDECODE`、`PI_AGENT`）でエージェントのコミットを見分ける規約の検査で、境界ではない。エージェントが自分の子プロセスで外せる。main を守るのは GitHub の ruleset（PR 必須、force push と削除の禁止）（`git/agent-guard`、2026-12-15 に所有者が受容）
 14. `pi-container`: コンテナ内の API キーとマウントしたワークスペースの内容は、コンテナから外へ持ち出せる（env に渡すキーと、制限のない外向き通信）。`--rw` ではコンテナが `.git/config` を書き換えられるため、信頼できない素材には使わない。取り込んだコンテナのセッション記録はコンテナ側で偽造できるが、ID はホスト側で作るので他のレコードは上書きできない（`pi/pi-container`、`pi/lib/save-container-session.ts`、2026-12-18 に pi-container の計画で所有者が受容）。同日受容: セッション記録用ディレクトリには書き込み量の上限がなく、コンテナがディスクを埋められる（logs.db への取り込みは 1 回 64 MiB まで）。HUP、INT、TERM を起動スクリプトに送っても、`container run` が戻るまで処理されず、その後に `container stop` を試す
 15. pi の起動時検査の廃止: `pi-factory` が行っていた `auth.json` と `models.json` と引数と環境変数の検査（#230、#231、#228）はなくなった。export した `ANTHROPIC_*` のキーは pi 自身の環境に残り、子の pi プロセスにも渡る（bash には引き続き渡らない）。所有者自身の `/login`、変更した `models.json`、export した環境変数は、課金やエンドポイントを気づかれずに動かせる。エージェントによるエージェントディレクトリへの書き込みは、引き続き `file-guard.ts` と sandbox が止める（`pi/extensions/file-guard.ts`、`nix-darwin/pi-bash-sandbox/srt-settings.jq`、2026-12-18 に所有者が受容）
-16. Turso の認証は `turso` CLI のセッションで、同じユーザーのプロセスなら使える。目標は Claude のプロセスツリーにトークンを渡さないことに限る。そのため hook は `logs.db` に書くだけにし、送信はユーザーが `push-to-turso.sh` を手で実行する。トークンの値は環境変数、設定、repo のどこにも置かない（`CLAUDE.md` の claude-logs、`push-to-turso.sh` の冒頭、2026-12-26 に所有者が受容）
+16. Turso の認証は `turso` CLI のセッションで、同じユーザーのプロセスなら使える。目標は Claude のプロセスツリーにトークンを渡さないことに限る。そのため hook は `logs.db` に書くだけにし、送信はユーザーが `push-to-turso.sh` を手で実行する。トークンの値は環境変数、設定、repo のどこにも置かない（`CLAUDE.md`、`push-to-turso.sh` の冒頭、2026-12-26 に所有者が受容）
+17. rex skill（`claude-code/skills/rex/`）の stub が読み込むガイドは、インストール済みの Rex が出力するもので、固定もレビューもしない。ガイドが勧める `rex` コマンドを制限するのは、shguard の行と `claude-code/settings.json` の `permissions.ask` の確認だけ（#214、2026-12-18 に所有者が受容）
 
 ### 既知だが、受容と明記されていないもの
 
@@ -83,7 +84,7 @@
   - `TMPDIR=/tmp` を明示して起動すると、`/private/tmp` に書き込める
 - pi でユーザーが手で打つ git は、入れ子の repo を警告するだけで止めない（`pi/extensions/nested-repo-warning.ts`、#248）。別のブランチだけにある gitlink は checkout するまで見えず、検査と競合するバックグラウンドプロセスも対象外
 - pi の scout、research、reviewer が読み取り専用なのはプロンプト上の規則で、bash を実際に制限するのは親と同じ `shguard.ts` と `pi-bash-sandbox`（`pi/extensions/subagent.ts`）
-- open の issue（#169、#133、#132）は既存 issue として扱い、再報告しない
+- open の issue（#133、#132）は既存 issue として扱い、再報告しない
 
 ### 記録と実態がずれているもの
 
