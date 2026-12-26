@@ -8,7 +8,7 @@
 
 - 資格情報: SSH 鍵、GPG 秘密鍵、gh のトークン、Keychain の項目（pi 用 API キーを含む）、Turso トークン、クラウド系の認証ファイル、`~/.pi/agent/auth.json`、deck の OAuth トークン（`claude-code/settings.json` の `permissions.deny`、`.claude/rules/pi.md`）
 - 稼働中の設定の完全性: ガード本体（store コピーと repo 側の元ファイル）、`settings.json`、zsh、git 設定とフック、root で評価される `nix-darwin/`（`CLAUDE.md` の Pitfalls）
-- セッション記録 `logs.db`、pi の生セッション（`~/.pi/agent/sessions/`）、shguard の決定ログ（`~/.local/state/shguard/`）と、その中に混ざる秘密（`claude-code/hooks/README.md`、#4、#68、#94、#111）
+- セッション記録 `logs.db`、pi の生セッション（`~/.pi/agent/sessions/`）、shguard の決定ログ（`~/.local/state/shguard/`）と、その中に混ざる秘密（#4、#68、#94、#111）
 - 作業中のリポジトリの成果物: 未コミットの変更、履歴、GitHub の main（`docs/harness-evaluation.md` 11 節）
 - 公開リポジトリとしての内容: 秘密と個人情報を載せない（#24、harness-evaluation 5 節）
 - pi の課金の分離（#100）
@@ -63,11 +63,12 @@
 8. cloud では agent-guard が動かず、main へのコミットとメッセージ検査は指示だけに頼る。bootstrap はコミット固定なし（`claude-code/cloud/CLAUDE.md`、harness-evaluation 11 節、#147）
 9. Homebrew tap は内容で固定できない。四半期ごとに見直す（`.claude/rules/nix-darwin.md`、#25）
 10. pi: 拒否パスの親に対する grep/find/ls、`extensions/` の新規ファイルによるツール登録、`!` コマンドは対象外（`.claude/rules/pi.md` の Known gaps）
-11. mod のフックは fail-open。安全を担うものは置かない設計（`claude-code/hooks/README.md`）
+11. mod（`claude-code/mod/`）のフックは fail-open で、例外を投げると読み飛ばされる。安全を担うものは mod に置かず、`settings.json` の hooks に置く
 12. cloud の gitleaks はバージョン固定のみ（`claude-code/cloud/CLAUDE.md`）
 13. agent-guard は環境変数（`CLAUDECODE`、`PI_AGENT`）でエージェントのコミットを見分ける規約の検査で、境界ではない。エージェントが自分の子プロセスで外せる。main を守るのは GitHub の ruleset（PR 必須、force push と削除の禁止）（`git/agent-guard`、2026-12-15 に所有者が受容）
 14. `pi-container`: コンテナ内の API キーとマウントしたワークスペースの内容は、コンテナから外へ持ち出せる（env に渡すキーと、制限のない外向き通信）。`--rw` ではコンテナが `.git/config` を書き換えられるため、信頼できない素材には使わない。取り込んだコンテナのセッション記録はコンテナ側で偽造できるが、ID はホスト側で作るので他のレコードは上書きできない（`pi/pi-container`、`pi/lib/save-container-session.ts`、2026-12-18 に pi-container の計画で所有者が受容）。同日受容: セッション記録用ディレクトリには書き込み量の上限がなく、コンテナがディスクを埋められる（logs.db への取り込みは 1 回 64 MiB まで）。HUP、INT、TERM を起動スクリプトに送っても、`container run` が戻るまで処理されず、その後に `container stop` を試す
 15. pi の起動時検査の廃止: `pi-factory` が行っていた `auth.json` と `models.json` と引数と環境変数の検査（#230、#231、#228）はなくなった。export した `ANTHROPIC_*` のキーは pi 自身の環境に残り、子の pi プロセスにも渡る（bash には引き続き渡らない）。所有者自身の `/login`、変更した `models.json`、export した環境変数は、課金やエンドポイントを気づかれずに動かせる。エージェントによるエージェントディレクトリへの書き込みは、引き続き `file-guard.ts` と sandbox が止める（`.claude/rules/pi.md`、2026-12-18 に所有者が受容）
+16. Turso の認証は `turso` CLI のセッションで、同じユーザーのプロセスなら使える。目標は Claude のプロセスツリーにトークンを渡さないことに限る。そのため hook は `logs.db` に書くだけにし、送信はユーザーが `push-to-turso.sh` を手で実行する。トークンの値は環境変数、設定、repo のどこにも置かない
 
 ### 既知だが、受容と明記されていないもの
 

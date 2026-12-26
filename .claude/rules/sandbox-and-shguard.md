@@ -58,8 +58,13 @@ paths:
   files, so a remote name could point anywhere. `~/.gnupg` is in `allowRead`
   but must stay out of `allowWrite`: the pinentry program named in
   `gpg-agent.conf` runs outside the sandbox.
-- **shguard is the PreToolUse Bash enforcer** (wiring:
-  `claude-code/hooks/README.md`; what a command may contain: `shell-tools`
+- **The Rex `SessionStart` hook differs from what `rex skill setup` writes, on
+  purpose** (#212, #213): it runs only inside Rex panes and caps the output
+  that becomes session context. `rex skill status` therefore reports it as
+  outdated, and `rex skill setup` overwrites it in the live `settings.json`;
+  the user then restores that file with git.
+- **shguard is the PreToolUse Bash enforcer** (wiring: `shguard-hook` in
+  `nix-darwin/claude-guards.nix`; what a command may contain: `shell-tools`
   skill). It fails closed: anything it can't parse or match is denied, and
   so is every call when the config fails to load. Allow is not a claim that
   a command is safe. A strict head in `[sandbox]` also matches by prefix, so
