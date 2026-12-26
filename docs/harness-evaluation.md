@@ -154,6 +154,7 @@
 
 - 常時ロードの指示: 合計 15KB 以下（2026-12-02 時点 33.7KB）。測定は `wc -c`、セッション内は `/context` の Memory files。
 - `AGENTS.md` にランタイムの機構を書かない: `rg -c -i -e 'shguard|sandbox|hook|subagent|skill|advisor' AGENTS.md` が出力なし。Claude 固有の追記は 3KB 以下。
-- shguard、hook、mod: 掃除後の行数（`wc -l`、`[[row]]` と `[[rule]]` の数）を上限にする。
+- shguard: `[[row]]`（rex は別に数える）と `[[rule]]` の数を上限にし、`tests/shguard-parity-check.sh` で検査する（#227）。
+- hook、mod: 掃除後の行数（`wc -l`）を上限にする。
 - 手作業の同期: cloud の pin の貼り付け、manifest の手更新、`pi/AGENTS.md` の手書きの蒸留を 0 にする。
 - コメント: 設定ファイルを含め、消したときに次の人がどんな誤った変更をするかを名指しできないものは置かない（正本は coding-guidelines の `comments.md`）。
