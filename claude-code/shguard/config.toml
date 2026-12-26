@@ -5,8 +5,6 @@ ask_outcome = "deny"
 # setup.sh makes the directory 0700, and the monthly review trims it to 60 days.
 decision_log = "/Users/inouetsukasa/.local/state/shguard/decisions.jsonl"
 
-# No operand and no option: `shguard init` writes a config and `shguard check`
-# reads arbitrary files.
 [[row]]
 key = ["shguard"]
 source = "https://github.com/tsukasaI/shguard#readme"
@@ -25,13 +23,6 @@ opt = [
   { long = "out", value = { takes = "path" } },
 ]
 
-# No rows on purpose: `git checkout` (a branch and `-- path`, which discards
-# edits, share one operand slot), `git restore` (a row cannot require
-# --staged; unstage with `git reset -- <path>`), `git clean`, `git rm`,
-# `git gc`, `git reflog`, `git update-ref`, `git filter-branch`. `git branch`
-# keeps the embedded listing-only row (a second row with the same key is a
-# load error), so branches are made with `git switch -c`.
-
 [[row]]
 key = ["git", "reset"]
 source = "https://git-scm.com/docs/git-reset"
@@ -48,8 +39,6 @@ opt = [
   { long = "keep" },
 ]
 
-# Left out: -i/--interactive (waits for an editor), -x/--exec (runs a
-# command), -s/-X (strategies).
 [[row]]
 key = ["git", "rebase"]
 source = "https://git-scm.com/docs/git-rebase"
@@ -157,7 +146,6 @@ cwd_sensitive = true
 order = "permute"
 dashdash = "ends"
 
-# --rebase takes no value: --rebase=interactive waits for an editor.
 [[row]]
 key = ["git", "pull"]
 source = "https://git-scm.com/docs/git-pull"
@@ -223,7 +211,6 @@ order = "permute"
 dashdash = "ends"
 opt = [{ short = "n", long = "dry-run" }, { short = "v", long = "verbose" }]
 
-# Left out: -f/--force (moves an existing tag), -s/-u (gpg).
 [[row]]
 key = ["git", "tag"]
 source = "https://git-scm.com/docs/git-tag"
@@ -240,7 +227,6 @@ opt = [
   { short = "d", long = "delete" },
 ]
 
-# Left out: -f/--force (overwrites the destination).
 [[row]]
 key = ["git", "mv"]
 source = "https://git-scm.com/docs/git-mv"
@@ -249,10 +235,6 @@ order = "permute"
 dashdash = "ends"
 rest = "path"
 opt = [{ short = "n", long = "dry-run" }, { short = "v", long = "verbose" }, { short = "k" }]
-
-# Body files take "path", not "inert", so dotfiles-gh-upload-path sees them.
-# Left out everywhere: -w/--web (opens a browser), --attach (uploads files),
-# -e/--editor (waits for an editor).
 
 [[row]]
 key = ["gh", "pr", "create"]
@@ -299,7 +281,6 @@ opt = [
   { short = "m", long = "milestone", value = { takes = "inert" } },
 ]
 
-# Left out: --delete-last (deletes a comment for good).
 [[row]]
 key = ["gh", "pr", "comment"]
 source = "https://cli.github.com/manual/gh_pr_comment"
@@ -322,7 +303,6 @@ dashdash = "ends"
 positionals = ["path"]
 opt = [{ long = "undo" }]
 
-# -d is not blocked: GitHub keeps a "Restore branch" button on the closed PR.
 [[row]]
 key = ["gh", "pr", "close"]
 source = "https://cli.github.com/manual/gh_pr_close"
@@ -379,7 +359,6 @@ opt = [
   { short = "m", long = "milestone", value = { takes = "inert" } },
 ]
 
-# Left out: --delete-last.
 [[row]]
 key = ["gh", "issue", "comment"]
 source = "https://cli.github.com/manual/gh_issue_comment"
@@ -489,9 +468,6 @@ opt = [
   { short = "i", long = "interval", value = { takes = "inert" } },
 ]
 
-# Only the listing: the other `gh repo` subcommands create, edit, delete or
-# clone. The owner takes "path" so gh-url-operand sees a URL operand; -q/--jq
-# is listed only so that gh-jq blocks it with its reason.
 [[row]]
 key = ["gh", "repo"]
 source = "https://cli.github.com/manual/gh_repo"
@@ -526,8 +502,6 @@ key = ["rm"]
 outcome = "block"
 reason = "Deletion is user-run: print the exact rm command in a fenced bash block and stop."
 
-# Not URL prefixes too: the catalog already asks URL and absolute-path
-# remotes, and misses only the scp form (`git@host:path`) and `.`.
 [[rule]]
 id = "dotfiles-git-push-url-target"
 key = ["git", "push"]
@@ -593,7 +567,6 @@ reason = "Moving .claude or .git paths bypasses their write protection; give the
 
 # Not an allowlist of /private/tmp: a rule cannot say "only under", so every
 # other root entry is listed (a new root directory needs root on macOS).
-# /.vol, /.resolve, /.nofollow and /.file are aliases that reach any file.
 [[rule]]
 id = "dotfiles-gh-upload-path"
 key = ["gh"]
@@ -631,9 +604,6 @@ reason = "gh uploads this file outside the sandbox: write it under /private/tmp/
 
 # A rule cannot say "only under", so this lists every first byte but "/" that
 # the loader accepts ("." takes two bytes: a bare "." prefix is rejected).
-# Absolute paths are dotfiles-gh-upload-path's. The digits are left out because
-# a target also hits the operand, so they would refuse every PR and issue
-# number; the two rules after this one add them where there is no operand.
 [[rule]]
 id = "dotfiles-gh-body-file-scratchpad"
 key = ["gh"]
@@ -718,9 +688,6 @@ targets = [
 outcome = "block"
 reason = "gh uploads this file outside the sandbox: pass an absolute path under /private/tmp/claude-501 to -F/--body-file."
 
-# One operand and only --get, so this row reads a value: a second operand,
-# --add, --unset, --file, --global, -e and --list all fall outside it. The
-# operand takes "path" so dotfiles-git-config-subcommand can see it.
 [[row]]
 key = ["git", "config"]
 source = "https://git-scm.com/docs/git-config"
@@ -730,7 +697,6 @@ dashdash = "ends"
 positionals = ["path"]
 opt = [{ long = "get" }]
 
-# Not --stdin: it reads its paths from a stream the rules cannot see.
 [[row]]
 key = ["git", "check-ignore"]
 source = "https://git-scm.com/docs/git-check-ignore"
@@ -744,9 +710,6 @@ opt = [
   { short = "q", long = "quiet" },
 ]
 
-# No operand: a repository operand can name another host, including the
-# HOST/OWNER/REPO form that gh-url-operand does not see as a URL. -q/--jq is
-# listed only so that gh-jq blocks it with its reason.
 [[row]]
 key = ["gh", "repo", "view"]
 source = "https://cli.github.com/manual/gh_repo_view"
@@ -759,8 +722,6 @@ opt = [
   { short = "t", long = "template", value = { takes = "inert" } },
 ]
 
-# Modern git reads these two words as subcommands, so the one-operand row alone
-# would open an editor or dump the whole config.
 [[rule]]
 id = "dotfiles-git-config-subcommand"
 key = ["git", "config"]
@@ -782,8 +743,6 @@ opt = [
   { long = "abbrev", value = { takes = "inert" } },
 ]
 
-# Not the diff options range-diff forwards: --output writes a file and
-# --ext-diff runs a configured program.
 [[row]]
 key = ["git", "range-diff"]
 source = "https://git-scm.com/docs/git-range-diff"
@@ -806,10 +765,6 @@ cwd_sensitive = true
 order = "permute"
 dashdash = "ends"
 
-# Not --web: it opens a browser. Not -R/--repo: it can send the token to another
-# host; narrow with a repo: term in the query instead.
-# Query words take "path" so gh-url-operand sees a URL operand; -q/--jq is listed
-# only so that gh-jq blocks it with its reason.
 [[row]]
 key = ["gh", "search", "issues"]
 source = "https://cli.github.com/manual/gh_search_issues"
@@ -876,8 +831,6 @@ opt = [
   { long = "language", value = { takes = "inert" } },
 ]
 
-# Comment reviews only: --approve and --request-changes record a formal review
-# decision, which the review gate leaves to the owner.
 [[row]]
 key = ["gh", "pr", "review"]
 source = "https://cli.github.com/manual/gh_pr_review"
@@ -890,8 +843,7 @@ opt = [
   { short = "b", long = "body", value = { takes = "inert" } },
   { short = "F", long = "body-file", value = { takes = "path" } },
 ]
-# Not -c/--check: it reads the paths to hash from a file's contents, which the
-# per-path target rules never see.
+
 [[row]]
 key = ["sha256sum"]
 source = "https://www.gnu.org/software/coreutils/manual/html_node/sha2-utilities.html"
@@ -900,10 +852,6 @@ order = "permute"
 dashdash = "ends"
 rest = "path"
 
-# --redact is listed but cannot be required (a row has no required option), so
-# bare `gitleaks git` also passes and prints unredacted findings; accepted by
-# the owner. Left out: -r/--report-path (writes a file), -c/--config and
-# --gitleaks-ignore-path (read other files), --log-opts (passes args to git).
 [[row]]
 key = ["gitleaks"]
 source = "https://github.com/gitleaks/gitleaks#usage"
@@ -929,14 +877,6 @@ dashdash = "ends"
 positionals = ["path"]
 opt = [{ long = "redact" }]
 
-# rex runs unsandboxed (excludedCommands). The read rows run freely. The
-# execution and layout rows (run, split, new, send, send-key, wait, zoom, focus,
-# window new/close, block close) are allowed here and gated per call by
-# permissions.ask in settings.json; window close and block close end processes,
-# so they sit behind that prompt, while kill has no row. --env is left out: Rex
-# saves the values with the terminal, and `--env NAME` copies this process's
-# environment. do, api, open, cp, forward, kill and the global -S/--server,
-# -C/--client and the like have no row.
 [[row]]
 key = ["rex"]
 source = "https://www.superlogical.com/rex/docs"
@@ -1314,22 +1254,6 @@ order = "strict"
 dashdash = "ends"
 positionals = []
 
-# A command no row covers is allowed inside the sandbox; these heads are not.
-# Each reaches outside it: go mod/get and gh run unsandboxed (excludedCommands);
-# security reads the Keychain; nix and gpg reach daemons through allowed
-# sockets; launchctl, defaults, pbpaste/pbcopy, diskutil and the other macOS
-# admin tools talk to system daemons; crontab installs a job that runs later.
-# rex reaches the Rex server, which runs commands outside the sandbox, so only
-# its rows above are allowed; the execution rows are prompted by permissions.ask.
-# pi (prefix: pi-container) spends the factory API key and turso is user-run only.
-# mv, ln and rsync stay strict: renaming a protected ancestor (.git, .claude)
-# away and back defeats the path-literal Edit guard.
-# The wrappers (sudo, doas, xargs, timeout, nohup, nice) are not built-in
-# strict heads, and relaxing them would hide the wrapped command from the Block
-# rules. A strict head also matches by prefix: sh blocks sha256sum and shguard,
-# git blocks gitleaks, which is why those keep their rows.
-# pi gets the relaxation only for a command it runs in pi-bash-sandbox; for any
-# other it sends dangerouslyDisableSandbox.
 [sandbox]
 strict_heads = [
   "git", "gh", "go", "security", "nix", "darwin-rebuild", "gpg", "launchctl",
@@ -1338,9 +1262,7 @@ strict_heads = [
   "osascript", "open", "mdutil", "pi", "turso", "mv", "ln", "rsync", "rex",
   "sudo", "doas", "xargs", "timeout", "nohup", "nice",
 ]
-# Not a cargo-deny-only head: the built-in cargo row would still refuse
-# `cargo deny`. Only `check`: `init` writes deny.toml and `fetch` writes the
-# advisory DB outside the sandbox's write allowlist.
+
 [[row]]
 key = ["cargo", "deny"]
 source = "https://embarkstudios.github.io/cargo-deny/cli/index.html"
