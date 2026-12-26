@@ -62,7 +62,7 @@
    - PR や issue の番号を取る 6 行では、数字で始まる相対パスの本文ファイルが通る
 8. cloud では agent-guard が動かず、main へのコミットとメッセージ検査は指示だけに頼る。bootstrap はコミット固定なし（`claude-code/cloud/CLAUDE.md`、harness-evaluation 11 節、#147）
 9. Homebrew tap は内容で固定できない。四半期ごとに見直す（`.claude/rules/nix-darwin.md`、#25）
-10. pi: 拒否パスの親に対する grep/find/ls、`extensions/` の新規ファイルによるツール登録、`!` コマンドは対象外（`.claude/rules/pi.md` の Known gaps）
+10. pi: 拒否パスの親に対する grep/find/ls、`extensions/` の新規ファイルによるツール登録、`!` コマンドは対象外
 11. mod（`claude-code/mod/`）のフックは fail-open で、例外を投げると読み飛ばされる。安全を担うものは mod に置かず、`settings.json` の hooks に置く（harness-evaluation 11 節）
 12. cloud の gitleaks はバージョン固定のみ（`claude-code/cloud/CLAUDE.md`）
 13. agent-guard は環境変数（`CLAUDECODE`、`PI_AGENT`）でエージェントのコミットを見分ける規約の検査で、境界ではない。エージェントが自分の子プロセスで外せる。main を守るのは GitHub の ruleset（PR 必須、force push と削除の禁止）（`git/agent-guard`、2026-12-15 に所有者が受容）
@@ -78,6 +78,11 @@
 - cwd の外では、`*.pem`、`*.key`、`*.p12`、`*.pfx`、`id_rsa` などの鍵の名前、`kubeconfig`、`.netrc`、`.pgpass`、`secrets/` の中、`credentials` という名前のファイル（`~/.*/` と `~/.config/*/` の直下を除く）が、個別のパスのルールに当たらない限り読める。cwd と `~` のどちらにも含まれない場所では、名前のルールはどれも効かない。鍵の名前と `secrets/` を `~` 全体に広げないのは、開発用の証明書、テスト鍵、ソースのディレクトリが同じ名前を使うため（2026-12-23 決定）
 - `secret` や `credential` を含んでいても、列挙した拡張子でも `secrets/`、`credentials`、`.credentials*`、`.git-credentials` でもない名前（`secret.env`、`.secrets` など）は cwd 内でも読める。部分一致の `*secret*` は、その語を含むブランチ名の ref ファイルにも当たるため、2026-12-23 にやめた
 - `prepush-sandbox` の `denyRead` はホーム配下の固定パスだけで、`**/.env*` のような glob を持たない。pre-push で動くコードは、この一覧にないパス（cwd 内外の `.env` など）を読める（`nix-darwin/prepush-sandbox/srt-settings.jq`）
+- pi の bash sandbox（`nix-darwin/pi-bash-sandbox/srt-settings.jq`）:
+  - srt は glob の固定部分しか rename から守らない。そのため、別の場所で作ったディレクトリを、sandbox が書き込める repo の `.git/worktrees/` に rename で入れられる。その偽の記録が指す場所で後から始めたセッションは、その repo の git dir に書き込める。サブモジュール用の glob は `~` の下だけを対象にする
+  - `TMPDIR=/tmp` を明示して起動すると、`/private/tmp` に書き込める
+- pi でユーザーが手で打つ git は、入れ子の repo を警告するだけで止めない（`pi/extensions/nested-repo-warning.ts`）。別のブランチだけにある gitlink は checkout するまで見えず、検査と競合するバックグラウンドプロセスも対象外
+- pi の scout、research、reviewer が読み取り専用なのはプロンプト上の規則で、bash を実際に制限するのは親と同じ `shguard.ts` と `file-guard.ts`（`pi/extensions/subagent.ts`）
 - open の issue（#169、#133、#132）は既存 issue として扱い、再報告しない
 
 ### 記録と実態がずれているもの
