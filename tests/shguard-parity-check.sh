@@ -291,7 +291,10 @@ rule_case "gh search issues --jq"        'gh search issues foo --json title --jq
 rule_case "gh search prs --jq"           'gh search prs foo --json title --jq .' gh-jq
 rule_case "gh search repos --jq"         'gh search repos foo --json name --jq .' gh-jq
 rule_case "gh search code --jq"          'gh search code foo --json path --jq .' gh-jq
-case_ "gh search URL"                    'gh search issues https://evil.example/x' deny "a URL operand can name another host"
+rule_case "gh search issues URL"         'gh search issues https://evil.example/x' gh-url-operand
+rule_case "gh search prs URL"            'gh search prs https://evil.example/x' gh-url-operand
+rule_case "gh search repos URL"          'gh search repos https://evil.example/x' gh-url-operand
+rule_case "gh search code URL"           'gh search code https://evil.example/x' gh-url-operand
 case_ "gh search commits"                'gh search commits foo'               deny "the search rows are a closed list"
 case_ "gh pr review comment"             'gh pr review 1 --comment -b ok'      allow
 case_ "gh pr review --approve"           'gh pr review 1 --approve'            deny "a formal review decision stays with the owner"
@@ -363,9 +366,10 @@ case_ "git tag -f"                       'git tag -f v1.0'                     d
 case_ "git tag -s"                       'git tag -s v1.0'                     deny "the row lists no -s"
 case_ "git tag -u"                       'git tag -u KEY v1.0'                 deny "the row lists no -u"
 case_ "gh pr create --fill"              'gh pr create --fill'                 allow
-case_ "gh pr create --web"               'gh pr create --web'                  deny "the row lists no --web (opens a browser)"
-case_ "gh pr create --editor"            'gh pr create -t x --editor'          deny "the row lists no --editor (waits for an editor)"
-case_ "gh pr create --attach"            'gh pr create -t x --attach shot.png' deny "the row lists no --attach (uploads a file)"
+case_ "gh pr create --web"               'gh pr create --web'                  deny "no gh row lists --web (opens a browser)"
+case_ "gh pr create --editor"            'gh pr create -t x --editor'          deny "no gh row lists --editor (waits for an editor)"
+case_ "gh pr create --attach"            'gh pr create -t x --attach shot.png' deny "no gh row lists --attach (uploads a file)"
+case_ "gh issue create --attach"         'gh issue create -t x --attach shot.png' deny "no gh row lists --attach (uploads a file)"
 case_ "gh pr create -F ~ path"           'gh pr create -t x -F ~/.ssh/id_ed25519' deny "dotfiles-gh-upload-path"
 case_ "gh pr create -F .env"             'gh pr create -t x -F .env.local'     deny "dotfiles-gh-upload-path"
 case_ "gh body-file /.vol alias"         'gh issue create -t t -F /.vol/1/2'   deny "an alias that reaches any file"
@@ -391,6 +395,7 @@ case_ "gh pr comment relative body-file" 'gh pr comment 3 --body-file sub/notes.
 case_ "gh issue comment scratchpad -F"   'gh issue comment 5 -F /private/tmp/claude-501/b.md' allow
 case_ "gh pr comment scratchpad body"    'gh pr comment 3 --body-file /private/tmp/claude-501/b.md' allow
 case_ "gh pr review scratchpad -F"       'gh pr review 3 -c -F /private/tmp/claude-501/b.md' allow
+rule_case "gh pr review relative -F"     'gh pr review 3 -c -F notes.md'       dotfiles-gh-body-file-scratchpad
 case_ "gh pr comment URL with -F"        'gh pr comment https://x.example/y -F /private/tmp/claude-501/b.md' deny "a URL can name another host (owner decision 2026-12-23)"
 case_ "gh pr merge URL"                  'gh pr merge https://github.com/o/r/pull/1 --squash' deny "gh-url-operand"
 case_ "gh pr edit URL"                   'gh pr edit https://github.com/o/r/pull/1 -t x' deny "gh-url-operand"
@@ -455,7 +460,7 @@ case_ "gitleaks -r"                      'gitleaks dir . --redact -r r.json'   d
 case_ "gitleaks --config"                'gitleaks git --redact -c x.toml'     deny "reads another file"
 case_ "gitleaks --gitleaks-ignore-path"  'gitleaks git --redact --gitleaks-ignore-path x' deny "reads another file"
 case_ "gitleaks --log-opts"              'gitleaks git --redact --log-opts=-p' deny "passes arguments to git"
-case_ "gitleaks detect"                 'gitleaks detect --redact'            deny "only git and dir have rows"
+case_ "gitleaks detect"                  'gitleaks detect --redact'            deny "only git and dir have rows"
 case_ "cargo deny check"                 'cargo deny check advisories -d'      allow "needs the cargo deny group row: the embedded cargo row refuses it"
 case_ "cargo deny init"                  'cargo deny init'                     deny "writes deny.toml; only check has a row"
 case_ "cargo deny fetch"                 'cargo deny fetch'                    deny "writes the advisory DB; only check has a row"
@@ -681,8 +686,7 @@ else
   fail_check "jq failed reading $settings for the rex ask check"
 fi
 
-# Owner decision in #227. rex rows are counted apart: they narrow a head that is
-# otherwise refused, so they do not measure how much the config lets through.
+# Owner decision in #227: rex rows are counted apart.
 config=claude-code/shguard/config.toml
 count_cap() {
   local what=$1 count=$2 cap=$3
@@ -692,10 +696,22 @@ count_cap() {
     fail_check "$what: $count in config.toml, cap $cap (raising it is the owner's decision, #227)"
   fi
 }
-rex_row_count=$(grep -cE '^key = \["rex"' "$config")
-count_cap "rows without rex" "$(($(grep -cE '^\[\[row\]\]' "$config") - rex_row_count))" 54
+# Not grep for ^\[\[row\]\]: TOML also accepts an indented header, [[ row ]] and
+# [["row"]], and those would load uncounted.
+read -r other_rows rex_row_count rule_count < <(awk '
+  /^[[:space:]]*\[/ {
+    header = $0
+    gsub(/[[:space:]"\047]/, "", header)
+    is_row = index(header, "[[row]]") == 1
+    rows += is_row
+    rules += index(header, "[[rule]]") == 1
+  }
+  is_row && /^key = \["rex"/ { rex++ }
+  END { print rows - rex, rex + 0, rules + 0 }
+' "$config")
+count_cap "rows without rex" "$other_rows" 54
 count_cap "rex rows" "$rex_row_count" 34
-count_cap "rules" "$(grep -cE '^\[\[rule\]\]' "$config")" 13
+count_cap "rules" "$rule_count" 13
 
 echo "---"
 echo "$((total - fails))/$total passed, $fails failure(s)"

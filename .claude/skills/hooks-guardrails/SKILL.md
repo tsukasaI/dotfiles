@@ -47,8 +47,9 @@ first, widen only on evidence.
    it an Ask (a refusal here). Treat such a row as a code-execution grant
    and propose it only with the user's explicit decision. Run
    `shguard check --deny-warnings --config <path>` on a candidate to see
-   the warnings. Match existing formatting and comments in the
-   surrounding `# ─────` section.
+   the warnings. Put the reason for a row, or for an option it leaves out,
+   in the note of a parity case, not in a comment. A new row or rule fails
+   the suite's count cap, and only the user raises the cap (#227).
 
 3. **Write the rule narrowly.** Prefer a specific command shape over a broad
    one. A new row widens what is allowed, and Allow is not a claim that the

@@ -602,8 +602,9 @@ targets = [
 outcome = "block"
 reason = "gh uploads this file outside the sandbox: write it under /private/tmp/claude-501 and pass /private/tmp/claude-501/... (absolute paths under /Users are refused)."
 
-# A rule cannot say "only under", so this lists every first byte but "/" that
-# the loader accepts ("." takes two bytes: a bare "." prefix is rejected).
+# A rule cannot say "only under", so this lists every first byte the loader
+# accepts ("." takes two bytes: a bare "." prefix is rejected) but "/" and the
+# digits: a target also hits the operand, so digits would refuse PR numbers.
 [[rule]]
 id = "dotfiles-gh-body-file-scratchpad"
 key = ["gh"]
