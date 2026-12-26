@@ -14,7 +14,7 @@ paths:
   - "claude-code/mod/hooks/**"
   - "claude-code/skills/shell-tools/**"
   - "claude-code/skills/git-sandbox/**"
-  - "claude-code/skills/hooks-guardrails/**"
+  - ".claude/skills/hooks-guardrails/**"
 ---
 
 # Sandbox, permissions and shguard

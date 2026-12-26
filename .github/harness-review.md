@@ -1,6 +1,6 @@
 Monthly harness review. Procedure and rationale: `docs/harness-evaluation.md`. Write only aggregate numbers and hypotheses here (public repo).
 
-- [ ] Run the aggregation script locally and paste the table (each axis, top handoffs, hypotheses past their review date, watchdogs)
+- [ ] Run `bun claude-code/scripts/harness-metrics/main.ts` locally (`--month YYYY-MM`; default: the previous month) and paste the table (each axis, top handoffs, hypotheses past their review date, watchdogs)
 - [ ] Have a light model (haiku/sonnet) summarize denial trends; classify 5 sampled sessions by hand (interventions needed/unneeded, and whether the session started because a human noticed something merged was broken)
 - [ ] After aggregating, drop lines older than 60 days from `~/.local/state/shguard/decisions.jsonl` (it holds raw command lines)
 - [ ] Judge each `harness-hypothesis` issue past its review date: keep / extend once / revert
