@@ -11,8 +11,6 @@
     ewc.inputs.git-hooks.inputs.nixpkgs.follows = "nixpkgs";
     fini.url = "github:tsukasaI/fini";
     fini.inputs.nixpkgs.follows = "nixpkgs";
-    herdr.url = "github:ogulcancelik/herdr";
-    herdr.inputs.nixpkgs.follows = "nixpkgs";
     # Source only, pinned to the release tag: ./shguard.nix builds it, since
     # shguard's flake has no package output yet (tsukasaI/shguard#1114).
     shguard.url = "github:tsukasaI/shguard/v0.15.0";
@@ -24,7 +22,7 @@
     pstack.flake = false;
   };
 
-  outputs = { nixpkgs, nix-darwin, ewc, fini, herdr, shguard, pstack, ... }:
+  outputs = { nixpkgs, nix-darwin, ewc, fini, shguard, pstack, ... }:
   let
     shguardFor = pkgs: pkgs.callPackage ./shguard.nix { src = shguard; };
     diagramRenderFor = pkgs: pkgs.callPackage ./diagram-render.nix { };
@@ -61,22 +59,6 @@
       environment.systemPackages = [
         ewc.packages.${system}.default
         fini.packages.${system}.default
-        # Not extra-sandbox-paths for /bin/cp and /usr/bin/ranlib: that would
-        # open host binaries to every build. Drop once herdr's own
-        # nix/package.nix patches these vendored libghostty-vt build steps.
-        (herdr.packages.${system}.default.overrideAttrs (old: {
-          postPatch = (old.postPatch or "") + ''
-            pushd vendor/libghostty-vt
-            substituteInPlace src/build/LibtoolStep.zig \
-              --replace-fail /bin/cp ${pkgs.coreutils}/bin/cp \
-              --replace-fail /usr/bin/ranlib ${pkgs.cctools}/bin/ranlib
-            substituteInPlace src/build/GhosttyLibVt.zig \
-              --replace-fail /bin/ln ${pkgs.coreutils}/bin/ln
-            substituteInPlace pkg/apple-sdk/native_link.zig \
-              --replace-fail /usr/bin/xcrun ${pkgs.xcbuild}/bin/xcrun
-            popd
-          '';
-        }))
         (shguardFor pkgs)
         (diagramRenderFor pkgs)
         (jaLintFor pkgs)

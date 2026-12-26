@@ -117,7 +117,7 @@ describe("edit rules", () => {
 	});
 	test("the hooks in any .claude directory are blocked, other hooks directories are not", () => {
 		const real = loadEditBlock(CLAUDE_SETTINGS, HOME);
-		expect(matchesAny("/Users/me/.claude/hooks/herdr-agent-state.sh", real)).toBe(true);
+		expect(matchesAny("/Users/me/.claude/hooks/session-start.sh", real)).toBe(true);
 		expect(matchesAny("/w/.claude/hooks/sub/new.ts", real)).toBe(true);
 		expect(matchesAny("/w/.claude/hooks", real)).toBe(true);
 		expect(matchesAny("/w/.CLAUDE/Hooks/x.sh", real)).toBe(true);

@@ -15,7 +15,7 @@ export const CONFIG_EDIT_HOOK = "/run/current-system/sw/bin/block-config-edit";
 const READ_TOOLS = new Set(["read", "grep", "find", "ls"]);
 const WRITE_TOOLS = new Set(["write", "edit"]);
 // Claude Code covers these with its own protected-path check, which pi lacks, so settings.json has no rule to reuse.
-// hooks/: Claude Code runs ~/.claude/hooks/herdr-agent-state.sh outside its sandbox.
+// hooks/: Claude Code runs hook scripts outside its sandbox.
 const EXTRA_EDIT_BLOCK = ["**/.claude/settings.json", "**/.claude/settings.local.json", "**/.claude/hooks/**"];
 const UNICODE_SPACES = /[\u00A0\u2000-\u200A\u202F\u205F\u3000]/g;
 
