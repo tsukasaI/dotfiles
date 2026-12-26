@@ -34,8 +34,8 @@ describe("create-auth.sh", () => {
 		const agent = join(home, ".pi", "agent");
 		return { home, agent, file: join(agent, "auth.json") };
 	};
-	const run = (home: string, user = "testuser") => {
-		const r = Bun.spawnSync(["/bin/bash", join(PI, "create-auth.sh")], { env: { HOME: home, USER: user, PATH: process.env.PATH ?? "" } });
+	const run = (home: string, user = "testuser", path = process.env.PATH ?? "") => {
+		const r = Bun.spawnSync(["/bin/bash", join(PI, "create-auth.sh")], { env: { HOME: home, USER: user, PATH: path } });
 		return { code: r.exitCode, stderr: r.stderr.toString() };
 	};
 
@@ -64,6 +64,14 @@ describe("create-auth.sh", () => {
 		expect(run(home).code).toBe(1);
 		expect(lstatSync(file).isSymbolicLink()).toBe(true);
 		expect(existsSync(target)).toBe(false);
+	});
+	test("leaves no file behind when jq fails, so a retry is not refused", () => {
+		const { home, file } = setup("nojq");
+		const bin = join(tmp, "bin");
+		mkdirSync(bin);
+		writeFileSync(join(bin, "jq"), "#!/bin/sh\nexit 1\n", { mode: 0o755 });
+		expect(run(home, "testuser", `${bin}:${process.env.PATH ?? ""}`).code).not.toBe(0);
+		expect(existsSync(file)).toBe(false);
 	});
 	test("refuses a USER that could add to the command pi runs through a shell", () => {
 		const { home, file } = setup("user");
