@@ -133,8 +133,7 @@ phase('Investigate')
 const reports = await parallel(args.routines.map(routine => () =>
   agent(
     'Investigate this repository at the current working directory for ' +
-    'your routine. Report findings only — do not edit any files, and do ' +
-    'not call the advisor tool.',
+    'your routine. Report findings only — do not edit any files.',
     { agentType: routine, label: routine, schema: FINDING_SCHEMA }
   ).then(r => ({ routine, findings: r.findings || [] }))
    .catch(e => ({ routine, findings: [], error: String(e) }))
@@ -167,7 +166,7 @@ const triage = await agent(
   'issue title and body in Japanese; structure the body as 問題の所在 ' +
   '(the problem, with file:line and the evidence) followed by 推奨される' +
   '対応方針 (the recommended fix), and name the source routine(s). Read ' +
-  'only: do not edit files, run gh, or call the advisor tool.',
+  'only: do not edit files or run gh.',
   { model: 'fable', label: 'triage', schema: TRIAGE_SCHEMA }
 )
 

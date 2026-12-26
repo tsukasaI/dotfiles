@@ -522,7 +522,6 @@
       "effortLevel": "medium"
     }
   },
-  "advisorModel": "fable",
   "askUserQuestionTimeout": "never",
   "plansDirectory": ".claude/plans",
   "tui": "fullscreen",
