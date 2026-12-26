@@ -17,7 +17,9 @@
   config-based hooks need 2.54+, so git ignores them without an error
   (verified 2026-12-04; `setup.sh` logs a WARN for it). Commit messages and
   commits on `main` there rest on the instructions alone, accepted under
-  harness-evaluation section 11. Not fixed by installing a newer git: that
+  harness-evaluation section 11. The session's GitHub credential has admin
+  rights, so a `main` ruleset that lets admins bypass it would let cloud
+  sessions push there. Not fixed by installing a newer git: that
   needs a third-party PPA in the allowed domains or a source build on every
   snapshot (#147).
 - Not pinned to a commit: both repos are first-party and only the owner

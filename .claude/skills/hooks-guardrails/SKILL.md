@@ -147,6 +147,6 @@ deleted 2026-09-06) that accumulated years of false-positive fixes: quoted-
 heredoc bodies scanned raw, unnormalized command boundaries letting
 `rm;ls`/`bash;ls` bypass word-boundary checks, bare-interpreter detection
 false-positiving on flag values like `fd -e sh`, and more. shguard's own
-parser-based approach closes most of that class structurally, but
-re-verify with the parity suite before trusting a change, the lesson (narrow rules, real regression
-tests, don't relitigate a fixed case) still applies.
+parser-based approach closes most of that class structurally, but re-verify
+with the parity suite before trusting a change, the lesson (narrow rules,
+real regression tests, don't relitigate a fixed case) still applies.

@@ -56,8 +56,8 @@
 3. worktree 内で `claude-code/mod/` の未登録ファイルへの Edit は PR レビュー任せ（`CLAUDE.md` の Pitfalls）
 4. Edit ツールによる稼働中設定への書き込みは、差分が見える前提で許す（2026-09-26 に受容）
 5. 他 repo の `.claude/` は denyWrite 外。`mv`、`cp`、`ln`、`git mv` での付け替えは shguard が拒否するが、sandbox 内のスクリプトによる rename は、Claude Code 自身の保護が効くかを確かめていない（2026-09-27 に受容）
-6. sandbox 内のコマンドは環境変数を出力できる（`printenv` など）。素の `git commit` はエディタを開く。shguard の行では `-m` を必須にできない（2026-10-31 に受容）
-7. `gh` の本文から作業中の内容を GitHub に送れる。`gh` は sandbox 外で動き、issue と PR の作成やコメントはエージェントに任せている（2026-09-26 に `gh api` の本文として受容、2026-11-01 に issue と PR の書き込みを許可）。本文ファイルは scratchpad の絶対パスに限るが、次の 2 つは残る（2026-12-23 に受容）
+6. sandbox 内のコマンドは環境変数を出力できる（`printenv` など。2026-12-04 に行のないコマンドを sandbox 内で許可、#147）。素の `git commit` はエディタを開く。shguard の行では `-m` を必須にできない（2026-10-31 に受容）
+7. `gh` の本文から作業中の内容を GitHub に送れる。`gh` は sandbox 外で動き、issue と PR の作成やコメントはエージェントに任せている（2026-09-26 に `gh api` の本文として受容、2026-11-01 に issue と PR の書き込みを許可）。本文ファイルは `/private/tmp` か `/tmp` の下の絶対パスに限る（運用上の置き場所は scratchpad）。次のものは通る（2026-12-23 に受容）
    - scratchpad に置いたシンボリックリンクは、リンク先が sandbox 内で読めないファイルでも通りうる。shguard はパスを文字列だけで判定する（実行しての確認はしていない）
    - PR や issue の番号を取る 6 行では、数字で始まる相対パスの本文ファイルが通る
 8. cloud では agent-guard が動かず、main へのコミットとメッセージ検査は指示だけに頼る。bootstrap はコミット固定なし（`claude-code/cloud/CLAUDE.md`、harness-evaluation 11 節、#147）

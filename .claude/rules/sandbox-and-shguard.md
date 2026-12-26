@@ -51,6 +51,13 @@ paths:
   (2026-12-13). The command ran two user turns after the edit, so the delay
   above does not explain it; the settings docs say `permissions` edits
   reload into the running session, so the cause is unknown.
+- **Three settings look redundant and are not.** `bun --config=/dev/null` in
+  the hooks and statusline: without it, a `bunfig.toml` in any project's cwd
+  preloads code into those unsandboxed processes. `denyWrite` on
+  `.git/branches` and `.git/remotes`: git still reads these legacy remote
+  files, so a remote name could point anywhere. `~/.gnupg` is in `allowRead`
+  but must stay out of `allowWrite`: the pinentry program named in
+  `gpg-agent.conf` runs outside the sandbox.
 - **shguard is the PreToolUse Bash enforcer** (wiring:
   `claude-code/hooks/README.md`; what a command may contain: `shell-tools`
   skill). It fails closed: anything it can't parse or match is denied, and
