@@ -58,10 +58,20 @@ paths:
   files, so a remote name could point anywhere. `~/.gnupg` is in `allowRead`
   but must stay out of `allowWrite`: the pinentry program named in
   `gpg-agent.conf` runs outside the sandbox.
-- **shguard is the PreToolUse Bash enforcer** (wiring:
-  `claude-code/hooks/README.md`; what a command may contain: `shell-tools`
+- **The Rex `SessionStart` hook differs from what `rex skill setup` writes, on
+  purpose** (#212): it caps the output that becomes session context and runs
+  only when `REX_BLOCK` is set. A process started from a Rex pane inherits
+  that variable, so the hook can still autostart the server (accepted, #213).
+  `rex skill status` reports the hook as outdated, and `rex skill setup`
+  overwrites it in the live `settings.json`. The user then runs
+  `git restore claude-code/settings.json` in `~/dotfiles`, which also discards
+  any other uncommitted edit to that file.
+- **shguard is the PreToolUse Bash enforcer** (wiring: `shguard-hook` in
+  `nix-darwin/claude-guards.nix`; what a command may contain: `shell-tools`
   skill). It fails closed: anything it can't parse or match is denied, and
-  so is every call when the config fails to load. Allow is not a claim that
+  so is every call when the config fails to load. A crash or timeout of the
+  hook is refused by `onFailure: "block"`, which needs Claude Code 2.1.295 or
+  later. Allow is not a claim that
   a command is safe. A strict head in `[sandbox]` also matches by prefix, so
   `sh` covers `sha256sum`. `ask` verdicts are not a reliable control under
   `bypassPermissions` mode, so `config.toml` turns them into `deny`. The rex

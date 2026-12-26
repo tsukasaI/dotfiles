@@ -1,9 +1,43 @@
 #!/usr/bin/env bash
 # Run by hand only. Auth is the `turso` CLI session, not a token from the
 # environment, a file or the keychain: the Turso token must never enter Claude's
-# process tree (README.md).
+# process tree (docs/threat-model.md, section 5).
 
 set -euo pipefail
+
+usage() {
+  cat <<'EOF'
+使い方: bash push-to-turso.sh [--keep-local] [--full] [--vacuum]
+
+ローカルの logs.db を Turso に送り、届いたことを確かめた行をローカルから削除する。
+Claude Code の外のターミナルで、手で実行する。途中で失敗しても、再実行すれば未完了の分を最初から送り直し、同じ結果になる。
+
+  (なし)         送信、件数の照合、送信済みの行の削除
+  --keep-local   送信と照合だけ。続けてフラグなしで実行すると、送信済みで変化のない行は再送せず、照合して削除する
+  --full         送信済みの記録を無視して全行を送り直す（Turso 側を作り直したときなど）
+  --vacuum       削除のあとに VACUUM で容量を回収する。先に Claude Code と pi のセッションをすべて閉じる
+  -h, --help     この説明
+
+環境変数:
+  TURSO_DB_NAME            送信先の DB 名（既定 cc-logs）
+  TURSO_PUSH_BATCH_BYTES   1 回に送る量（既定 52428800）
+
+初回の準備:
+  turso auth login
+  turso db create cc-logs
+
+最初の送信の前に:
+  2026-07-13 より前に保存された transcript はマスクされておらず、シークレットを含むことがある（#4）。
+  古い行を確認し、まず --keep-local で送る。
+
+認証の入れ替え（マシンの移行、漏洩の疑い）:
+  turso db tokens invalidate cc-logs   この DB の既存トークンをすべて失効させる
+  turso auth logout
+  turso auth login
+分析用に発行したトークンは Claude のセッションに貼らず、使い終わったら失効させる。
+以前 Keychain に登録した turso-cc-url と turso-cc-token は使わない。残っていれば削除する。
+EOF
+}
 
 DB="$HOME/.local/share/claude-logs/logs.db"
 TURSO_DB="${TURSO_DB_NAME:-cc-logs}"
@@ -22,11 +56,12 @@ for arg in "$@"; do
     --keep-local) KEEP_LOCAL=1 ;;
     --full) FULL=1 ;;
     --vacuum) VACUUM=1 ;;
-    *) echo "未知の引数: $arg (使えるのは --keep-local, --full, --vacuum)" >&2; exit 2 ;;
+    -h|--help) usage; exit 0 ;;
+    *) echo "未知の引数: $arg (使い方は --help)" >&2; exit 2 ;;
   esac
 done
 
-command -v turso   >/dev/null 2>&1 || { echo "turso CLI が見つかりません。README参照。" >&2; exit 1; }
+command -v turso   >/dev/null 2>&1 || { echo "turso CLI が見つかりません。準備の手順は --help にあります。" >&2; exit 1; }
 command -v sqlite3 >/dev/null 2>&1 || { echo "sqlite3 が見つかりません。" >&2; exit 1; }
 [ -f "$DB" ] || { echo "ローカルDBがありません: $DB" >&2; exit 1; }
 sqlite3 "$DB" "CREATE TABLE IF NOT EXISTS push_state (session_id TEXT PRIMARY KEY, ended_at TEXT, size_bytes INTEGER);"

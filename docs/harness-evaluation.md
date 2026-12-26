@@ -106,7 +106,7 @@
 
 実装:
 
-- 集計スクリプトは `claude-code/scripts/harness-metrics/main.ts`（bun、本人が `!` で実行）。
+- 集計スクリプトは `claude-code/scripts/harness-metrics/main.ts`（bun、本人が `!` で実行。`--month YYYY-MM` で月を指定し、省略時は前月）。
 - 手戻り率の機械集計は外した（2026-11-24）。v1 の fix ÷ (feat + fix) はコミット種別の比率で、sweep やレビューが見つけて AI が直した fix も含むため、上がっても下がっても月次でやることが変わらない。AI が直すコストは 2 節の方針で評価しないので、残るのは人が気づいて時間を使った分だけになり、それはサンプル分類で見る。
 - ops のキャリア・プロダクト Issue キューの形（既存のラベルで足りるか）。
 
