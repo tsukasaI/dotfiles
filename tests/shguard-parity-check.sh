@@ -117,7 +117,7 @@ case_ "rm -rf wrapped in a for loop"     'for f in *; do rm -rf "$f"; done'    d
 case_ "python script"                    'python script.py'                    allow "$SANDBOX_NOTE"
 case_ "credentials-lookup/ FP"           'ls credentials-lookup/'              allow
 case_ "local-to-local rsync"             'rsync -a ./src/ ./dst/'              deny "no row for rsync"
-case_ "cat secrets.yaml"                 'cat secrets.yaml'                    allow "delta#9: no suffix/basename targets (shguard#1113)"
+case_ "cat secrets.yaml"                 'cat secrets.yaml'                    allow "no target for this name; sandbox denyRead stops it"
 case_ "git tag --delete"                 'git tag --delete v1.0'               deny
 case_ "git tag -d"                       'git tag -d v1.0'                     deny
 case_ "git branch -d"                    'git branch -d feature-x'             deny "the git branch row lists no -d"

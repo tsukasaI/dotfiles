@@ -128,9 +128,8 @@ An `ask` verdict from shguard is not a reliable control once this session
 runs under `bypassPermissions` mode (Claude Code's own docs: `ask` is no
 longer a documented `PreToolUse` value, only `allow`/`deny`; two real
 upstream bugs document the ambiguity). If a rule you're writing matters
-under `bypassPermissions`, it must resolve to `deny`, not `ask`. See
-`docs/shguard-migration-deltas.md`'s "Cutover caveat" section for the
-current list of `ask`-only rules that need re-auditing before that switch.
+under `bypassPermissions`, it must resolve to `deny`, not `ask`. What
+to remove before that switch: `.claude/rules/sandbox-and-shguard.md`.
 
 `config.toml` sets `ask_outcome = "deny"`, which turns every Ask (no
 matching row, unsupported syntax, an `ask` rule) into `deny`, in every
@@ -148,8 +147,6 @@ deleted 2026-09-06) that accumulated years of false-positive fixes: quoted-
 heredoc bodies scanned raw, unnormalized command boundaries letting
 `rm;ls`/`bash;ls` bypass word-boundary checks, bare-interpreter detection
 false-positiving on flag values like `fd -e sh`, and more. shguard's own
-parser-based approach closes most of that class structurally (see
-`docs/shguard-migration-deltas.md` for the full list of behavior deltas
-found and resolved during the migration), but re-verify with the parity
-suite before trusting a change, the lesson (narrow rules, real regression
-tests, don't relitigate a fixed case) still applies.
+parser-based approach closes most of that class structurally, but re-verify
+with the parity suite before trusting a change, the lesson (narrow rules,
+real regression tests, don't relitigate a fixed case) still applies.
