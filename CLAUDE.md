@@ -127,10 +127,8 @@ needs no further step once its PR is merged.
   in `claude-code/settings.json` covers every path an unsandboxed process
   runs or evaluates (lefthook config, `setup.sh`, `tests/`, `git/`, `ssh/`,
   `zsh/`, `nvim/`, the terminal/karabiner/mise configs, `nix-darwin/`, all
-  of `claude-code/` and `.claude/`; see
-  `docs/shguard-migration-deltas.md` #26). Edit these with the Edit/Write
-  tools, never `sed -i`/`mv`/redirects. Sandboxed git operations that
-  rewrite the worktree (`stash`, `checkout <branch>`, `merge`) fail on those
+  of `claude-code/` and `.claude/`). Edit these with the Edit/Write tools,
+  never `sed -i`/`mv`/redirects. Sandboxed git operations that rewrite the worktree (`stash`, `checkout <branch>`, `merge`) fail on those
   paths, and `git log --show-signature` can't verify inside the sandbox;
   both are expected, not a broken sandbox.
 - **More pitfalls load by path.** Those for `nix-darwin/` (flake.nix,

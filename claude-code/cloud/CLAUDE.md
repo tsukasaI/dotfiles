@@ -1,7 +1,5 @@
 # Cloud sessions
 
-Verification log: `docs/cloud-sessions.md`.
-
 - The environment's setup-script box holds `cloud/bootstrap.sh`, which clones
   `main` of this repo and runs `cloud/setup.sh` on the checkout. It never
   needs re-pasting: the config travels with `main`.

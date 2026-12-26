@@ -7,9 +7,9 @@
 ## 1. 守るもの
 
 - 資格情報: SSH 鍵、GPG 秘密鍵、gh のトークン、Keychain の項目（pi 用 API キーを含む）、Turso トークン、クラウド系の認証ファイル、`~/.pi/agent/auth.json`、deck の OAuth トークン（`claude-code/settings.json` の `permissions.deny`、`.claude/rules/pi.md`）
-- 稼働中の設定の完全性: ガード本体（store コピーと repo 側の元ファイル）、`settings.json`、zsh、git 設定とフック、root で評価される `nix-darwin/`（`CLAUDE.md` の Pitfalls、`docs/shguard-migration-deltas.md` #26）
+- 稼働中の設定の完全性: ガード本体（store コピーと repo 側の元ファイル）、`settings.json`、zsh、git 設定とフック、root で評価される `nix-darwin/`（`CLAUDE.md` の Pitfalls）
 - セッション記録 `logs.db`、pi の生セッション（`~/.pi/agent/sessions/`）、shguard の決定ログ（`~/.local/state/shguard/`）と、その中に混ざる秘密（`claude-code/hooks/README.md`、#4、#68、#94、#111）
-- 作業中のリポジトリの成果物: 未コミットの変更、履歴、GitHub の main（deltas #28、`docs/harness-evaluation.md` 11 節）
+- 作業中のリポジトリの成果物: 未コミットの変更、履歴、GitHub の main（`docs/harness-evaluation.md` 11 節）
 - 公開リポジトリとしての内容: 秘密と個人情報を載せない（#24、harness-evaluation 5 節）
 - pi の課金の分離（#100）
 
@@ -32,7 +32,7 @@
 
 ## 3. 攻撃者
 
-- A1: エージェントが読む内容に仕込まれたプロンプトインジェクション。主対象（deltas #26 の Threat model）
+- A1: エージェントが読む内容に仕込まれたプロンプトインジェクション。主対象
 - A2: 改ざんされた上流の依存（flake 入力、Homebrew tap、Actions、pstack skills、コンテナのベースイメージ、cloud で落とすツール）
 - A3: 外部の GitHub ユーザー（fork PR で CI を動かす、issue 本文をエージェントに読ませる）
 - A4: 悪意のないエージェントの誤操作（破壊的操作、秘密のログやコミットへの混入）
@@ -54,10 +54,12 @@
 1. cwd 内と許可ドメイン内でのプロンプトインジェクションの悪用。git で戻せる範囲に限る（harness-evaluation 12 節）
 2. 固定出力の derivation が proxy の許可リストを回って通信できる（`CLAUDE.md` の Commands）
 3. worktree 内で `claude-code/mod/` の未登録ファイルへの Edit は PR レビュー任せ（`CLAUDE.md` の Pitfalls）
-4. Edit ツールによる稼働中設定への書き込みは、差分が見える前提で許す（deltas #26）
-5. 他 repo の `.claude/` は denyWrite 外（deltas #26 Round 3）
-6. `jq -n env` が環境を出す。素の `git commit` がエディタを開く（deltas #27）
-7. cc-memory の破壊的ツールは許可のまま（deltas #26 Round 4）
+4. Edit ツールによる稼働中設定への書き込みは、差分が見える前提で許す（2026-09-26 に受容）
+5. 他 repo の `.claude/` は denyWrite 外。`mv`、`cp`、`ln`、`git mv` での付け替えは shguard が拒否するが、sandbox 内のスクリプトによる rename は、Claude Code 自身の保護が効くかを確かめていない（2026-09-27 に受容）
+6. sandbox 内のコマンドは環境変数を出力できる（`printenv` など）。素の `git commit` はエディタを開く。shguard の行では `-m` を必須にできない（2026-10-31 に受容）
+7. `gh` の本文から作業中の内容を GitHub に送れる。`gh` は sandbox 外で動き、issue と PR の作成やコメントはエージェントに任せている（2026-09-26 に `gh api` の本文として受容、2026-11-01 に issue と PR の書き込みを許可）。本文ファイルは scratchpad の絶対パスに限るが、次の 2 つは残る（2026-12-23 に受容）
+   - scratchpad に置いたシンボリックリンクは、リンク先が sandbox 内で読めないファイルでも通りうる。shguard はパスを文字列だけで判定する（実行しての確認はしていない）
+   - PR や issue の番号を取る 6 行では、数字で始まる相対パスの本文ファイルが通る
 8. cloud では agent-guard が動かず、main へのコミットとメッセージ検査は指示だけに頼る。bootstrap はコミット固定なし（`claude-code/cloud/CLAUDE.md`、harness-evaluation 11 節、#147）
 9. Homebrew tap は内容で固定できない。四半期ごとに見直す（`.claude/rules/nix-darwin.md`、#25）
 10. pi: 拒否パスの親に対する grep/find/ls、`extensions/` の新規ファイルによるツール登録、`!` コマンドは対象外（`.claude/rules/pi.md` の Known gaps）
@@ -72,14 +74,14 @@
 新しい影響が見つかったときだけ報告する。
 
 - sandbox 内のスクリプトが `security` を呼べば Keychain を読める（`.claude/rules/sandbox-and-shguard.md`）
-- cwd の外では、`*.pem`、`*.key`、`*.p12`、`*.pfx`、`id_rsa` などの鍵の名前、`kubeconfig`、`.netrc`、`.pgpass`、`secrets/` の中、`credentials` という名前のファイル（`~/.*/` と `~/.config/*/` の直下を除く）が、個別のパスのルールに当たらない限り読める。cwd と `~` のどちらにも含まれない場所では、名前のルールはどれも効かない（deltas #26 の 2026-12-23 追記）
-- `secret` や `credential` を含んでいても、列挙した拡張子でも `secrets/`、`credentials`、`.credentials*`、`.git-credentials` でもない名前（`secret.env`、`.secrets` など）は cwd 内でも読める（deltas #26 の 2026-12-23 追記）
+- cwd の外では、`*.pem`、`*.key`、`*.p12`、`*.pfx`、`id_rsa` などの鍵の名前、`kubeconfig`、`.netrc`、`.pgpass`、`secrets/` の中、`credentials` という名前のファイル（`~/.*/` と `~/.config/*/` の直下を除く）が、個別のパスのルールに当たらない限り読める。cwd と `~` のどちらにも含まれない場所では、名前のルールはどれも効かない。鍵の名前と `secrets/` を `~` 全体に広げないのは、開発用の証明書、テスト鍵、ソースのディレクトリが同じ名前を使うため（2026-12-23 決定）
+- `secret` や `credential` を含んでいても、列挙した拡張子でも `secrets/`、`credentials`、`.credentials*`、`.git-credentials` でもない名前（`secret.env`、`.secrets` など）は cwd 内でも読める。部分一致の `*secret*` は、その語を含むブランチ名の ref ファイルにも当たるため、2026-12-23 にやめた
 - `prepush-sandbox` の `denyRead` はホーム配下の固定パスだけで、`**/.env*` のような glob を持たない。pre-push で動くコードは、この一覧にないパス（cwd 内外の `.env` など）を読める（`nix-darwin/prepush-sandbox/srt-settings.jq`）
 - open の issue（#169、#133、#132）は既存 issue として扱い、再報告しない
 
 ### 記録と実態がずれているもの
 
-- 他 repo の pre-push フックが sandbox 外で動く件を、deltas #26 は受容と記録している。deltas #28 でエージェントが自分で push する決定になり、受容の前提が変わった。受容し直すか対策するかは未決定（2026-12-13 時点）。決まるまで受容済みには数えない。
+- 他 repo の pre-push フックが sandbox 外で動く件は、2026-09-26 に受容した。2026-11-01 にエージェントが自分で push する決定になり、受容の前提が変わった。受容し直すか対策するかは未決定（2026-12-13 時点）。決まるまで受容済みには数えない。
 
 ## 6. 重大度
 

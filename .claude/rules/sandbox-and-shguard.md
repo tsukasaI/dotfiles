@@ -15,7 +15,6 @@ paths:
   - "claude-code/skills/shell-tools/**"
   - "claude-code/skills/git-sandbox/**"
   - "claude-code/skills/hooks-guardrails/**"
-  - "docs/shguard-migration-deltas.md"
 ---
 
 # Sandbox, permissions and shguard
@@ -58,5 +57,7 @@ paths:
   so is every call when the config fails to load. Allow is not a claim that
   a command is safe. A strict head in `[sandbox]` also matches by prefix, so
   `sh` covers `sha256sum`. `ask` verdicts are not a reliable control under
-  `bypassPermissions` mode (`docs/shguard-migration-deltas.md`, "Cutover
-  caveat"); re-audit before switching.
+  `bypassPermissions` mode, so `config.toml` turns them into `deny`. The rex
+  execution and layout rows are the exception: shguard allows them and only
+  `permissions.ask` prompts, untested in that mode. Remove those rows or
+  their `sandbox.excludedCommands` entries before switching to it.
