@@ -10,10 +10,10 @@ usage() {
 使い方: bash push-to-turso.sh [--keep-local] [--full] [--vacuum]
 
 ローカルの logs.db を Turso に送り、届いたことを確かめた行をローカルから削除する。
-Claude Code の外のターミナルで、手で実行する。途中で失敗しても、再実行すれば続きから送る。
+Claude Code の外のターミナルで、手で実行する。途中で失敗しても、再実行すれば未完了の分を最初から送り直し、同じ結果になる。
 
   (なし)         送信、件数の照合、送信済みの行の削除
-  --keep-local   送信と照合だけ。続けてフラグなしで実行すると、照合と削除だけを行う
+  --keep-local   送信と照合だけ。続けてフラグなしで実行すると、送信済みで変化のない行は再送せず、照合して削除する
   --full         送信済みの記録を無視して全行を送り直す（Turso 側を作り直したときなど）
   --vacuum       削除のあとに VACUUM で容量を回収する。先に Claude Code と pi のセッションをすべて閉じる
   -h, --help     この説明
@@ -35,6 +35,7 @@ Claude Code の外のターミナルで、手で実行する。途中で失敗�
   turso auth logout
   turso auth login
 分析用に発行したトークンは Claude のセッションに貼らず、使い終わったら失効させる。
+以前 Keychain に登録した turso-cc-url と turso-cc-token は使わない。残っていれば削除する。
 EOF
 }
 

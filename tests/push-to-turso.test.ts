@@ -60,6 +60,14 @@ function setup(name: string) {
 
 // The script itself needs the sqlite3 CLI; a runner without it cannot run this.
 describe.skipIf(!Bun.which("sqlite3"))("push-to-turso.sh", () => {
+	const expectUntouched = (s: ReturnType<typeof setup>) => {
+		expect(existsSync(s.remote)).toBe(false);
+		const local = new Database(s.local, { readonly: true });
+		const pushState = local.query("SELECT name FROM sqlite_master WHERE name = 'push_state'").values();
+		local.close();
+		expect(pushState).toEqual([]);
+	};
+
 	test("--help covers every flag and the unmasked rows, and sends nothing", () => {
 		const s = setup("help");
 		const flags = [...readFileSync(SCRIPT, "utf8").matchAll(/^\s+(--[a-z-]+)\) [A-Z_]+=1/gm)].map((m) => m[1]!);
@@ -68,7 +76,7 @@ describe.skipIf(!Bun.which("sqlite3"))("push-to-turso.sh", () => {
 		expect(out.exitCode).toBe(0);
 		for (const flag of flags) expect(out.stdout.toString()).toMatch(new RegExp(`^  ${flag} `, "m"));
 		expect(out.stdout.toString()).toContain("マスクされておらず");
-		expect(existsSync(s.remote)).toBe(false);
+		expectUntouched(s);
 	});
 
 	test("an unknown flag stops before anything is sent", () => {
@@ -76,7 +84,7 @@ describe.skipIf(!Bun.which("sqlite3"))("push-to-turso.sh", () => {
 		const out = s.run(["--keep-locl"]);
 		expect(out.exitCode).toBe(2);
 		expect(out.stderr.toString()).toContain("--help");
-		expect(existsSync(s.remote)).toBe(false);
+		expectUntouched(s);
 	});
 
 	test("a session re-saved after the snapshot stays local; the rest are pushed and deleted", () => {
