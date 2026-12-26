@@ -514,14 +514,6 @@
       "rex window close:*"
     ]
   },
-  "modelSettings": {
-    "claude-fable-5-2": {
-      "effortLevel": "high"
-    },
-    "claude-opus-5-5": {
-      "effortLevel": "medium"
-    }
-  },
   "askUserQuestionTimeout": "never",
   "plansDirectory": ".claude/plans",
   "tui": "fullscreen",
