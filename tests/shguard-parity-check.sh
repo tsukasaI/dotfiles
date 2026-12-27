@@ -303,7 +303,7 @@ case_ "date -u +format"                  'date -u +%F'                         a
 case_ "date -s"                          'date -s 12:00'                       allow "$SANDBOX_NOTE"
 case_ "date -r file"                     'date -r x'                           allow "$SANDBOX_NOTE"
 case_ "date two operands"                'date +%A extra'                      allow "$SANDBOX_NOTE"
-case_ "sha256sum paths"                  'sha256sum -- skills/mkgoal/SKILL.md' allow "the sha256sum row: paths only"
+case_ "sha256sum paths"                  'sha256sum -- skills/triage/SKILL.md' allow "the sha256sum row: paths only"
 case_ "sha256sum -c"                     'sha256sum -c cloud/manifest.sha256'  deny "-c reads paths from a file's contents"
 case_ "sha256sum credential"             'sha256sum .env'                      allow "sandbox denyRead **/.env*"
 case_ "gh auth status"                   'gh auth status'                      deny "gh auth stays out on purpose"

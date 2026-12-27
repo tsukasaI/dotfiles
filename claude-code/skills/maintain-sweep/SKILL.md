@@ -1,6 +1,6 @@
 ---
 name: maintain-sweep
-description: Runs the maintenance investigation agents (sweep-structure, sweep-logic, sweep-dead, sweep-tests, crash-fuzzer) against the current repository in parallel (read-only, opus), has a single fable agent triage their findings, then files the surviving ones as GitHub issues. Use when the user wants to run a maintenance sweep, "メンテナンスルーチンを回して", or asks to run several/all of the maintenance agents at once. Not for running one investigation agent by name; invoke that agent directly instead. Never edits code or opens PRs; fixes go through /triage → /mkgoal.
+description: Runs the maintenance investigation agents (sweep-structure, sweep-logic, sweep-dead, sweep-tests, crash-fuzzer) against the current repository in parallel (read-only, opus), has a single fable agent triage their findings, then files the surviving ones as GitHub issues. Use when the user wants to run a maintenance sweep, "メンテナンスルーチンを回して", or asks to run several/all of the maintenance agents at once. Not for running one investigation agent by name; invoke that agent directly instead. Never edits code or opens PRs; fixes start from /triage.
 disable-model-invocation: true
 argument-hint: [agent ...] (optional; omit to run all 5 investigation agents)
 allowed-tools: Write, Workflow, Bash(git rev-parse *), Bash(gh issue list *), Bash(gh issue create *)
@@ -10,7 +10,7 @@ disallowed-tools: Edit
 # /maintain-sweep — investigate in parallel, triage once, file issues
 
 The sweep's job ends at GitHub issues. Fixing them is a separate flow
-(`/triage` → `/mkgoal`), so the sweep never writes to the working tree and
+(it starts from `/triage`), so the sweep never writes to the working tree and
 never opens a PR.
 
 1. **Investigate** (opus, parallel, read-only): each selected routine agent
@@ -201,6 +201,6 @@ Present:
 
 | Rationalization | Reality |
 |---|---|
-| "調査エージェントにもEditを持たせれば早い" | 調査担当5体はread-onlyだから並列実行が安全になっている。sweepはコードを一切書き換えない。修正は/triage → /mkgoalの流れで行う。 |
+| "調査エージェントにもEditを持たせれば早い" | 調査担当5体はread-onlyだから並列実行が安全になっている。sweepはコードを一切書き換えない。修正は/triageから始める別の流れで行う。 |
 | "findingをそのままissueにすればtriageは要らない" | 調査担当ごとに重複や誤検知が混ざる。全findingを一度に見て統合・除外するのがtriageの役目で、Fableを使うのもこの1回だけ。 |
 | "issueを8件以上まとめて作ろう" | 1回8件まで。超えた分はdroppedに理由付きで残り、次回のsweepで再検出される。backlogを一度に膨らませると/triageで比較しきれない。 |

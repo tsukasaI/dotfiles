@@ -160,3 +160,4 @@
   - Claude Code: ほぼ増えない（推測）。Claude Code の文書では、このフラグを付けたスキルは説明文もコンテキストに入らない。このセッションに渡されたスキル一覧にも pstack は無かった。ただし、このセッションが導入後に読み込み直したものかは確かめていない。
 - クラウドセッション: pstack は入らない。クラウドの設定は `claude-code/cloud/` の setup script が入れ、`/etc/pstack-skills` も setup.sh のリンクも無いため。自作スキルは1件も消していないので、クラウドで使えなくなった機能は無い。pstack をクラウドでも使いたくなったら、setup script で上流を同じ rev で取得する形になる（未着手）。
   - その後（2026-12-10 追記）: /work-issues を削除したので、クラウドでも使えなくなった。/poteto-mode も入らないので、クラウドで issue を進めるときは /triage から /mkgoal へ進む。
+  - その後（2026-12-27 追記）: /goal ループをやめ、mkgoal と goal-loop を削除した（PR #329）。この文書の mkgoal への言及は当時の記録。issue は /triage で方針を決め、通常のセッションで実装する。
