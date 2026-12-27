@@ -6,7 +6,6 @@ cd "$(dirname "$0")/.." || exit 1
 SKILLS=claude-code/skills
 
 MARKERS=(
-  "triage|$SKILLS/triage/SKILL.md|$SKILLS/mkgoal/SKILL.md|Group"
   "decision-note|$SKILLS/review-gate/SKILL.md|$SKILLS/triage/SKILL.md|Not auto-fixed because Source"
 )
 

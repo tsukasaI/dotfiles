@@ -12,7 +12,7 @@ sections above conflict with this one, this one wins.
   or REST via `gh api repos/{owner}/{repo}/...`. When a skill says
   `gh pr`/`gh issue`, translate it to one of these.
   Where a skill's Hard limits or `allowed-tools` restrict Bash to
-  `gh pr`/`gh issue` calls (`/triage`, `/mkgoal`), the equivalent
+  `gh pr`/`gh issue` calls (`/triage`), the equivalent
   `mcp__github__*` calls or `gh api repos/...` REST calls are within those
   limits here.
 - Never push to main, in any repo, `ops` included: this replaces "commit
@@ -20,8 +20,7 @@ sections above conflict with this one, this one wins.
   branch, push it, open a PR, and leave merging to me. The proxy doesn't
   restrict which branch a push updates, so this rule is the guard.
 - Never merge a PR here. The merge step of the `review-gate` skill
-  (`gh pr merge --squash --delete-branch`, and the same step `/mkgoal` writes
-  into a goal) doesn't run: once the review is settled, stop and report the
-  PR URL.
+  (`gh pr merge --squash --delete-branch`) doesn't run: once the review is
+  settled, stop and report the PR URL.
 - An `ops` PR opened here still gets no `code-reviewer` pass, matching the
   `review-gate` skill (never for `ops`); leave merging to me as above.

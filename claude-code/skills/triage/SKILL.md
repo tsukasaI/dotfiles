@@ -1,19 +1,18 @@
 ---
 name: triage
-description: Organizes the open GitHub issues in the current repo and settles their direction. Reads the code each issue touches (fanning out to sonnet Explore agents when the backlog is large) and proposes one board covering stale issues, duplicates to merge, groups of up to about 30 issues sized for one /goal loop each, and work order. The user approves or revises the board in one step, then settles every open technical call (design option, completion condition, verification command, change-specific constraint). Records each "go" issue's decision, completion condition, verification command, scope, and constraints as a structured Triage comment on the issue, so /mkgoal needs no further technical questions. Use when reviewing the backlog or deciding what to build next. Ends with the go issues in work order, one line per group.
+description: Organizes the open GitHub issues in the current repo and settles their direction. Reads the code each issue touches (fanning out to sonnet Explore agents when the backlog is large) and proposes one board covering stale issues, duplicates to merge, and work order. The user approves or revises the board in one step, then settles every open technical call (design option, completion condition, verification command, change-specific constraint). Records each "go" issue's decision, completion condition, verification command, scope, and constraints as a structured Triage comment on the issue, so the session that implements it has no technical call left to make. Use when reviewing the backlog or deciding what to build next. Ends with the go issues in work order.
 disable-model-invocation: true
 argument-hint: (none, scans the current repo)
 allowed-tools: Read, Grep, Glob, Write, AskUserQuestion, Agent, Bash(gh issue *), Bash(gh pr list *), Bash(gh pr comment *), Bash(date *)
 disallowed-tools: Edit, Skill
 ---
 
-# /triage: make the backlog ready for /goal, once, for the whole picture
+# /triage: make the backlog ready to work on, once, for the whole picture
 
 Scan all open issues, check each against the code, propose one board of
 actions, get it approved, settle open design questions, record the outcome on
-each issue, then stop. This skill never drafts a `/goal` statement, never
-runs `/mkgoal` or `/goal`, and never edits code. Match the user's
-conversation language in all dialogue.
+each issue, then stop. This skill never implements an issue and never edits
+code. Match the user's conversation language in all dialogue.
 
 ## Why this exists
 
@@ -23,11 +22,8 @@ done-state. Deciding that per issue at random moments means duplicates
 survive, stale issues get re-implemented, and design calls get made mid-task
 by whoever is implementing. This skill makes those calls once, with the code
 and the whole backlog in view, and leaves the answers on each issue in
-GitHub, where any later step (`/mkgoal`, or a human picking an issue by
-hand) can read them. Every technical call is made here, so `/mkgoal` only
-assembles; and groups are sized for one long-running `/goal` loop each
-(up to about 30 issues), since a loop for a single issue is rarely worth starting
-and the backlog should mostly clear in as few loops as possible.
+GitHub, where whoever implements the issue (a later session, or a human
+picking it by number) can read them.
 
 ## Scan
 
@@ -91,10 +87,9 @@ For each issue, read the code it concerns (Read/Grep/Glob) and determine:
   lefthook job, a `shguard` payload check). If the command references a repo
   script, target, or path, confirm it exists with Grep/Glob. Never execute
   it. If no checkable candidate exists, mark it missing; Design will ask.
-  A candidate must concern state a later `/goal` turn can still change:
-  never a merged PR's commit layout or any "in a separate/dedicated
-  commit" requirement, which no turn can fix once merged and which loops
-  the goal to its turn cap (shguard #1291).
+  A candidate must concern state the implementing session can still
+  change: never a merged PR's commit layout or any "in a separate/dedicated
+  commit" requirement, which nothing can fix once merged (shguard #1291).
   Write an absence check as `rg -n <pattern> <path>` expecting no output,
   not `! rg -q ...`: shguard refuses the `!` reserved word, so the whole
   command could not be run as written (fini #344, #342).
@@ -103,8 +98,7 @@ For each issue, read the code it concerns (Read/Grep/Glob) and determine:
   (e.g. "exported signatures in `pkg/api` unchanged, shown via `git diff
   origin/main...origin/<PR branch> -- pkg/api`"; a plain `git diff` is
   empty once the work is committed and would always pass). Only what the
-  issue body or code makes specific to this change; never the standard constraints `/mkgoal` applies to every goal
-  (test assertion count does not drop, changes stay within Scope). Most issues have
+  issue body or code makes specific to this change. Most issues have
   none; do not invent one.
 
 **Fan-out**: with more than 5 open issues, split them across up to 3
@@ -126,7 +120,7 @@ claim verified.
 
 Present one markdown table, one row per issue:
 
-| # | Proposed action | Reason / evidence | Group (order) |
+| # | Proposed action | Reason / evidence | Order |
 |---|---|---|---|
 
 Proposed action is exactly one of:
@@ -155,20 +149,9 @@ older `createdAt`; then adjust so every issue comes after the issues it
 depends on. The `needs-decision` label does not raise rank by itself: it
 marks where a question came from, not how much it matters.
 
-Grouping (for `go` issues only), one group per `/goal` loop:
-
-1. Units: issues that depend on each other or touch the same code form one
-   unit, in dependency order. A unit is never split across groups.
-2. Packing: with T `go` issues, make ceil(T / 30) groups of near-equal
-   size (with T ≤ 30 a single G1; 40 → 20 + 20; 70 → 24 + 23 + 23),
-   filling them with whole units in work order. 30 is a soft guide, not a
-   hard cap: when whole units make an exact split impossible, stay as close
-   to equal as they allow, even if a group goes slightly past 30.
-3. A unit larger than 30 forms its own group. The binding limit is the
-   4,000-character `/goal` statement, not the count: `/mkgoal` measures it
-   and splits a group that does not fit.
-
-Name groups `G1`, `G2`, ... in work order.
+Units (for `go` issues only): issues that depend on each other or touch
+the same code form one unit, in dependency order, and stay adjacent in the
+work order. Number the `go` issues 1, 2, ... in that order.
 
 Below the table, list each `go` issue's open questions for Design (design
 question, missing completion condition or verification, constraint
@@ -185,8 +168,8 @@ re-running `/triage`.
 
 ## Design
 
-Every technical call is settled here; `/mkgoal` asks none in the normal
-path. For each `go` issue, ask via `AskUserQuestion` (up to 4 questions per
+Every technical call is settled here, so the implementing session makes
+none. For each `go` issue, ask via `AskUserQuestion` (up to 4 questions per
 call; run it back to back until every question has an answer):
 
 - **Design question**, unless Analyze found it already decided: the options
@@ -194,8 +177,8 @@ call; run it back to back until every question has an answer):
   option's grounding (issue body or `file:line`) in its description.
 - **Completion condition / verification command**, when Analyze found no
   checkable candidate: offer the closest objective candidates (grounded the
-  same way); a free-form answer comes through "Other". The answer must pass
-  `/mkgoal`'s objectivity gate (a yes/no from command output, no judgment
+  same way); a free-form answer comes through "Other". The answer must be
+  objective (a yes/no from command output, no judgment
   words, no frozen state, no commit layout); re-ask once with a concrete candidate if it does not.
 - **Constraint**, only when Analyze found a candidate: the candidate
   (Recommended) and "None".
@@ -203,9 +186,8 @@ call; run it back to back until every question has an answer):
 The design and completion/verification questions also offer "Move to
 schedule": a `go` issue must leave Design fully decided, so an issue the
 user cannot decide yet becomes `schedule`. Picking it is the user's
-authorization to apply `schedule` to that issue instead of `go`; re-pack
-the remaining `go` issues by the Grouping rules and show the new group
-lines before Apply.
+authorization to apply `schedule` to that issue instead of `go`; renumber
+the remaining `go` issues and show the new work order before Apply.
 
 This step runs only for `go` issues; never for `schedule`, `close`, or
 `merge` ones.
@@ -247,12 +229,12 @@ writing; never write it from memory.
 
 ## Triage comment contract
 
-`/mkgoal` parses this exact shape; keep the marker and field names
-verbatim:
+A later `/triage` run finds this comment by its marker and reads its
+`Decision`; keep the marker and field names verbatim:
 
     <!-- triage:v1 -->
     ## Triage YYYY-MM-DD
-    - Group: G<n> (order <k>)
+    - Order: <k>
     - Severity: <critical|high|medium|low>
     - Decision: <chosen option, one line | none>
     - Completion condition: <objective done-state>
@@ -263,36 +245,32 @@ verbatim:
 
 "none" under Decision means the issue posed no design question. A `go`
 issue never carries `undecided`; comments from before this rule may, and
-`/mkgoal` treats such a field as missing.
+such a field counts as missing. Comments from before 2026-12-27 carry
+`Group: G<n> (order <k>)` in place of `Order`.
 
 ## Hand off
 
 If no issue ended up `go`, say so and stop.
 
-Otherwise list the `go` issues in work order, one line per group:
+Otherwise list the `go` issues in work order on one line, dependency units
+in brackets:
 
-    G1: #<N1> → #<N2> → ... (<n> issues; dependency units in brackets, e.g. [#<N1> → #<N2>])
-    G2: #<N3> → ...
-
-Then add one closing line naming the usual next step (e.g. "`/mkgoal #<N1>
-#<N2> ...` turns G1 into a /goal statement"); it is a pointer, not the
-skill's output. Do not draft a goal statement.
+    #<N1> → [#<N2> → #<N3>] → #<N4> → ... (<n> issues)
 
 ## Red flags
 
 | Rationalization | Reality |
 |---|---|
 | "古そうだから stale で閉じよう" | stale にするのはコードに解決済みの根拠 (`file:line`) がある時だけ。古さは根拠にならない。 |
-| "同じファイルを触るから重複だ" | 重複は同じコードへの同じ変更を求めている時だけ。ファイルが重なるだけなら同じグループにまとめる。 |
-| "独立した issue は1件ずつ別グループにしよう" | 1 issue の /goal はほぼ使わない。独立していても作業順に詰めて最大 30 件程度のグループにする。依存単位だけは割らない。 |
-| "決めきれないから undecided で go にしておこう" | go は全部決まった状態で出す。決められないなら「Move to schedule」。/mkgoal に技術判断を残さない。 |
-| "制約を書いておいた方が安全だ" | テスト削除禁止と Scope 外禁止は /mkgoal が毎回自動で入れる。Constraints にはその変更だけに効くものを、本文かコードに根拠がある時だけ書く。 |
+| "同じファイルを触るから重複だ" | 重複は同じコードへの同じ変更を求めている時だけ。ファイルが重なるだけなら同じ単位にまとめる。 |
+| "決めきれないから undecided で go にしておこう" | go は全部決まった状態で出す。決められないなら「Move to schedule」。実装するセッションに技術判断を残さない。 |
+| "制約を書いておいた方が安全だ" | Constraints にはその変更だけに効くものを、本文かコードに根拠がある時だけ書く。 |
 | "選択肢を増やした方が親切だ" | 選択肢はすべて本文かコードに根拠を持つこと。根拠のない選択肢は作らない。 |
 | "盤面が承認されたから設計判断も推奨で埋めておこう" | 盤面の承認はアクションへの許可だけ。設計判断は Design で個別に聞き、答えを待つ。 |
 
 ## Hard limits
 
-- Never run `/mkgoal` or `/goal` and never invoke another skill. Write is
+- Never invoke another skill. Write is
   limited to comment-body files under the scratchpad directory; never edit
   or write any other file.
 - Agent use is limited to `subagent_type: Explore` with `model: sonnet`, at
