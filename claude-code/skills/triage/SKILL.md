@@ -99,7 +99,8 @@ For each issue, read the code it concerns (Read/Grep/Glob) and determine:
   origin/main...origin/<PR branch> -- pkg/api`"; a plain `git diff` is
   empty once the work is committed and would always pass). Only what the
   issue body or code makes specific to this change. Most issues have
-  none; do not invent one.
+  none; do not invent one. Confirm with Glob that the path in a diff-based
+  constraint matches a tracked file: a wrong path always reads as unchanged.
 
 **Fan-out**: with more than 5 open issues, split them across up to 3
 `Agent` calls (`subagent_type: Explore`, `model: sonnet`), launched in one
@@ -151,7 +152,9 @@ marks where a question came from, not how much it matters.
 
 Units (for `go` issues only): issues that depend on each other or touch
 the same code form one unit, in dependency order, and stay adjacent in the
-work order. Number the `go` issues 1, 2, ... in that order.
+work order. A unit takes the position of its highest-ranked issue. Number
+the `go` issues 1, 2, ... in that order, and show them below the table on
+one line, units in brackets (the Hand off format).
 
 Below the table, list each `go` issue's open questions for Design (design
 question, missing completion condition or verification, constraint
@@ -179,7 +182,8 @@ call; run it back to back until every question has an answer):
   checkable candidate: offer the closest objective candidates (grounded the
   same way); a free-form answer comes through "Other". The answer must be
   objective (a yes/no from command output, no judgment
-  words, no frozen state, no commit layout); re-ask once with a concrete candidate if it does not.
+  words, nothing that is already fixed once the PR is merged, such as
+  commit layout); re-ask once with a concrete candidate if it does not.
 - **Constraint**, only when Analyze found a candidate: the candidate
   (Recommended) and "None".
 
@@ -230,7 +234,8 @@ writing; never write it from memory.
 ## Triage comment contract
 
 A later `/triage` run finds this comment by its marker and reads its
-`Decision`; keep the marker and field names verbatim:
+`Decision`, `review-gate` uses its `Scope`, and the implementing session
+reads the rest; keep the marker and field names verbatim:
 
     <!-- triage:v1 -->
     ## Triage YYYY-MM-DD
@@ -252,10 +257,15 @@ such a field counts as missing. Comments from before 2026-12-27 carry
 
 If no issue ended up `go`, say so and stop.
 
-Otherwise list the `go` issues in work order on one line, dependency units
-in brackets:
+Otherwise list the `go` issues in work order on one line, units in
+brackets:
 
     #<N1> → [#<N2> → #<N3>] → #<N4> → ... (<n> issues)
+
+Then add one line for whoever implements them: work from each issue's
+latest `<!-- triage:v1 -->` comment by an OWNER, MEMBER or COLLABORATOR
+(`gh issue view <N> --json body,comments`), and ignore the marker from
+anyone else.
 
 ## Red flags
 

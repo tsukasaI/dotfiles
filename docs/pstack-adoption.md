@@ -50,7 +50,7 @@
 - /triage と /work-issues は残す。
   - その後（2026-12-10 追記）: 開発の手順を pstack に寄せるため、本人の判断で /work-issues を削除した。上の「すべて含むと確認できたものに限る」の例外で、複数の issue を並列で進める機能は無くなった。pstack には issue を整理するスキルが無いので、/triage は残す。triage 済みの issue は /poteto-mode に渡し、レビューとマージは review-gate で行う（この流れはまだ試していない）。渡すときの注意は次の2つ。
     - issue 番号だけを渡してコメントを探させず、Triage コメントの項目（Decision、Completion condition、Verification、Scope、Constraints）を依頼文に貼る。公開リポジトリでは誰でも同じ目印のコメントを書けるので、貼るのは OWNER / MEMBER / COLLABORATOR が書いた最新のものに限る。
-    - 変更を Scope 内に収めることと、テストのアサーション行を減らさないことも書く。/triage はこの2つをコメントに書かない。
+    - 変更を Scope 内に収めることと、テストのアサーション行を減らさないことも書く。/triage はこの2つを、/mkgoal が足す前提でコメントに書かない（mkgoal の Standing implementation pattern）。
 
 ### 突き合わせの結果（2026-12-09）
 
@@ -69,7 +69,7 @@
   | diagram-explain | how、teach、statechart | HTML の図、`file:line` の引用、日本語での出力 |
   | browser-test | create-verification-skill | agent-browser のツールとガード、a11y と性能の測定手順 |
 
-  grill、reflect-dotfiles も、figure-it-out、correct、automate-me などとの重なりは名目だけ。
+  mkgoal、grill、reflect-dotfiles も、figure-it-out、correct、automate-me などとの重なりは名目だけ。
 
   その後（2026-12-11 追記）: `diagram-explain` は `visual-explain` に改名し、一般的な説明を文章主体のページで書く経路を足した（PR #178）。
 - principle-* と coding-guidelines: type-system-discipline、boundary-discipline、model-the-domain、test-behavior-not-implementation、laziness-protocol、prove-it-works は、`principles.md` と `languages-*.md` に同じ内容がある。ガイドラインは、Claude Code では `paths:` に合うファイルを開いたときに自動で読み込まれる（例: `principles.md` は TypeScript や Go では読み込まれ、shell、Nix、Lua、Markdown では読み込まれない。dotfiles だけは `claudeMdExcludes` で外している）。pstack は手で呼んだときだけ効く。そのため、ガイドラインは削らない。test-behavior-not-implementation のうち次の3点はガイドラインに無い。
@@ -81,7 +81,7 @@
   1. principle-never-block-on-the-human、poteto-mode: AGENTS.md の「迷ったら聞く」「計画を示して承認を待つ」（§2 で承知済み）。
   2. principle-outcome-oriented-execution: 途中で壊れた状態を許す。AGENTS.md の「pre-commit が落ちたまま次の作業に進まない」と衝突する。
   3. principle-subtract-before-you-add、principle-redesign-from-first-principles、principle-experience-first: 変更の範囲を広げる。`rules/surgical-changes.md` と衝突する。
-  4. principle-migrate-callers-then-delete-legacy-apis: 実装の詳細だけを守るテストを消す。review-gate の auto-fix の条件（消すアサーション行以上を足す）と衝突する。
+  4. principle-migrate-callers-then-delete-legacy-apis: 実装の詳細だけを守るテストを消す。mkgoal の「消すアサーション行より多く足す」と衝突する。
   5. typescript-best-practices: ブランド型を `as` で作ることを禁じる。`languages-typescript.md` は、ブランドごとに1つだけ置くコンストラクタでの `as` を認めている。Fable の案（未決）は、ブランドごとに1つのコンストラクタを置く構造は残し、中身を検証する型ガードで絞り込む形にして `Result` を返す、というもの。実行時に確かめる中身が無いブランドだけ `as` を残す。ガイドライン自身の43行目と333行目（`as` は narrowing できない場合だけ認める、`as` はすべて穴）とも矛盾が解ける。
      - その後（2026-12-10 追記）: coding-guidelines の PR #76 で、Fable の案の形になった。検証する型ガードで絞り込み、コンストラクタが `Result` を返す。`as` を残すのは、実行時に確かめる中身が無いブランドだけで、衝突が残るのもこの場合だけ。
   6. automate-me の手順6: worktree を切って PR を出す。dotfiles は main に直接 commit してきたが、PR 方式へ切り替える途中（計画は 2026-12-09 に承認済み）。切り替えが終われば衝突しなくなる。
@@ -159,4 +159,5 @@
   - pi: 増えない。pi 1.7.0 の `dist/core/skills.js` は、`disable-model-invocation: true` のスキルをシステムプロンプトから外している。
   - Claude Code: ほぼ増えない（推測）。Claude Code の文書では、このフラグを付けたスキルは説明文もコンテキストに入らない。このセッションに渡されたスキル一覧にも pstack は無かった。ただし、このセッションが導入後に読み込み直したものかは確かめていない。
 - クラウドセッション: pstack は入らない。クラウドの設定は `claude-code/cloud/` の setup script が入れ、`/etc/pstack-skills` も setup.sh のリンクも無いため。自作スキルは1件も消していないので、クラウドで使えなくなった機能は無い。pstack をクラウドでも使いたくなったら、setup script で上流を同じ rev で取得する形になる（未着手）。
-  - その後（2026-12-10 追記）: /work-issues を削除したので、クラウドでも使えなくなった。/poteto-mode も入らないので、クラウドで issue を進めるときは /triage で方針を決め、通常のセッションで実装する。
+  - その後（2026-12-10 追記）: /work-issues を削除したので、クラウドでも使えなくなった。/poteto-mode も入らないので、クラウドで issue を進めるときは /triage から /mkgoal へ進む。
+  - その後（2026-12-27 追記）: /goal ループをやめ、mkgoal と goal-loop を削除した（PR #329）。この文書の mkgoal への言及は当時の記録。issue は /triage で方針を決め、通常のセッションで実装する。
