@@ -121,8 +121,8 @@
         lldb
       ]);
 
-      # Not `brew shellenv` in a zprofile: it prepends, which puts Homebrew
-      # ahead of Nix and the system binaries.
+      # Not `brew shellenv` (a zprofile line or homebrew.enableZshIntegration):
+      # it prepends, which puts Homebrew ahead of Nix and the system binaries.
       environment.systemPath = lib.mkAfter [ "/opt/homebrew/bin" "/opt/homebrew/sbin" ];
 
       security.pam.services.sudo_local = {
