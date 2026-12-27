@@ -284,9 +284,6 @@ sqlite3 "$DB" <<SQL
 ATTACH '$SNAP' AS snap;
 PRAGMA foreign_keys=OFF;
 BEGIN IMMEDIATE;
--- Not every snapshot session_id: a session resumed after the snapshot was re-saved with a
--- newer transcript that never reached Turso, so only sessions whose live row still matches
--- the snapshot are removed. The rest stay, and their stale push_state makes the next run send them.
 CREATE TEMP TABLE confirmed AS
   SELECT s.session_id
   FROM snap.sessions s

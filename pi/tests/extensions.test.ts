@@ -87,7 +87,6 @@ describe("git-checkpoint", () => {
 		expect((await createCheckpoint(repo, "s1", "next"))?.n).toBe(2);
 	});
 
-	// A repo in `dir` that tracks the nested repo `name`; returns the nested repo's HEAD.
 	function nestedRepo(top: string, name: string): string {
 		const id = ["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgSign=false"];
 		for (const r of [top, join(top, name)]) {

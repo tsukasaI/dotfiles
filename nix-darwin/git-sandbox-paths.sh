@@ -1,8 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# git exports GIT_DIR in a worktree's pre-push; the grant must come from the
-# cwd alone. The caller's value is kept only to deny that repository too.
 callerGitDir=${GIT_DIR:-}
 unset GIT_DIR GIT_COMMON_DIR GIT_WORK_TREE
 
@@ -72,8 +70,6 @@ denyCommons=()
 addDeny() {
   local c e
   [ -n "$1" ] || return 0
-  # On-disk name first: only one spelling per directory is kept below, and a
-  # deny spelled through a symlink matches nothing.
   c=$(cd -- "$1" && env pwd -P)
   if [ -n "$common" ] && [ "$c" -ef "$common" ]; then return 0; fi
   for e in "${denyCommons[@]}"; do
