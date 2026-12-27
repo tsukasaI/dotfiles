@@ -104,17 +104,26 @@
         gopls
         gofumpt
         gotools
+        golangci-lint
         delve
 
         uv
+        # Not left to /usr/bin/python3: Apple's is 3.9, and lefthook runs a bare python3.
+        python3
 
         cargo
         rustc
         clippy
         rustfmt
         rust-analyzer
+        cargo-deny
+        cargo-audit
         lldb
       ]);
+
+      # Not `brew shellenv` in a zprofile: it prepends, which puts Homebrew
+      # ahead of Nix and the system binaries.
+      environment.systemPath = lib.mkAfter [ "/opt/homebrew/bin" "/opt/homebrew/sbin" ];
 
       security.pam.services.sudo_local = {
         touchIdAuth = true;
