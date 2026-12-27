@@ -1,7 +1,3 @@
-# The pstack skills listed in ./pstack-skills.txt, copied from the pinned
-# `pstack` flake input (docs/pstack-adoption.md). Installed at
-# /etc/pstack-skills; setup.sh links each one into claude-code/skills/ and
-# pi/settings.json reads the directory.
 { lib, runCommand, src }:
 let
   lines = lib.splitString "\n" (builtins.readFile ./pstack-skills.txt);

@@ -66,7 +66,6 @@ export function treeRows(running: readonly RunEntry[], now: number): Row[] {
       walkChildren(entry.id, `${trail}${isLast ? '   ' : '│  '}`)
     })
   }
-  // Roots: no parent, or a parent that is not shown (an orphan).
   for (const root of shown.filter(x => x.parentId === undefined || !ids.has(x.parentId))) {
     rows.push({ entry: root, prefix: '' })
     walkChildren(root.id, '')

@@ -268,6 +268,8 @@ fi
 
 sqlite3 "$DB" <<SQL
 ATTACH '$SNAP' AS snap;
+-- Not from main: a session re-saved after the snapshot must still look unsent,
+-- or the next run deletes it without sending it.
 INSERT OR REPLACE INTO push_state (session_id, ended_at, size_bytes)
   SELECT s.session_id, s.ended_at, t.size_bytes
   FROM snap.sessions s LEFT JOIN snap.transcript_raw t USING (session_id);
@@ -284,9 +286,6 @@ sqlite3 "$DB" <<SQL
 ATTACH '$SNAP' AS snap;
 PRAGMA foreign_keys=OFF;
 BEGIN IMMEDIATE;
--- Not every snapshot session_id: a session resumed after the snapshot was re-saved with a
--- newer transcript that never reached Turso, so only sessions whose live row still matches
--- the snapshot are removed. The rest stay, and their stale push_state makes the next run send them.
 CREATE TEMP TABLE confirmed AS
   SELECT s.session_id
   FROM snap.sessions s

@@ -18,7 +18,6 @@ total=0
 
 SANDBOX_NOTE='[sandbox]: no row; the sandbox bounds it'
 
-# The cases are decided as calls that start at the project root.
 CLAUDE_PROJECT_DIR=$(pwd)
 export CLAUDE_PROJECT_DIR
 
@@ -654,7 +653,6 @@ else
   fail_check "git entries that run outside the sandbox changed: want $git_excluded_want got $git_excluded"
 fi
 
-# excludedCommands entries that are not reads must prompt through permissions.ask.
 if rex_excluded=$(jq -r --argjson reads "$rex_reads" \
     '.sandbox.excludedCommands[] | select(test("^rex([ :*]|$)")) | select(IN($reads[]) | not)' "$settings") \
   && rex_ask=$(jq -r '.permissions.ask[]' "$settings"); then
@@ -666,7 +664,6 @@ if rex_excluded=$(jq -r --argjson reads "$rex_reads" \
   done <<< "$rex_excluded"
   if ((examined >= 1)); then pass_check; else fail_check "no non-read rex entry in excludedCommands was examined"; fi
 
-  # Every rex row in config.toml is a read, prompts through permissions.ask, or is a group row.
   rex_rows=0
   rex_reads_plain=$(jq -r '.[] | rtrimstr(":*")' <<< "$rex_reads")
   while IFS= read -r line; do
