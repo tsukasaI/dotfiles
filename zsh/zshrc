@@ -1,7 +1,3 @@
-if [ -e '/nix/var/nix/profiles/default/etc/profile.d/nix-daemon.sh' ]; then
-  . '/nix/var/nix/profiles/default/etc/profile.d/nix-daemon.sh'
-fi
-
 _cached_eval() {
   local name=$1 cmd=$2
   local cache_dir="$HOME/.cache/zsh"
@@ -28,8 +24,6 @@ _cached_eval() {
   fi
   [[ -f "$cache" ]] && source "$cache"
 }
-
-_cached_eval mise-activate "mise activate zsh"
 
 [[ -f "$HOME/.local/bin/env" ]] && . "$HOME/.local/bin/env"
 
