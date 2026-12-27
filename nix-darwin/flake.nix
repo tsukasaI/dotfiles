@@ -118,7 +118,6 @@
         rust-analyzer
         cargo-deny
         cargo-audit
-        lldb
       ]);
 
       # Not `brew shellenv` (a zprofile line or homebrew.enableZshIntegration):
