@@ -268,6 +268,8 @@ fi
 
 sqlite3 "$DB" <<SQL
 ATTACH '$SNAP' AS snap;
+-- Not from main: a session re-saved after the snapshot must still look unsent,
+-- or the next run deletes it without sending it.
 INSERT OR REPLACE INTO push_state (session_id, ended_at, size_bytes)
   SELECT s.session_id, s.ended_at, t.size_bytes
   FROM snap.sessions s LEFT JOIN snap.transcript_raw t USING (session_id);
