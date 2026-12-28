@@ -681,7 +681,7 @@ id = "dotfiles-gh-pr-checks-watch"
 key = ["gh", "pr", "checks"]
 opts = [["--watch"]]
 outcome = "block"
-reason = "Wait on events, not polling: start gh event listen --resource <PR URL> --event com.github.pull_request.check_suite.status.changed.v1 --timeout 15m in the background, then read gh pr checks <n> right away (events before the listener attached are not replayed). When the listener exits, read gh pr checks <n> again and repeat while a check is pending."
+reason = "Wait on events: start gh event listen --resource <PR URL> --event com.github.pull_request.check_suite.status.changed.v1 --timeout 15m in the background, read gh pr checks <n> at once (earlier events are not replayed), and read it again each time the listener exits."
 
 [[rule]]
 id = "dotfiles-gh-pr-create-body-file-digit"
