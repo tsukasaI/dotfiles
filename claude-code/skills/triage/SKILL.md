@@ -39,7 +39,7 @@ the earlier call, and note anything in the code that changed since.
 Also collect the review notes left on merged PRs (the `review-gate` skill's
 `## Not filed` section):
 
-    gh pr list --state merged --search "not-filed in:body" --limit 50 --json number,url,body,comments
+    gh pr list --state merged --search "not-filed in:body" --limit 200 --json number,url,body,comments
 
 Keep only PRs whose body carries `<!-- not-filed:v1 -->` and that have no
 comment starting with `<!-- triage-notes:v1 -->` from an OWNER, MEMBER, or
