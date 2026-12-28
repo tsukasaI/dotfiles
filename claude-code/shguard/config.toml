@@ -457,6 +457,13 @@ opt = [
 ]
 
 [[row]]
+key = ["gh", "event"]
+source = "https://cli.github.com/manual/gh_event"
+cwd_sensitive = true
+order = "permute"
+dashdash = "ends"
+
+[[row]]
 key = ["gh", "event", "listen"]
 source = "https://cli.github.com/manual/gh_event_listen"
 cwd_sensitive = true

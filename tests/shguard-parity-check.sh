@@ -716,7 +716,7 @@ read -r other_rows rex_row_count rule_count < <(awk '
   is_row && /^key = \["rex"/ { rex++ }
   END { print rows - rex, rex + 0, rules + 0 }
 ' "$config")
-count_cap "rows without rex" "$other_rows" 54
+count_cap "rows without rex" "$other_rows" 55
 count_cap "rex rows" "$rex_row_count" 34
 count_cap "rules" "$rule_count" 14
 
