@@ -384,6 +384,7 @@ case_ "gh body-file =relative"           'gh pr create -t x --body-file=docs/b.m
 case_ "gh body-file glued -F relative"   'gh issue create -t t -Fb.md'            deny "dotfiles-gh-body-file-scratchpad"
 case_ "gh body-file stdin"               'gh issue create -t t --body-file -'     deny "owner decision 2026-12-23, supersedes #209"
 case_ "gh body-file -F= form"            'gh pr comment 3 -F=/private/tmp/claude-501/b.md' deny "write -F <path>, without ="
+rule_case "gh body-file -F= home path"   'gh pr comment 3 -F=/Users/x/notes.md' dotfiles-gh-body-file-scratchpad
 case_ "gh pr edit scratchpad -F"         'gh pr edit 3 -F /private/tmp/claude-501/b.md' allow
 case_ "gh pr edit relative -F"           'gh pr edit 3 -F notes.md'               deny "dotfiles-gh-body-file-scratchpad"
 case_ "gh pr merge scratchpad -F"        'gh pr merge 12 --squash -F /private/tmp/claude-501/b.md' allow
