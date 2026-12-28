@@ -41,6 +41,10 @@ Also collect the review notes left on merged PRs (the `review-gate` skill's
 
     gh pr list --state merged --search "not-filed in:body" --limit 200 --json number,url,body,comments
 
+Large output is saved to a file as one long JSON line, with only a preview
+shown. Read the whole file with `allow_large: true`: `offset`/`limit` can't
+page through a single line, and the preview misses notes.
+
 Keep only PRs whose body carries `<!-- not-filed:v1 -->` and that have no
 comment starting with `<!-- triage-notes:v1 -->` from an OWNER, MEMBER, or
 COLLABORATOR (an earlier triage already settled those). Each line under the
