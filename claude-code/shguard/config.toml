@@ -457,15 +457,24 @@ opt = [
 ]
 
 [[row]]
-key = ["gh", "run", "watch"]
-source = "https://cli.github.com/manual/gh_run_watch"
+key = ["gh", "event"]
+source = "https://cli.github.com/manual/gh_event"
 cwd_sensitive = true
 order = "permute"
 dashdash = "ends"
-positionals = ["path"]
+
+[[row]]
+key = ["gh", "event", "listen"]
+source = "https://cli.github.com/manual/gh_event_listen"
+cwd_sensitive = true
+order = "permute"
+dashdash = "ends"
 opt = [
-  { long = "exit-status" },
-  { short = "i", long = "interval", value = { takes = "inert" } },
+  { long = "resource", value = { takes = "inert" } },
+  { long = "event", value = { takes = "inert" } },
+  { long = "timeout", value = { takes = "inert" } },
+  { long = "count", value = { takes = "inert" } },
+  { short = "q", long = "jq", value = { takes = "inert" } },
 ]
 
 [[row]]
@@ -666,6 +675,13 @@ targets = [
 ]
 outcome = "block"
 reason = "gh uploads this file outside the sandbox: write the body with the Write tool under /private/tmp/claude-501 and pass that absolute path (/private/tmp/claude-501/...) to -F/--body-file. Name the PR or issue by number."
+
+[[rule]]
+id = "dotfiles-gh-pr-checks-watch"
+key = ["gh", "pr", "checks"]
+opts = [["--watch"]]
+outcome = "block"
+reason = "Wait on events: start gh event listen --resource <PR URL> --event com.github.pull_request.check_suite.status.changed.v1 --timeout 15m in the background, read gh pr checks <n> at once (earlier events are not replayed), and read it again each time the listener exits."
 
 [[rule]]
 id = "dotfiles-gh-pr-create-body-file-digit"

@@ -417,6 +417,19 @@ case_ "gh issue close"                   'gh issue close 5 --reason completed' a
 case_ "gh issue delete"                  'gh issue delete 5'                   deny "no row for gh issue delete"
 case_ "gh label create"                  'gh label create needs-decision --color FBCA04' allow
 case_ "gh run rerun --failed"            'gh run rerun 123 --failed'           allow
+case_ "gh run watch"                     'gh run watch 123'                    deny "no row: wait with gh event listen"
+rule_case "gh pr checks --watch"         'gh pr checks 3 --watch'              dotfiles-gh-pr-checks-watch
+case_ "gh pr checks plain"               'gh pr checks 3'                      allow
+case_ "commit message naming --watch"    'git commit -m "gh pr checks --watch"' allow
+case_ "gh event listen check suite"      'gh event listen --resource https://github.com/o/r/pull/1 --event com.github.pull_request.check_suite.status.changed.v1 --timeout 15m' allow "gh refuses GHES and ghe.com hosts before it sends a request; github.com and github.localhost pass (cli/cli v2.108.0, SupportedHost)"
+case_ "gh event listen --follow"         'gh event listen --resource https://github.com/o/r/pull/1 --event com.github.pull_request.state.changed.v1 --follow' deny "the row lists no --follow: it never exits"
+case_ "gh event listen --subscription"   'gh event listen --subscription abc'  deny "the row lists no --subscription: the ID does not name the pull request"
+rule_case "gh event listen --jq"         'gh event listen --resource https://github.com/o/r/pull/1 --event com.github.pull_request.check_suite.status.changed.v1 --jq .data.conclusion' gh-jq
+case_ "gh event listen URL operand"      'gh event listen https://github.com/o/r/pull/1' deny "the row takes no operand"
+case_ "gh event listen --template"       'gh event listen --resource https://github.com/o/r/pull/1 --event com.github.pull_request.state.changed.v1 --template x' deny "the row lists no --template"
+case_ "gh event subscription delete"     'gh event subscription delete abc'    deny "only listen has a row under gh event"
+case_ "gh event bare"                    'gh event'                            allow
+case_ "gh pr checks --watch=true"        'gh pr checks 3 --watch=true'         deny
 case_ "gh api -F field"                  'gh api repos/x/y/issues -F title=t'  deny "a field switches gh api to POST"
 case_ "gh api --input"                   'gh api repos/x/y --input body.json'  deny "the row lists no --input"
 case_ "gh api --hostname"                'gh api --hostname evil.example repos/x/y' deny "the row lists no --hostname"
@@ -707,9 +720,9 @@ read -r other_rows rex_row_count rule_count < <(awk '
   is_row && /^key = \["rex"/ { rex++ }
   END { print rows - rex, rex + 0, rules + 0 }
 ' "$config")
-count_cap "rows without rex" "$other_rows" 54
+count_cap "rows without rex" "$other_rows" 55
 count_cap "rex rows" "$rex_row_count" 34
-count_cap "rules" "$rule_count" 13
+count_cap "rules" "$rule_count" 14
 
 echo "---"
 echo "$((total - fails))/$total passed, $fails failure(s)"
