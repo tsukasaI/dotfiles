@@ -27,7 +27,7 @@ picking it by number) can read them.
 
 ## Scan
 
-    gh issue list --state open --json number,title,body,labels,createdAt,url,comments
+    gh issue list --state open --limit 200 --json number,title,body,labels,createdAt,url,comments
 
 If this returns zero issues and the notes scan below finds no unsettled
 note, say so and stop; there is nothing to triage.
