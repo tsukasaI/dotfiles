@@ -70,7 +70,6 @@
           repoDir = "/Users/${primaryUser}/dotfiles";
         })
       ] ++ (with pkgs; [
-        bat
         eza
         fd
         ripgrep
@@ -89,7 +88,6 @@
         lefthook
         shellcheck
 
-        awscli2
         gh
         terraform
 
@@ -105,7 +103,6 @@
         gofumpt
         gotools
         golangci-lint
-        delve
 
         uv
         # Not left to /usr/bin/python3: Apple's is 3.9, and lefthook runs a bare python3.
@@ -139,33 +136,27 @@
 
         taps = [
           # trusted: Homebrew 5.1+ blocks formulae from untrusted third-party taps.
-          { name = "bendews/tap"; trusted = true; }
           { name = "tursodatabase/tap"; trusted = true; }
           { name = "libsql/sqld"; trusted = true; }  # sqld (turso CLI dependency)
           { name = "ariga/tap"; trusted = true; }
-          { name = "charmbracelet/tap"; trusted = true; }
         ];
 
         brews = [
           "deck"
           "mise"
           "yt-dlp"
-          "apw"
           "container"  # used by pi-container
           "tursodatabase/tap/turso"  # not core "turso": that is a different DB engine
           "ariga/tap/atlas"
-          "charmbracelet/tap/freeze"
         ];
 
         casks = [
           "ghostty"
           "rex-app"
           "karabiner-elements"
-          "session-manager-plugin"
           "font-plemol-jp-nf"
           "font-blex-mono-nerd-font"
           "tinycast"
-          "raycast"  # not redundant with tinycast: fallback launcher; removing it zaps its settings
         ];
       };
 
