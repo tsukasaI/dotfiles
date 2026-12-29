@@ -39,18 +39,18 @@ the earlier call, and note anything in the code that changed since.
 Also collect the review notes left on merged PRs (the `review-gate` skill's
 `## Not filed` section):
 
-    gh pr list --state merged --search "not-filed in:body" --limit 200 --json number,url,body,comments
+    gh pr list --state merged --search "not-filed in:body" --limit 200 --json url,body,comments --template '{{range .}}{{$u := .url}}{{$b := .body}}{{$open := true}}{{range .comments}}{{if and (hasPrefix "<!-- triage-notes:v1 -->" .body) (eq .authorAssociation "OWNER" "MEMBER" "COLLABORATOR")}}{{$open = false}}{{end}}{{end}}{{range $i := len $b}}{{if and $open (hasPrefix "<!-- not-filed:v1 -->" (slice $b $i))}}{{$open = false}}{{$u}}{{"\n"}}{{slice $b $i}}{{"\n\n"}}{{end}}{{end}}{{end}}'
 
-Large output is saved to a file as one long JSON line, with only a preview
-shown. Read the whole file with `allow_large: true`: `offset`/`limit` can't
-page through a single line, and the preview misses notes.
-
-Keep only PRs whose body carries `<!-- not-filed:v1 -->` and that have no
-comment starting with `<!-- triage-notes:v1 -->` from an OWNER, MEMBER, or
-COLLABORATOR (an earlier triage already settled those). Each line under the
-heading is one note: severity, summary, `file:line`, options A/B. A line
-ending in the token `outside-bar` is outside the repo's `## Quality bar`
-(CLAUDE.md) and is always `drop`, whatever its severity.
+For each PR it prints the URL and the body from `<!-- not-filed:v1 -->` on.
+It skips a PR with a comment starting with `<!-- triage-notes:v1 -->` from an
+OWNER, MEMBER, or COLLABORATOR (an earlier triage already settled those).
+Printing whole bodies instead costs over three times the tokens. When the
+output is saved to a file, page through all of it with Read: the preview
+misses notes. Each list line under the marker, up to the next `## ` heading,
+is one note: severity, summary, `file:line`, options A/B. If a note points to
+another part of the PR body, read it with `gh issue view <PR> --json body`.
+A line ending in the token `outside-bar` is outside the repo's
+`## Quality bar` (CLAUDE.md) and is always `drop`, whatever its severity.
 
 ## Analyze (read-only)
 
