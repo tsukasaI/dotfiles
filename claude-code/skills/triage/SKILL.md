@@ -46,10 +46,11 @@ It skips a PR with a comment starting with `<!-- triage-notes:v1 -->` from an
 OWNER, MEMBER, or COLLABORATOR (an earlier triage already settled those).
 Printing whole bodies instead costs over three times the tokens. When the
 output is saved to a file, page through all of it with Read: the preview
-misses notes. Each list line under the marker is one note: severity, summary,
-`file:line`, options A/B. A line ending in the token `outside-bar` is outside
-the repo's `## Quality bar` (CLAUDE.md) and is always `drop`, whatever its
-severity.
+misses notes. Each list line under the marker, up to the next `## ` heading,
+is one note: severity, summary, `file:line`, options A/B. If a note points to
+another part of the PR body, read it with `gh issue view <PR> --json body`.
+A line ending in the token `outside-bar` is outside the repo's
+`## Quality bar` (CLAUDE.md) and is always `drop`, whatever its severity.
 
 ## Analyze (read-only)
 
