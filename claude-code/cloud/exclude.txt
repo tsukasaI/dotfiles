@@ -1,7 +1,8 @@
 # Paths under claude-code/ that the cloud setup doesn't install, because they
 # can't work in a cloud container. One path prefix per line; the rest of the
 # line is the reason. Read by cloud/setup.sh.
-skills/browser-test/     needs the agent-browser MCP server, registered only on the Mac
+agents/browser-tester.md needs the agent-browser binary and its guard hook, installed only on the Mac
+skills/browser-test/     delegates to agents/browser-tester.md
 skills/visual-explain/   runs diagram-render, a binary built by nix-darwin/diagram-render.nix
 skills/git-sandbox/      describes the Mac's Bash sandbox and shguard, neither of which exists there
 skills/shell-tools/      describes shguard's command limits; shguard does not run there

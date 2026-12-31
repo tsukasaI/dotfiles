@@ -5,7 +5,7 @@ description: Verify UI behavior, debug frontend bugs, audit CSS/accessibility, a
 
 # Browser Testing
 
-The browser is driven by the `browser-tester` subagent (`agents/browser-tester.md`), not by this session. The `agent-browser` MCP server is declared inline in that agent's frontmatter, so it connects only while the subagent runs and works in every project with no `claude mcp add`. Don't register it at user or local scope: its 86 tool names would load into every session there.
+The browser is driven by the `browser-tester` subagent (`agents/browser-tester.md`), not by this session. The `agent-browser` MCP server is declared inline in that agent's frontmatter, so it connects only while the subagent runs and works in every project with no `claude mcp add`. Don't register it at user scope: its tool names would load into every session. Local scope has the same cost within one project, so use it only when the user wants to debug step by step in the main session.
 
 Don't fall back to the `agent-browser` CLI from Bash: Chromium can't launch inside the Bash sandbox.
 
@@ -15,10 +15,13 @@ Spawn `browser-tester` with the Agent tool. Its frontmatter sets the model. The 
 
 - the URL, and how the dev server was started. Confirm the server is up before spawning; the subagent has no shell.
 - the steps to perform and the expected result of each.
-- what to check besides the steps: console and network, an a11y audit, web vitals, a visual diff.
-- for screenshots, an existing directory under `/private/tmp/claude-501/` (the scratchpad). Create it first; neither agent-browser nor the subagent can.
+- a session name unique to this task (`[A-Za-z0-9_-]+`). Without one, parallel runs share a browser and navigate each other's page.
+- what to check besides the steps: console and network, an a11y audit, web vitals, a visual diff. Ask for the a11y audit on UI refactors too; they regress it most often.
+- for screenshots to keep, an existing directory under `/private/tmp/claude-501/` (the scratchpad). Create it first; neither agent-browser nor the subagent can.
 
-The subagent returns a report, not its intermediate snapshots. It doesn't edit code: fix here, then spawn it again to verify.
+The subagent returns a report, not its intermediate snapshots. It doesn't edit code: fix here, then spawn it again to verify. It can't open image files either: Read the paths it reports.
+
+A visual diff needs a spawn before you edit, to save the baseline, and another after, with the same baseline path, URL and page state. Once the edit is made there is nothing to compare against.
 
 ## Reading the report
 
