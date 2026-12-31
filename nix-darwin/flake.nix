@@ -95,7 +95,7 @@
         nodejs
         pnpm
         pi-coding-agent # plain `pi` reads the key through ~/.pi/agent/auth.json
-        agent-browser # run as a user-scope MCP server, not from Bash: Chromium can't launch in the Bash sandbox
+        agent-browser # not from Bash: Chromium can't launch in the Bash sandbox; agents/browser-tester.md starts it as an MCP server
 
         # Not `go`: it lags a minor release behind on a slower-moving alias.
         go_latest
