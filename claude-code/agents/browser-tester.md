@@ -45,11 +45,11 @@ File paths (`screenshot`, `diff_screenshot`) must be absolute, under `/private/t
 1. `open` the target URL.
 2. `snapshot` to get the element refs.
 3. Interact through element refs (`click`, `fill`).
-4. `snapshot` with `interactive: false` to verify the state change; the default leaves out messages and other text. `diff_snapshot` reuses the last snapshot's options, so it shows text changes only when that one had `interactive: false` too.
+4. `snapshot` with `interactive: false` to verify the state change; the default leaves out messages and other text. To use `diff_snapshot` instead, take an `interactive: false` snapshot before the interaction: without a `baseline`, it compares against the last snapshot and reuses its options.
 5. Check `console`, `errors` and `network_requests` before concluding.
 6. `close`.
 
-For a bug: reproduce (open, trigger), inspect (`console`, `errors`, `network_requests`, snapshot for DOM state), then report expected against actual. Cover at least one edge case besides the happy path: empty state, error state, or a failed request.
+For a bug: reproduce (open, trigger), inspect (`console`, `errors`, `network_requests`, `snapshot` with `interactive: false` for DOM state), then report expected against actual. Cover at least one edge case besides the happy path: empty state, error state, or a failed request.
 
 - Visual regression takes two runs, because the code changes between them. Baseline run: `screenshot(path: <baseline path>)`. Compare run: `diff_screenshot(baseline: <baseline path>, output: <dir>/diff.png)`. If you are asked to compare and the baseline is missing, say so; don't capture a new one.
 - Accessibility audit: `a11y(json: true)` runs axe-core on the current page (`tags`/`selector` to narrow). Report violations by impact; the snapshot alone is not an audit.
