@@ -124,6 +124,7 @@
   - architect と why に「既存の ADR を先に読む」を足す案: 自作の `<skill>-local` を作る必要がある。1か月後に architect と why が実際に使われていたら考える。
 - setup-pstack が担うモデルの割り当て。上流は `~/.cursor/rules/pstack-models.mdc` を読む。このファイルが無いときは、各スキルに書かれた既定（Cursor のスラッグ、例 `claude-opus-5-5-high-fast`、`gemini-4-neon-xhigh`）を使う。スラッグが拒否されたら、近い系統に読み替えるよう書かれている。
   - 案: mdc は作らない。上流の読み替えの規則に任せ、Claude Code では `fable`、`opus`、`sonnet` に落ちる。グローバル CLAUDE.md の「`model:` を明示し、既定は sonnet」とは衝突するが、pstack は手で呼んだときだけ効くので、呼んだ時点で上流の既定（opus と fable が中心）を受け入れたとみなす。
+  - その後（2027-01-02 追記）: グローバル CLAUDE.md から既定を sonnet とする行を削除したので、この衝突は無くなった。
   - 残る問題: arena と interrogate の cross-judge は、「親と別のベンダー」を条件にしている。この Mac には Claude 以外のモデルが無いので、judge は飛ぶか、同じベンダーで代える。上流は、この場合は飛ばしたと報告するよう書いている。
 - /work-issues から architect、interrogate、show-me-your-work を呼ぶ案。
   - 案: 今は繋がない。/work-issues は実装役が sonnet で、レビューは review-gate が持つ。まず interrogate を手で何回か呼び、review-gate が拾えなかった指摘が出るかを見る（§1 の「成果物を疑う」）。効果があれば、review-gate の前に置く段として足す。

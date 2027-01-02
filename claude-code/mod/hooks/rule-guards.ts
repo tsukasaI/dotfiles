@@ -22,9 +22,7 @@ export function registerRuleGuards(on: On): void {
     if (e.model !== undefined || e.subagent_type === 'fork') return next(e)
     if (e.subagent_type !== undefined && (await hasModelFrontmatter($, e.subagent_type))) return next(e)
     return {
-      deny:
-        'dotfiles-mod: pass `model:` explicitly (default `sonnet`; escalate only per the ' +
-        'global CLAUDE.md). Re-issue the same call with `model` set.',
+      deny: 'dotfiles-mod: pass `model:` explicitly. Re-issue the same call with `model` set.',
     }
   })
 }
